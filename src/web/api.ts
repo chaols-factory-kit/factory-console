@@ -180,9 +180,9 @@ export interface SendOptions {
   search?: string;
 }
 
-const SEED_ACTION_VALUES = ["ok", "fail", "slow"];
+const SEED_ACTION_VALUES = ["ok", "fail", "slow", "queued"];
 
-// 預覽造動作結果：頁面網址的 seed-action 只放行三個值，原樣帶給請求。server 只在 seed 模式才看。
+// 預覽造動作結果：頁面網址的 seed-action 只放行這幾個值，原樣帶給請求。server 只在 seed 模式才看。
 function withSeedAction(path: string, search: string): string {
   const v = new URLSearchParams(search).get("seed-action");
   if (v === null || !SEED_ACTION_VALUES.includes(v)) return path;

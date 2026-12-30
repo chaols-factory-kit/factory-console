@@ -1,33 +1,18 @@
-import { List } from "@mantine/core";
-import type { ReactNode } from "react";
+import { List, UnstyledButton } from "@mantine/core";
+import { Fragment, useState, type ReactNode } from "react";
 import type { OuterProblem, OuterSuggestion, OuterView } from "../../shared/outer-loop.ts";
-import type { Box } from "../../shared/model.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Done, StepTodo } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
 import styles from "./OuterLoopPage.module.css";
+import { NONE, ProductStations } from "./ProductStations.tsx";
+import { SourceList } from "./SourceList.tsx";
 
 // 外迴圈各站交出的東西與結束的畫面。欄位從哪裡來見 specs/outer-loop-page/design.md 第 6 節
 // 「畫面上的字與來源」。工人寫的字一律當純文字畫。決定那一站的卡片在 SuggestionCard，
 // 改的不一樣與停下來的卡在 ChoiceCard。
 
-export const NONE = "—";
-
-const BOXES: readonly Box[] = ["分辨", "規格", "實作", "審查", "驗證", "上線", "監控"];
-
-// 資料裡的站名是一串字，可能是「驗證站」「規格站、派工」。認得的配圖示，其他照原字。
-export function ProductStations({ names }: { names: string | null }): ReactNode {
-  if (names === null) return NONE;
-  return names.split("、").map((part, i) => {
-    const box = BOXES.find((b) => part === b || part === `${b}站`);
-    return (
-      <span key={i}>
-        {i === 0 ? null : "、"}
-        {box === undefined ? part : <StationName box={box}>{part.slice(box.length)}</StationName>}
-      </span>
-    );
-  });
-}
+export { NONE, ProductStations };
 
 // 「2026-12-11」寫成「12-11」。
 export const day = (iso: string | null): string => (iso === null ? NONE : iso.slice(5, 10));
@@ -40,11 +25,21 @@ export function External({ href, children }: { href: string; children: ReactNode
   );
 }
 
-// 表。寬畫面一列一排；手機直排，每一格前面寫欄名。
-function Table({ cols, head, items }: { cols: "three" | "four"; head: string[]; items: ReactNode[][] }): ReactNode {
+interface TableProps {
+  cols: "three" | "four";
+  head: string[];
+  items: ReactNode[][];
+  // 第幾列點開之後下面多放什麼。null 的那一列點不開。
+  details?: ReactNode[];
+}
+
+// 表。寬畫面一列一排；手機直排，每一格前面寫欄名。一次只開一列。
+function Table({ cols, head, items, details = [] }: TableProps): ReactNode {
+  const [open, setOpen] = useState<number | null>(null);
   if (items.length === 0) return null;
+  const expandable = details.some((d) => d !== null);
   return (
-    <div role="table" className={styles.table} data-cols={cols}>
+    <div role="table" className={styles.table} data-cols={cols} data-expandable={expandable || undefined}>
       <div role="row" className={styles.headRow}>
         {head.map((h) => (
           <span key={h} role="columnheader">
@@ -52,15 +47,32 @@ function Table({ cols, head, items }: { cols: "three" | "four"; head: string[]; 
           </span>
         ))}
       </div>
-      {items.map((cells, i) => (
-        <div key={i} role="row" className={styles.tableRow}>
-          {cells.map((cell, j) => (
-            <span key={j} role="cell" data-head={head[j]}>
-              {cell}
-            </span>
-          ))}
-        </div>
-      ))}
+      {items.map((cells, i) => {
+        const detail = details[i] ?? null;
+        const shown = detail !== null && open === i;
+        return (
+          <Fragment key={i}>
+            <div role="row" className={styles.tableRow} data-toggle={detail === null ? undefined : true} data-open={shown || undefined}>
+              {cells.map((cell, j) => (
+                <span key={j} role="cell" data-head={head[j]}>
+                  {j === 0 && detail !== null ? (
+                    <UnstyledButton className={styles.rowButton} aria-expanded={shown} onClick={() => setOpen(shown ? null : i)}>
+                      {cell}
+                    </UnstyledButton>
+                  ) : (
+                    cell
+                  )}
+                </span>
+              ))}
+            </div>
+            {shown ? (
+              <div role="row" className={styles.detailRow}>
+                <div role="cell">{detail}</div>
+              </div>
+            ) : null}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -82,13 +94,17 @@ export const countOf =(p: OuterProblem): string => (p.count === null ? NONE : `$
 export function FindPanel({ view }: { view: OuterView }): ReactNode {
   const problems = problemsOf(view);
   const picked = problems.filter((p) => p.investigate === true).length;
+  const sources = problems.map((p, i) =>
+    view.issue === null || p.sources.length === 0 ? null : <SourceList issue={view.issue} problem={i} total={p.sources.length} kind={p.kind} />,
+  );
   return (
     <Panel
       name="找問題"
       title={`找到 ${problems.length} 個問題，挑 ${picked} 個往下查`}
       lead={
         <>
-          讀了<StationName box="監控">站</StationName>的紀錄、{day(view.find?.since ?? view.since)} 之後的執行紀錄、工人寫的回饋。錯誤與異常都算。
+          讀了<StationName box="監控">站</StationName>的紀錄、{day(view.find?.since ?? view.since)} 之後的執行紀錄、工人寫的回饋。錯誤與異常都算
+          {sources.some((s) => s !== null) ? "，點開一列看來源。" : "。"}
         </>
       }
     >
@@ -101,6 +117,7 @@ export function FindPanel({ view }: { view: OuterView }): ReactNode {
           countOf(p),
           p.investigate === null ? NONE : p.investigate ? "查" : "不查",
         ])}
+        details={sources}
       />
     </Panel>
   );
@@ -198,12 +215,13 @@ export function TaskPanel({ view, repo }: { view: OuterView; repo: string }): Re
 }
 
 // 「都不改」之後每一條都是不改，連原本核准的也是。內容不一樣時一個一個選「這一個不改」的也是。
-// k 從 1 算。
-const declined = (view: OuterView, s: OuterSuggestion, k: number): boolean => view.stage === "dropped" || s.decision === "declined" || view.picks[k] === "drop";
+// k 從 1 算。「決定」那一站的卡也用這兩條判斷。
+export const declined = (view: OuterView, s: OuterSuggestion, k: number): boolean => view.stage === "dropped" || s.decision === "declined" || view.picks[k] === "drop";
+export const DROPPED = "你選不改";
 
 // 內容跟核准的不一樣，廠主選了照改的留下。
-const keptDifferent = (view: OuterView, k: number): boolean => view.different.includes(k) && view.picks[k] === "keep";
-const KEPT = "跟建議不一樣，你選擇留下";
+export const keptDifferent = (view: OuterView, k: number): boolean => view.different.includes(k) && view.picks[k] === "keep";
+export const KEPT = "跟建議不一樣，你選擇留下";
 
 // 多改了檔案，廠主選了「都留下」。
 const keptExtra = (view: OuterView): string[] => (view.keep_extra && view.stage !== "dropped" ? (view.apply?.extra ?? []) : []);
@@ -268,7 +286,7 @@ export function ApplyPanel({ view, repo }: { view: OuterView; repo: string }): R
           return [
             `建議 ${i + 1}　${s.title ?? NONE}`,
             no ? (
-              "你選不改"
+              DROPPED
             ) : (
               <>
                 {/* 留下的是改歪的那一版：不能照核准的字寫。 */}
@@ -315,7 +333,7 @@ export function DonePanel({ view, repo }: { view: OuterView; repo: string }): Re
             </span>
             <span role="cell">{s.title ?? NONE}</span>
             <span role="cell" className={styles.dim}>
-              {declined(view, s, i + 1) ? "你選不改" : keptDifferent(view, i + 1) ? `${KEPT}，已生效` : s.decision === "approved" ? "已生效" : NONE}
+              {declined(view, s, i + 1) ? DROPPED :keptDifferent(view, i + 1) ? `${KEPT}，已生效` : s.decision === "approved" ? "已生效" : NONE}
             </span>
           </div>
         ))}

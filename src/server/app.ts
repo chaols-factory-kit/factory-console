@@ -423,8 +423,17 @@ export function createApp(opts: AppOptions): Hono {
     repo: opts.repo,
     ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
-  // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單。
-  registerOuterRoutes(app, { reader: opts.reader, dir: opts.outerDir });
+  // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單；點開來源才讀執行紀錄。
+  registerOuterRoutes(app, {
+    reader: opts.reader,
+    dir: opts.outerDir,
+    source: opts.source,
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
+    runs: opts.runs,
+    readTail: opts.readRunTail,
+    // 跟任務抽屜共用同一份平常快取，清單與抽屜的數字才一樣。
+    typical: opts.standingCache?.stats ? { stats: opts.standingCache.stats } : undefined,
+  });
   // 與腳手架差異：讀派工寫的升級檔、安裝版本與升級任務。
   const scaffold = registerScaffoldDiffRoutes(app, {
     reader: opts.reader,

@@ -18,7 +18,7 @@ import { RelationsBar } from "../relations/RelationsBar.tsx";
 import { useHistoryOf } from "../task/history/HistoryPage.tsx";
 import type { RelationsState, RelationView } from "../relations/useRelations.ts";
 import { Skel } from "../skeleton/Skel.tsx";
-import { stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
+import { awaitingSubtasks, stepOfStation, taskSteps, type StepKey } from "../task/steps.ts";
 import { DesignClosedContext } from "../task/design/designClosed.ts";
 import { NextBarOrphan } from "../task/NextBar.tsx";
 import { RevealContext } from "../task/stepper/RevealContext.ts";
@@ -138,11 +138,23 @@ function TaskBody({
   const contentRef = useRef<HTMLDivElement | null>(null);
   // 廠主收起來的設計稿列：換步驟再回內文還是收著。TaskBody 以任務編號重掛，跟著丟。
   const [designClosed] = useState(() => new Set<string>());
-  const jump = useDecisionJump({ steps, select: setSelected, contentRef });
+  // 主任務的實作、審查、驗證由「子任務」代表，所以拿步驟比，不拿站比。
+  const childrenTurn = awaitingSubtasks(task, kind);
+  const currentStep = stepOfStation(kind, childrenTurn ? "subtasks" : current);
+  // 廠主沒有自己換到別的步驟，子任務開出來時才跟著換過去。
+  const following = useRef(true);
+  const select = (key: StepKey): void => {
+    following.current = key === currentStep;
+    setSelected(key);
+  };
+  useEffect(() => {
+    if (childrenTurn && following.current) setSelected("subtasks");
+  }, [childrenTurn]);
+  const jump = useDecisionJump({ steps, select, contentRef });
   // 廠主自己換步驟：先清掉點決定留下的展開與亮，換回來時不自己展開。
   const choose = (key: StepKey): void => {
     jump.clear();
-    setSelected(key);
+    select(key);
   };
   // 派工暫停中的待派工任務：頂端那一行、步驟列與中間「待派工」那一步改字（specs/dispatch-paused design 6 的 B3）。
   const haltView = useDispatchHaltView();
@@ -157,7 +169,7 @@ function TaskBody({
   const shownSteps = paused?.relabel ? haltSteps(steps) : steps;
   const headSteps = paused?.relabel && unlisted !== undefined ? haltSteps([...steps, unlisted]) : shownSteps;
   // 主任務的實作、審查、驗證由「子任務」代表，所以拿步驟比，不拿站比。
-  const onCurrent = selected === stepOfStation(kind, current);
+  const onCurrent = selected === currentStep;
   // 輪詢帶來新的「現在的站」，而廠主不在看它：不跳，只出提醒。跟電腦版一樣。
   const [seen, setSeen] = useState<StationKey>(current);
   useEffect(() => {

@@ -163,8 +163,15 @@ function subtasksStep(kids: Task[]): Step {
 }
 
 // 現在的站對到左欄的哪一步。主任務沒有實作、審查、驗證，這三站由「子任務」代表。
-export function stepOfStation(kind: TaskKind, key: StationKey): StepKey {
-  return kind === "parent" && BY_CHILDREN.includes(key) ? "subtasks" : key;
+export function stepOfStation(kind: TaskKind, key: StationKey | "subtasks"): StationKey | "subtasks" {
+  return kind === "parent" && key !== "subtasks" && BY_CHILDREN.includes(key) ? "subtasks" : key;
+}
+
+// 主任務拆完在等子任務：現在的站還是規格，但進任務頁要開「子任務」。
+// 派工正在跑它、或它在等廠主（state 不是 queued）的照舊開那一站。
+// 工人失敗或停下來的 state 照樣是 queued，但也是在等廠主，照舊開那一站。
+export function awaitingSubtasks(task: Task, kind: TaskKind): boolean {
+  return kind === "parent" && task.place?.awaiting_children === true && task.place.state === "queued" && stoppedKind(task) === null;
 }
 
 export function taskSteps(

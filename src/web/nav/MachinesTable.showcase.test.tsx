@@ -8,6 +8,7 @@ import { MobileUsageSection } from "../mobile/MobileUsageSection.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import type { UsageState } from "../usage/useUsage.ts";
+import styles from "./MachinesTable.module.css";
 import { UsageMenuSection } from "./UsageMenuSection.tsx";
 
 vi.mock("../showcase/flag.ts", () => ({ SHOWCASE: true }));
@@ -88,6 +89,17 @@ for (const [name, section] of [
         ["主機", "0 / 4", "不提供", "不提供"],
         ["輔機", "0 / 4", "不提供", "不提供"],
       ]);
+    });
+
+    it("多台：只寫名稱，沒有位址那一行，欄寬照舊，一次請求都沒有", async () => {
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      const h = await mount(section, two);
+      expect(h.querySelector("[data-machine-address]")).toBeNull();
+      expect(h.textContent).not.toContain("位址讀取失敗");
+      expect(h.querySelector("table")!.classList.contains(styles["addressed"]!)).toBe(false);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
     });
   });
 }

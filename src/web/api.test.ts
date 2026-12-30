@@ -48,6 +48,7 @@ describe("web/api.ts", () => {
     expect(await urls("?seed-action=ok")).toBe("/api/tasks?seed-action=ok");
     expect(await urls("?a=1&seed-action=slow")).toBe("/api/tasks?seed-action=slow");
     expect(await urls("?seed-action=fail", "/api/tasks/1/gate?x=1")).toBe("/api/tasks/1/gate?x=1&seed-action=fail");
+    expect(await urls("?seed-tasks=9132&seed-action=queued", "/api/pulls/9824/merge")).toBe("/api/pulls/9824/merge?seed-action=queued");
     expect(await urls("?seed-action=evil")).toBe("/api/tasks");
     expect(await urls("")).toBe("/api/tasks");
   });

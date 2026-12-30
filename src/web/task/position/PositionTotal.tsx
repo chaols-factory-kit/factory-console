@@ -8,17 +8,18 @@ import css from "./position.module.css";
 
 const LONGEST = 5;
 
-function spanText(ms: number): string {
+// 這三個外迴圈的來源清單也用（outer/SourceList）：清單與抽屜的數字寫法要一樣。
+export function spanText(ms: number): string {
   const seconds = Math.round(ms / 1000);
   return seconds < 60 ? `${seconds} 秒` : `${Math.round(seconds / 60)} 分鐘`;
 }
 
-function tokenText(n: number): string {
+export function tokenText(n: number): string {
   return n >= 1_000_000 ? `${Math.round(n / 10_000).toLocaleString("en-US")} 萬` : formatTokens(n);
 }
 
 // 平常那一行。比值不到 2 不寫倍數。
-function usualText(value: number | null, typical: number | null, format: (n: number) => string): string | null {
+export function usualText(value: number | null, typical: number | null, format: (n: number) => string): string | null {
   if (typical === null) return null;
   const usual = `平常 ${format(typical)}`;
   if (value === null || typical <= 0 || value / typical < 2) return usual;

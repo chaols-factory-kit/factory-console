@@ -13,7 +13,7 @@
         "kind": "slow",
         "count": 3,
         "investigate": true,
-        "sources": [{ "task": 9702, "run": "20261202-151000", "action": "Bash npm test", "quote": null }],
+        "sources": [{ "task": 9721, "run": "20261204-103000", "action": "Bash npm test", "quote": null }],
         "cause": "工廠的慣例沒有寫只跑相關的測試",
         "level": "factory"
       },
@@ -23,7 +23,7 @@
         "kind": "error",
         "count": 4,
         "investigate": true,
-        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "sources": [{ "task": 9796, "run": "20261204-090000", "action": "Bash npx playwright test", "quote": null }],
         "cause": "工廠的慣例沒有寫手機也要拍",
         "level": "factory"
       }

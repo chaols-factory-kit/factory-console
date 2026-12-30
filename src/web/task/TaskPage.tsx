@@ -52,7 +52,7 @@ import { stationOfStep, stepHref } from "./stepHref.ts";
 import { HistoryPage, useHistoryOf } from "./history/HistoryPage.tsx";
 import { specDocStep, specStationActive, writingStep } from "./specStep.ts";
 import { StepRail } from "./StepRail.tsx";
-import { stepOfStation, taskSteps, type StepKey } from "./steps.ts";
+import { awaitingSubtasks, stepOfStation, taskSteps, type StepKey } from "./steps.ts";
 import { taskKind } from "./taskKind.ts";
 import { ThreeColHead } from "./ThreeColHead.tsx";
 import { Implement } from "./stations/Implement.tsx";
@@ -298,14 +298,17 @@ function TaskPageBody({
     () => taskSteps(task, parent, kids, specFiles, now, kind, { specTitle: true }),
     [task, parent, kids, specFiles, now, kind],
   );
-  // 現在的站對到左欄的哪一步：主任務的實作、審查、驗證都是「子任務」。
-  const currentStep = stepOfStation(kind, current);
+  // 跟隨的目標：現在的站。主任務拆完在等子任務時換成「子任務」。
+  const followed = awaitingSubtasks(task, kind) ? "subtasks" : current;
+  // 對到左欄的哪一步：主任務的實作、審查、驗證都是「子任務」。
+  const currentStep = stepOfStation(kind, followed);
   // 派工暫停中的待派工任務：左欄小字與中間「待派工」那一步改字（specs/dispatch-paused design 6 的 B3）。
   const haltView = useDispatchHaltView();
   useReadyWhen("halt", haltView.settled);
   // 子任務停在分辨或規格站：左欄沒有那一步，中間照樣要寫原因。
   const unlisted = unlistedStep({ steps, task, parent, kids, now, current, kind });
-  const paused = taskHalt({ task, view: waitView, step: unlisted ?? steps.find((s) => s.key === currentStep), halt: haltView.data?.halt ?? null });
+  // 照現在的站判，不照跟隨的目標：等收尾的主任務預設開「子任務」，左欄的規格照樣要寫派工暫停中。
+  const paused = taskHalt({ task, view: waitView, step: unlisted ?? steps.find((s) => s.key === stepOfStation(kind, current)), halt: haltView.data?.halt ?? null });
   const specFeature = spec.phase === "loaded" ? spec.feature : null;
   // 規格有四份可點時，「規格」是標題。舊網址 spec 與跟隨走到規格，都換成其中一份。
   const docsListed = steps.some((s) => s.key === "spec-requirements");
@@ -321,7 +324,7 @@ function TaskPageBody({
     run,
     history,
     ...(at === undefined ? {} : { at }),
-    current,
+    current: followed,
     filled,
     settled,
     closed: task.place === null,
@@ -363,7 +366,7 @@ function TaskPageBody({
       selectedStation !== null ? stationOfKey(selectedStation) : selected === "body" ? "內文" : "子任務";
     backRef.current = { href: follow.following ? stepHref(task.number) : stepHref(task.number, selected), label };
   }
-  const back = backRef.current ?? { href: stepHref(task.number), label: stationOfKey(current) };
+  const back = backRef.current ?? { href: stepHref(task.number), label: followed === "subtasks" ? "子任務" : stationOfKey(followed) };
 
   // 右欄點一筆決定：記下要捲的那一筆，站換好之後找得到就捲過去並標示。
   // reveal：要中欄展開的那一步（Stepper 讀）。找不到那一步時設起來，展開之後再找一次。
@@ -399,7 +402,7 @@ function TaskPageBody({
   const select = (key: StepKey): void => {
     reqJump.drop();
     // 現在在規格：點它預設開的那一份，等於點現在的站。
-    if (key === currentStep || (current === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
+    if (key === currentStep || (followed === "spec" && key === specDocStep(specFeature, "follow"))) follow.follow();
     else if (key !== fromUrl || run !== undefined || history || at !== undefined) follow.pause(key);
   };
   const followNow = (): void => {

@@ -14,11 +14,11 @@
         "count": 5,
         "investigate": true,
         "sources": [
-          { "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null },
-          { "task": 9702, "run": "20261202-142000", "action": "Bash .factory/preview.sh up", "quote": "怎麼又逾時了" },
-          { "task": 9703, "run": "20261201-090000", "action": "Bash .factory/preview.sh up", "quote": null },
-          { "task": 9704, "run": "20261130-173000", "action": "Bash .factory/preview.sh up", "quote": null },
-          { "task": 9705, "run": "20261129-080000", "action": "Bash .factory/preview.sh up", "quote": null }
+          { "task": 9796, "run": "20261204-090000", "action": "Bash npx playwright test", "quote": null },
+          { "task": 9940, "run": "20261204-112000-fac-implement-9940", "action": "Bash npm test", "quote": "範例：做完了，15 個動作。有幾次測試先沒過、後來過了；一條只跑部分測試的沒有再跑到。" },
+          { "task": 9704, "run": "20261101-080000", "action": "Bash npm test", "quote": null },
+          { "task": 9725, "run": "20261204-111000", "action": "Bash npm test", "quote": null },
+          { "task": 9721, "run": "20261204-103000", "action": "Bash npm test", "quote": null }
         ],
         "cause": "合約的 ready_wait_seconds 比首頁實際要的短",
         "level": "factory"
@@ -30,9 +30,9 @@
         "count": 3,
         "investigate": true,
         "sources": [
-          { "task": 9701, "run": "20261203-111500", "action": "Bash npm test", "quote": null },
-          { "task": 9702, "run": "20261202-151000", "action": "Bash npm test", "quote": null },
-          { "task": 9703, "run": "20261201-100000", "action": "Bash npm test", "quote": null }
+          { "task": 9796, "run": "20261204-090000", "action": "Bash npx playwright test", "quote": null },
+          { "task": 9722, "run": "20261204-100500", "action": "Bash npm test", "quote": null },
+          { "task": 9721, "run": "20261204-103000", "action": "Bash npm test", "quote": null }
         ],
         "cause": "工廠的慣例沒有寫只跑相關的測試",
         "level": "unsure"
@@ -43,7 +43,7 @@
         "kind": "tokens",
         "count": 2,
         "investigate": false,
-        "sources": [{ "task": 9704, "run": "20261130-190000", "action": "Read seed/usage.json", "quote": null }],
+        "sources": [{ "task": 9724, "run": "20261204-110000", "action": "Read seed/usage.json", "quote": null }],
         "cause": null,
         "level": "scaffold"
       }

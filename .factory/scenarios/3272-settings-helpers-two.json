@@ -1,0 +1,6 @@
+{
+  "name": "設定：登記了兩台輔機",
+  "tasks": "all",
+  "how": "seed 模式，網址在 # 前面加 seed-factory=helpers-two，打開設定。主機 4、輔機 A 1、輔機 B 2。檔在 seed/factory/factory-helpers-two.json",
+  "from": "specs/machine-address/"
+}

@@ -124,7 +124,7 @@ async function type(el: HTMLElement, value: string): Promise<void> {
 }
 
 describe("建議卡", () => {
-  it("兩張卡：建議幾、哪一站、標題、發生什麼、改前改後、三列、三顆按鈕；不畫來源", async () => {
+  it("兩張卡：建議幾、哪一站、標題、發生什麼、改前改後、三列、三顆按鈕", async () => {
     const view = seedView("decide");
     const host = (await open({ ...view, suggestions: view.suggestions.map((s) => ({ ...s, if_not: "照舊逾時" })) })).host;
     expect(cards(host)).toHaveLength(2);
@@ -147,7 +147,6 @@ describe("建議卡", () => {
     expect(first.textContent).not.toContain("可能是腳手架層級");
     expect(card(host, 2).textContent).toContain("可能是腳手架層級");
     expect(card(host, 2).textContent).toContain("遇到 3 輪");
-    expect(host.textContent).not.toContain("來源");
   });
 
   it("工人沒寫「不改會怎樣」：那一列不畫", async () => {
@@ -526,6 +525,30 @@ describe("選過之後照選的寫", () => {
     expect(second!.slice(1)).toEqual(["你選不改", "不動"]);
     expect(compareStep(host)).toBe("比對：跟建議不一樣，你選擇留下");
     expect(host.textContent).not.toContain("內容也一樣");
+  });
+
+  // 「決定」那一站的卡跟「進行」照同一套：選不改的不寫會生效（#3285 留言）。
+  it.each(["picked", "picked-done"])("%s 的「決定」：選不改的寫你選不改，留下的寫跟建議不一樣", async (kind) => {
+    const { host } = await open(seedView(kind));
+    await click(station(host, "決定"));
+    expect(done(card(host, 1))).toEqual(["✓ 核准", "跟建議不一樣，你選擇留下"]);
+    expect(done(card(host, 2))).toEqual(["✓ 不改", "你選不改"]);
+    expect(host.querySelector('[data-panel="決定"]')!.textContent).not.toContain("下一輪生效");
+  });
+
+  it("都不改之後的「決定」：核准過的兩張都寫你選不改", async () => {
+    const { host } = await open({ ...seedView("picked-done"), stage: "dropped" });
+    await click(station(host, "決定"));
+    expect([done(card(host, 1)), done(card(host, 2))]).toEqual([
+      ["✓ 不改", "你選不改"],
+      ["✓ 不改", "你選不改"],
+    ]);
+  });
+
+  it("一開始就按不改的照舊", async () => {
+    const { host } = await open(seedView("done"));
+    await click(station(host, "決定"));
+    expect(done(card(host, 2))).toEqual(["✓ 不改", "同一件事不會再提，除非變得更嚴重"]);
   });
 
   it("改好了：不改的那一個不寫已生效", async () => {
