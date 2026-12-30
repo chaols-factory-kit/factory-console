@@ -84,6 +84,8 @@ describe("GET /api/tasks/:number/history", () => {
     // 寫死的上限：超過就是有人在 /history 裡多讀了東西。
     expect(total).toBeLessThanOrEqual(BUDGET_READS);
     expect(counts.get("getJobLog") ?? 0).toBe(0);
+    // /history 不顯示「平常幾分鐘」，所以就算 PR 在佇列裡也不讀檢查用時。
+    expect(counts.get("getMergeCheckDurations") ?? 0).toBe(0);
     expect(counts.get("listCiRuns")).toBe(4);
     expect(counts.get("listCiJobs")).toBe(1);
     expect(counts.get("listPullCommits")).toBe(4);

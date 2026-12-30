@@ -580,7 +580,8 @@ export interface PullRequest {
   rounds?: PullRound[];
   impersonated_notes: ImpersonatedNote[];
   // 排在合併佇列裡才有值。沒排、佇列沒開、讀不到佇列都是 null 或缺。
-  queue?: { position: number; state: string } | null;
+  // enqueued_at：排進佇列的時間。typical：佇列檢查平常跑幾分鐘。沒有值就不帶欄位。
+  queue?: { position: number; state: string; enqueued_at?: string; typical?: { min: number; max: number } } | null;
 }
 
 // 派工停手留言算出來的小欄位。reason 是留言「理由：」那一行，最多 80 字；沒有就是 null。

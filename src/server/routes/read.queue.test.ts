@@ -47,6 +47,8 @@ function make(opts: {
     getTimeline: async () => [{ type: "labeled", label: "fac-evidence", at: "2026-12-01T10:00:00Z", actor: "x" }],
     getMergeQueue: async () => (tick("getMergeQueue"), opts.queue),
     getQueueTrail: async () => (tick("getQueueTrail"), opts.trail ?? { status: "ok", events: [], enqueued: 0, removed: 0 }),
+    // 這裡驗的是位次與待決定，不帶初始資料的檢查用時。
+    getMergeCheckDurations: async () => [],
   } as ReadSource;
   return createApp({
     port: PORT,
@@ -99,6 +101,28 @@ describe("GET /api/tasks 帶佇列狀態", () => {
     const res = await make({ queue: okQueue, pulls: [mine] }).request("/api/tasks/20", { headers: { Host: HOST } });
     const t = (await res.json()) as Task;
     expect(t.pulls[0]?.queue?.position).toBe(2);
+  });
+});
+
+describe("預覽的初始資料：佇列資料", () => {
+  it("#108 的 PR 帶 enqueued_at 與 typical 6 到 9 分鐘", async () => {
+    const app = createApp({
+      port: PORT,
+      repo: "a/b",
+      source: "seed",
+      hasCredential: () => false,
+      webRoot: "/nonexistent",
+      reader: createSeedSource(join(ROOT, "seed")),
+      line: { table, account: "seed-owner", dispatchRecords: () => ({}), traces: () => ({ get: () => [] }) },
+    });
+    const res = await app.request("/api/tasks/108", { headers: { Host: HOST } });
+    const t = (await res.json()) as Task;
+    expect(t.pulls.find((p) => p.number === 202)?.queue).toEqual({
+      position: 1,
+      state: "QUEUED",
+      enqueued_at: "2026-12-04T11:55:00Z",
+      typical: { min: 6, max: 9 },
+    });
   });
 });
 

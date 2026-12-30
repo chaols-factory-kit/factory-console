@@ -315,6 +315,11 @@ export function createSeedSource(seedDir: string, opts: { delayMs?: number; only
     async getMergeGroupRuns() {
       return [];
     },
+    // 預覽的佇列檢查用時在 seed/merge-checks.json，新的在前。檔不在回空清單。
+    async getMergeCheckDurations() {
+      const path = join(seedDir, "merge-checks.json");
+      return existsSync(path) ? copyOut(readJson<{ durations_ms?: number[] }>(path).durations_ms ?? []) : [];
+    },
     // 預覽的 CI 與 commit 在 seed/ci.json。檔不在就當沒有。
     async listCiRuns(branch) {
       if (only !== undefined && !pulls().some((p) => p.branch === branch)) return [];

@@ -77,7 +77,7 @@ const MAX_RELATION_INFLIGHT = 50;
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const QUEUE_LIST_QUERY =
-  "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name} mergeQueue{entries(first:100){nodes{position state pullRequest{number}}}}}}";
+  "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){defaultBranchRef{name} mergeQueue{entries(first:100){nodes{position state enqueuedAt pullRequest{number}}}}}}";
 const QUEUE_TRAIL_QUERY =
   "query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){mergedAt timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}";
 // 只要 spec/ 底下的分支，同一次回應帶預設分支的 head。回來的 name 不含 refPrefix。
@@ -586,6 +586,28 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
     rateLimit: () => lastRate,
     getMergeGroupRuns: readMergeGroupRuns,
 
+    // head_branch 相同的 run 是一次檢查：全部 success 才算，用時是最早開始到最晚更新。參數同 readMergeGroupRuns。
+    async getMergeCheckDurations(): Promise<number[]> {
+      const r = (await get("GET /repos/{owner}/{repo}/actions/runs", {
+        event: "merge_group",
+        per_page: PER_PAGE,
+      })) as Json;
+      const checks = new Map<string, { start: number; end: number; passed: boolean }>();
+      for (const x of (r.workflow_runs ?? []) as Json[]) {
+        const branch = String(x.head_branch ?? "");
+        const check = checks.get(branch) ?? { start: Infinity, end: -Infinity, passed: true };
+        check.start = Math.min(check.start, Date.parse(String(x.run_started_at)));
+        check.end = Math.max(check.end, Date.parse(String(x.updated_at)));
+        if (x.conclusion !== "success") check.passed = false;
+        checks.set(branch, check);
+      }
+      // 時間讀不懂的那一次 end - start 是 NaN，不算。
+      return [...checks.values()]
+        .filter((c) => c.passed && Number.isFinite(c.end - c.start))
+        .sort((a, b) => b.start - a.start)
+        .map((c) => c.end - c.start);
+    },
+
     // 預設分支那一版的一個檔。請求層的條件式請求讓檔沒變時不耗額度（304）。
     async readDefaultBranchFile(path: SettingsPath): Promise<DefaultBranchFile> {
       const ref = await defaultBranch();
@@ -818,6 +840,7 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
               pull: n.pullRequest.number as number,
               position: Number(n.position),
               state: String(n.state ?? ""),
+              ...(typeof n.enqueuedAt === "string" ? { enqueued_at: n.enqueuedAt } : {}),
             })),
         };
       } catch (e) {
