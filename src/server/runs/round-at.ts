@@ -22,10 +22,12 @@ export async function readStoredRound(
   stem: string,
   aliveOf: (runs: RunFile[], index: number) => Promise<RunAlive>,
   readTail: ReadTail = defaultReadTail,
+  // 一次要讀很多輪時，呼叫端給自己掃好的那一次，資料夾就不用每一輪重列。
+  scan: () => ReturnType<typeof scanRuns> = () => scanRuns(runsDir, task),
 ): Promise<FoundRound> {
   let scanned: ReturnType<typeof scanRuns>;
   try {
-    scanned = scanRuns(runsDir, task);
+    scanned = scan();
   } catch {
     return { status: "unreadable", reason: "讀不到 .factory/runs/" };
   }

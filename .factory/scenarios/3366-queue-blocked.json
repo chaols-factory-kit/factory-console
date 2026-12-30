@@ -1,0 +1,6 @@
+{
+  "name": "合併佇列：按下去被擋下",
+  "tasks": [9132],
+  "how": "seed 模式。畫面是舊的時候按下去，控制台不送，寫「這個 PR 已經在合併佇列裡」。#9132 停在驗證關卡。電腦開 /?seed-tasks=9132&seed-action=queued#/ ，手機 390×844 開 /?seed-tasks=9132&seed-action=queued#/m/decisions 。從首頁或待決定頁點進任務，按一次「合併 PR」、一次「退回」",
+  "from": "specs/merging-line/"
+}

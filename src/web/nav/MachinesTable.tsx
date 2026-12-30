@@ -1,5 +1,7 @@
 import { Progress, Table } from "@mantine/core";
 import type { ReactNode } from "react";
+import { MachineName } from "../machines/MachineName.tsx";
+import { addressText, useAddresses } from "../machines/useAddresses.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import styles from "./MachinesTable.module.css";
 import { MACHINE_COLUMNS, type MachineCell, type MachineLine, type Tone } from "./usageMenuModel.ts";
@@ -20,9 +22,12 @@ function Cell({ cell, label }: { cell: MachineCell; label: string }): ReactNode 
 }
 
 // 「機器」那一區的表：一台一列，欄是工人、CPU、記憶體。電腦與手機共用。
+// 只在選單開著時掛載，所以位址是開一次讀一次。展示版沒有位址那一行。
 export function MachinesTable({ lines }: { lines: MachineLine[] }): ReactNode {
+  const addresses = useAddresses(true);
+  const addressed = addresses === "withheld" ? "" : (styles["addressed"] ?? "");
   return (
-    <Table className={styles["table"]} layout="fixed" withRowBorders={false} fz={13} mt={4}>
+    <Table className={`${styles["table"] ?? ""} ${addressed}`} layout="fixed" withRowBorders={false} fz={13} mt={4}>
       <Table.Thead>
         <Table.Tr>
           <Table.Th />
@@ -36,7 +41,9 @@ export function MachinesTable({ lines }: { lines: MachineLine[] }): ReactNode {
       <Table.Tbody>
         {lines.map((l) => (
           <Table.Tr key={l.key} data-machine={l.key}>
-            <Table.Th scope="row">{l.label}</Table.Th>
+            <Table.Th scope="row">
+              <MachineName label={l.label} address={addressText(addresses, l.key)} />
+            </Table.Th>
             {l.whole ? (
               <Table.Td colSpan={MACHINE_COLUMNS.length} className={l.whole.kind === "loading" ? styles["wait"] : "usage-failed"}>
                 {l.whole.text}

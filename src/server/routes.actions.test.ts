@@ -21,6 +21,7 @@ const LABELS: Record<number, string[]> = {
   104: ["fac-needs-info", "fac-kind-bug"],
   105: ["fac-needs-decision", "fac-kind-chore"],
   106: ["fac-wont-do", "fac-kind-feature"],
+  108: ["fac-review-clean", "fac-kind-feature"],
   110: ["fac-evidence", "fac-kind-copy"],
   111: ["fac-ready", "fac-in-pr", "fac-kind-bug"],
   112: ["fac-ready", "fac-kind-feature"],
@@ -35,7 +36,9 @@ interface Override105 {
   prior?: string;
 }
 
-function make(opts: { failRoutes?: string[]; queueOff?: boolean; t105?: Override105; labels105?: string[] } = {}) {
+function make(
+  opts: { failRoutes?: string[]; queueOff?: boolean; queueUnreadable?: boolean; t105?: Override105; labels105?: string[] } = {},
+) {
   const calls: { route: string; params: Record<string, unknown> }[] = [];
   const octokit: EventRequester = {
     request: async (route, params = {}) => {
@@ -61,7 +64,11 @@ function make(opts: { failRoutes?: string[]; queueOff?: boolean; t105?: Override
   };
   const seedReader = createSeedSource(seedDir);
   // 預覽資料現在開著合併佇列。要測直接合併就明講佇列沒開。
-  const base = opts.queueOff ? { ...seedReader, getMergeQueue: async () => ({ status: "off" as const }) } : seedReader;
+  const base = opts.queueOff
+    ? { ...seedReader, getMergeQueue: async () => ({ status: "off" as const }) }
+    : opts.queueUnreadable
+      ? { ...seedReader, getMergeQueue: async () => ({ status: "unreadable" as const, reason: "讀不到" }) }
+      : seedReader;
   const o = opts.t105;
   const reader = o
     ? {
@@ -783,6 +790,46 @@ describe("POST /api/pulls/:number/review", () => {
   });
 });
 
+// merging-line 子任務 2：送出前擋下。預覽資料裡 #108 的 PR 202 排在合併佇列裡。
+describe("PR 已經在合併佇列裡", () => {
+  const IN_QUEUE = { ok: false, error: "這個 PR 已經在合併佇列裡", in_queue: true };
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8, 1)]);
+
+  it("退回：回 in_queue，不 commit 圖、不留言、不換標籤", async () => {
+    const t = make();
+    const r = await t.post("/api/tasks/108/step-back", {
+      from: "fac-review-clean",
+      to: "fac-ready",
+      body: "這一段要改",
+      images: [{ name: "annot-1.png", data: png.toString("base64") }],
+      images_dir: "20261220-101500",
+    });
+    expect(r.json).toEqual(IN_QUEUE);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("合併：回 in_queue，寫入 0 次", async () => {
+    const t = make();
+    const r = await t.post("/api/pulls/202/merge", { headSha: "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e" });
+    expect(r.json).toEqual(IN_QUEUE);
+    expect(t.writes()).toHaveLength(0);
+  });
+
+  it("佇列讀不到：退回照送", async () => {
+    const t = make({ queueUnreadable: true });
+    const r = await t.post("/api/tasks/108/step-back", { from: "fac-review-clean", to: "fac-ready" });
+    expect(r.json.ok).toBe(true);
+    expect(t.writes().map((c) => c.route)).toEqual([LABELS_ROUTE, REMOVE_ROUTE]);
+  });
+
+  it("佇列讀不到：合併照舊不送", async () => {
+    const t = make({ queueUnreadable: true });
+    const r = await t.post("/api/pulls/203/merge", { headSha: "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f" });
+    expect(r.json).toEqual({ ok: false, error: "讀不到合併佇列，不送：讀不到" });
+    expect(t.writes()).toHaveLength(0);
+  });
+});
+
 describe("POST /api/pulls/:number/merge", () => {
   it("證據算數、head sha 對得上就合併", async () => {
     const t = make({ queueOff: true });
@@ -792,7 +839,8 @@ describe("POST /api/pulls/:number/merge", () => {
   });
 
   it("證據 commit 過期的 PR 不合併", async () => {
-    const t = make();
+    // PR 202 在預覽資料裡排在佇列中，會先被佇列擋掉。這一條要看的是證據。
+    const t = make({ queueOff: true });
     const r = await t.post("/api/pulls/202/merge", { headSha: "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e" });
     expect(r.json.ok).toBe(false);
     expect(t.writes()).toHaveLength(0);

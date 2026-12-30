@@ -586,6 +586,14 @@
   font-size: var(--mantine-font-size-xs);
   color: var(--mantine-color-dimmed);
 }
+/* 設定列的名稱與位址兩行（specs/machine-address，原稿 B）：行距與位址字級都比頭像選單那張表大一號。 */
+.settings-row-label > span {
+  gap: 2px;
+  line-height: 20px;
+}
+.settings-row-label [data-machine-address] {
+  font-size: 13px;
+}
 .settings-save {
   display: flex;
   align-items: center;

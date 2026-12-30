@@ -181,6 +181,8 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | GitHub | 一次讀取只讀開著的任務清單一次。PR 只在 `apply.step` 到了合併之後用 `listPullsForTask` 找，找到記在記憶體 |
 | 預覽 | 頁面網址帶 `?seed-outer=<種類>` 才有外迴圈任務，資料在 `seed/outer/<種類>/`。沒帶是「還沒跑過」 |
 
+`GET /api/outer-loop/sources?issue=&problem=&from=&take=`，只讀。回一個問題的來源，點開才查。解析在 `src/server/outer/sources.ts`。狀態檔的 `run` 只跟列出來的檔名比對，不拼路徑。停在哪與平常的數字跟任務抽屜用同一支（`src/server/runs/round-at.ts`），不碰 Docker。
+
 三條 POST 在 `src/server/routes/outer-actions.ts`。授權跟其他動作走同一支。送之前都重讀任務（直接問 GitHub）與狀態檔。
 
 | 路由 | 請求內容 | GitHub 事件 |

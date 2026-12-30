@@ -34,9 +34,9 @@
   - _Requirements: 4.8, 4.9, 4.10, 4.11_
   - _Boundary: 位址來源_
 
-- [ ] 2. 設定選單
+- [x] 2. 設定選單
   - _Depends: 1_
-- [ ] 2.1 工人數變標題，下面一台一列寫位址
+- [x] 2.1 工人數變標題，下面一台一列寫位址
   - 原稿 `docs/design/worker-count/`：`README.md`、`mock.html` 的 B、`shots/b.png`、`light.png`、`dark.png`。這一筆負責 Requirement 1 第 1 至 12 條
   - `src/web/settings/SettingsContent.tsx`：有輔機時加標題「工人數」，樣式同「決定模式」；每一列的名稱換成 `MachineName`。沒有輔機時整段照舊，也不讀位址
   - `src/web/styles.css`：設定列的位址字級
@@ -52,9 +52,9 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 3.4, 3.5, 4.13, 4.14_
   - _Boundary: 設定選單_
 
-- [ ] 3. 頭像選單
+- [x] 3. 頭像選單
   - _Depends: 1_
-- [ ] 3.1 「機器」每一台寫位址，電腦與手機
+- [x] 3.1 「機器」每一台寫位址，電腦與手機
   - 原稿 `docs/design/worker-count/`：`README.md`、`mock.html` 最下面的頭像選單、`shots/avatar.png`、`light.png`、`dark.png`。這一筆負責 Requirement 2 第 1 至 8 條與 Requirement 3 第 1 至 5 條
   - `src/web/nav/MachinesTable.tsx`：叫 `useAddresses`，名稱欄換成 `MachineName`。選單本身不動
   - `src/web/nav/MachinesTable.module.css`：有位址那一行時名稱欄固定 96 px，後面三欄平分，整列上下置中。展示版欄寬照舊

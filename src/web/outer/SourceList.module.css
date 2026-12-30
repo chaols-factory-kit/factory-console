@@ -1,0 +1,116 @@
+/* 來源清單。尺寸照 docs/design/factory-outer-loop/mock.html。顏色只用主題變數。 */
+.sources {
+  padding: 4px 14px;
+  border-radius: 8px;
+  background: var(--mantine-color-default-hover);
+  color: var(--mantine-color-text);
+  font-size: 16px;
+  font-weight: 400;
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.source {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.source:first-child {
+  border-top: 0;
+}
+.source[data-current] {
+  padding-left: 10px;
+  box-shadow: inset 3px 0 var(--mantine-color-violet-6);
+}
+.text {
+  min-width: 0;
+}
+.meta {
+  margin-left: 10px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+/* 日期與時間不拆兩行。 */
+.time {
+  white-space: nowrap;
+}
+.what,
+.quote {
+  margin: 2px 0 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.what[data-kind="error"] {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 14px;
+}
+.mark {
+  margin-right: 8px;
+  color: var(--mantine-color-red-text);
+  font-family: var(--mantine-font-family);
+  font-style: normal;
+  font-weight: 600;
+}
+.what[data-kind="slow"] .mark,
+.what[data-kind="tokens"] .mark {
+  color: var(--warn);
+}
+/* 兩個類別：才贏得過手機外殼的 .m-shell button（橫排、靠左）。 */
+.source .go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.source .go:disabled {
+  color: var(--mantine-color-dimmed);
+  cursor: default;
+}
+.source[data-current] .go {
+  border-color: var(--mantine-color-violet-6);
+  color: var(--mantine-color-violet-6);
+}
+.sources .more {
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--mantine-color-anchor);
+  font: inherit;
+  cursor: pointer;
+}
+.note {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+
+@media (max-width: 700px) {
+  .sources {
+    padding: 4px 12px;
+  }
+  .source {
+    display: block;
+  }
+  .source .go {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+  }
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#3366 方案：合併中那一行取代合併與退回</title>
+<style>
+  :root { --bg:#0E1116; --panel:#161B22; --ink:#E6EDF3; --dim:#8B949E; --line:#30363D; --bad:#F85149; --warn:#D29922; --run:#58A6FF; --go:#238636; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--ink); }
+  .mock { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; background:#6E7781; color:#fff; font-size:13px; }
+  .mock button { font:inherit; padding:4px 10px; border-radius:6px; border:1px solid #fff8; background:transparent; color:#fff; cursor:pointer; }
+  .mock button.on { background:#fff; color:#333; }
+  .mock .sep { width:1px; height:20px; background:#fff6; margin:0 4px; }
+  .stage { padding:16px; display:flex; justify-content:center; }
+  .frame { width:100%; max-width:760px; min-width:0; }
+  .frame.phone { max-width:390px; border:1px solid var(--line); border-radius:14px; padding:12px; }
+  h1 { font-size:16px; margin:0 0 4px; overflow-wrap:anywhere; }
+  .sub { color:var(--dim); font-size:13px; margin:0 0 12px; }
+  .evidence { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-height:180px; font-size:14px; color:var(--dim); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .btn { font:inherit; font-size:14px; padding:8px 16px; border-radius:6px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; }
+  .btn.primary { background:var(--go); border-color:var(--go); }
+  .btn[disabled] { opacity:.45; cursor:default; }
+  .merging { display:flex; gap:8px; align-items:baseline; width:100%; min-width:0; padding:8px 12px; border:1px solid var(--line); border-left:4px solid var(--run); border-radius:8px; background:var(--panel); font-size:14px; font-variant-numeric:tabular-nums; }
+  .merging .dot { flex:none; width:8px; height:8px; border-radius:50%; background:var(--run); }
+  .merging .txt { min-width:0; overflow-wrap:anywhere; }
+  .merging .seg { white-space:nowrap; }
+  .merging b { color:var(--run); }
+  .note { width:100%; margin:0; font-size:13px; color:var(--dim); }
+  .note.warn { color:var(--warn); }
+  .note.bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<div class="mock" aria-label="方案用的控制列，不是產品的一部分">
+  <span>情境</span>
+  <button data-s="idle" class="on">沒在佇列</button>
+  <button data-s="full">合併中（完整）</button>
+  <button data-s="fresh">剛送進去</button>
+  <button data-s="far">第 12 位、很久</button>
+  <button data-s="notypical">算不出平常</button>
+  <button data-s="notime">讀不到排進時間</button>
+  <button data-s="bare">兩段都沒有</button>
+  <button data-s="reading">佇列還沒讀到</button>
+  <button data-s="unreadable">佇列讀不到</button>
+  <button data-s="refused">按了才發現已在佇列</button>
+  <span class="sep"></span>
+  <button data-w="desk" class="on">電腦</button>
+  <button data-w="phone">手機 390</button>
+</div>
+<div class="stage">
+  <div class="frame" id="frame">
+    <h1>#3326 一筆停在驗證關卡的任務（假資料）</h1>
+    <p class="sub">驗證站 · PR #3361</p>
+    <div class="evidence">證據文章（這裡省略）</div>
+    <div class="bar" id="bar"></div>
+  </div>
+</div>
+<script>
+  var buttons = '<button class="btn primary">合併 PR #3361</button><button class="btn">退回</button>';
+  function line(position, minutes, typical) {
+    var parts = ['<b>合併中</b>', '<span class="seg">第 ' + position + ' 位</span>'];
+    if (minutes !== null) parts.push('<span class="seg">' + (minutes < 1 ? '已經不到 1 分鐘' : '已經 ' + minutes + ' 分鐘') + '</span>');
+    if (typical !== null) parts.push('<span class="seg">' + typical + '</span>');
+    return '<div class="merging" role="status"><span class="dot"></span><span class="txt">' + parts.join('，') + '</span></div>';
+  }
+  var state = 'idle', minutes = 5, timer = null;
+  function draw() {
+    var bar = document.getElementById('bar');
+    var t = '平常 6 到 9 分鐘';
+    var html = {
+      idle: buttons,
+      full: line(1, minutes, t),
+      fresh: line(2, 0, t),
+      far: line(12, 1234, t),
+      notypical: line(1, minutes, null),
+      notime: line(1, null, t),
+      bare: line(1, null, null),
+      reading: '<p class="note">合併佇列還在讀，讀完才能按</p><button class="btn primary" disabled>合併 PR #3361</button><button class="btn" disabled>退回</button>',
+      unreadable: '<p class="note warn">合併佇列沒讀到，可能已經在排隊</p>' + buttons,
+      refused: line(1, minutes, t) + '<p class="note bad" role="alert">沒有送出：這個 PR 已經在合併佇列裡</p>'
+    }[state];
+    bar.innerHTML = html;
+    var primary = bar.querySelector('.btn.primary');
+    if (state === 'idle' && primary) primary.onclick = function () { set('refused'); };
+  }
+  function set(s) {
+    state = s; minutes = 5;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-s]'), function (b) { b.className = b.getAttribute('data-s') === s ? 'on' : ''; });
+    draw();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-s]'), function (b) { b.onclick = function () { set(b.getAttribute('data-s')); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-w]'), function (b) {
+    b.onclick = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-w]'), function (x) { x.className = x === b ? 'on' : ''; });
+      document.getElementById('frame').className = b.getAttribute('data-w') === 'phone' ? 'frame phone' : 'frame';
+    };
+  });
+  // 方案裡用 3 秒代表 1 分鐘，看得到分鐘數往前走。
+  timer = setInterval(function () { if (state === 'full' || state === 'notypical' || state === 'refused') { minutes += 1; draw(); } }, 3000);
+  draw();
+</script>
+</body>
+</html>

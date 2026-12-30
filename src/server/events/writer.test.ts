@@ -1091,6 +1091,34 @@ describe("合併", () => {
       const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });
       expect(r).toEqual({ ok: false, status: 422, error: "queue 拒絕 原文" });
     });
+    const IN_QUEUE = { ok: false, error: "這個 PR 已經在合併佇列裡", in_queue: true };
+    const WITH_ME: QueueState = { status: "ok", entries: [{ pull: 5, position: 1, state: "QUEUED" }] };
+    it("PR 已經在佇列裡：回 in_queue，什麼都不呼叫", async () => {
+      const f = queueFake(() => ({}));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, WITH_ME), { pull: 5, headSha: HEAD });
+      expect(r).toEqual(IN_QUEUE);
+      expect(f.calls).toHaveLength(0);
+    });
+    it("PR 已經在佇列裡而且畫面的 head sha 是舊的：回的是在佇列裡", async () => {
+      const f = queueFake(() => ({}));
+      const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, WITH_ME), { pull: 5, headSha: "deadbeef" });
+      expect(r).toEqual(IN_QUEUE);
+      expect(f.calls).toHaveLength(0);
+    });
+    it("佇列裡只有別的 PR：照送，佇列只讀一次", async () => {
+      const f = queueFake(() => ({ data: { enqueuePullRequest: { mergeQueueEntry: { position: 2 } } } }));
+      let reads = 0;
+      const other: QueueState = { status: "ok", entries: [{ pull: 6, position: 1, state: "QUEUED" }] };
+      const ctx = createEventContext({
+        octokit: f.octokit,
+        owner: "o",
+        repo: "r",
+        reader: { ...reader(pull()), getMergeQueue: async () => (reads++, other) },
+        account: ACCOUNT,
+      });
+      expect(await writer.mergePull(ctx, { pull: 5, headSha: HEAD })).toEqual({ ok: true, queued: true, position: 2 });
+      expect(reads).toBe(1);
+    });
     it("找不到 PR 的 node id：回錯，不送", async () => {
       const f = fake({ [PULL]: () => ({}) });
       const r = await writer.mergePull(ctxOf(f.octokit, pull(), undefined, ON), { pull: 5, headSha: HEAD });

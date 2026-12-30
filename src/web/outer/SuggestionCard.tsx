@@ -4,11 +4,12 @@ import type { OuterDecision, OuterDecisionWord, OuterProblem, OuterSuggestion, O
 import { CardTop, Decided, SendError } from "./CardParts.tsx";
 import styles from "./OuterLoopPage.module.css";
 import type { Sent } from "./sent.ts";
-import { countOf, day, NONE, problemsOf } from "./StationPanels.tsx";
+import { SourceList } from "./SourceList.tsx";
+import { countOf, day, declined, DROPPED, keptDifferent, KEPT, NONE, problemsOf } from "./StationPanels.tsx";
 import { useOuterSend } from "./useOuterSend.ts";
 
 // 決定那一站：一個建議一張卡，一次決定一個。欄位從哪裡來見 specs/outer-loop-page/design.md 第 6 節「決定與選擇」。
-// 工人寫的字一律當純文字畫。「來源」那一列是另一筆子任務。
+// 工人寫的字一律當純文字畫。「來源」展開才查，清單在 SourceList。
 
 const DONE: Record<OuterDecision, { label: string; note: string }> = {
   approved: { label: "核准", note: "工人會照這一句改，改好下一輪生效" },
@@ -38,6 +39,7 @@ function SuggestionCard({ view, k, remember }: Props): ReactNode {
   const { pending, error, post } = useOuterSend(view.issue, `outer-${k}`);
   // null 是沒在退回；字串是那一格打的字。
   const [note, setNote] = useState<string | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const decision = decisionOf(view, k);
   // 同時退回兩個，派工只會重寫一個。
   const other = view.suggestions.findIndex((_s, i) => i + 1 !== k && decisionOf(view, i + 1) === "returned");
@@ -58,8 +60,15 @@ function SuggestionCard({ view, k, remember }: Props): ReactNode {
     ["改哪個檔案", suggestion.files.join("、") || NONE],
   ];
 
+  // 核准之後，改的跟建議不一樣、廠主又選過的：照「進行」那一站的判斷寫，不能再寫會生效。
+  const chosen = (d: OuterDecision): { label: string; note: string } => {
+    if (d !== "approved") return DONE[d];
+    if (declined(view, suggestion, k)) return { label: DONE.declined.label, note: DROPPED };
+    return keptDifferent(view, k) ? { label: DONE.approved.label, note: KEPT } : DONE.approved;
+  };
+
   const actions = (): ReactNode => {
-    if (decision !== null) return <Decided {...DONE[decision]} />;
+    if (decision !== null) return <Decided {...chosen(decision)} />;
     // 不是決定的時候（已經在改、收掉了）沒有按鈕。
     if (view.phase !== "deciding") return null;
     if (note !== null) {
@@ -124,6 +133,12 @@ function SuggestionCard({ view, k, remember }: Props): ReactNode {
           ),
         )}
       </dl>
+      {view.issue === null || problem === null || problem.sources.length === 0 ? null : (
+        <details className={styles.details} onToggle={(e) => setSourcesOpen(e.currentTarget.open)}>
+          <summary>來源</summary>
+          {sourcesOpen ? <SourceList issue={view.issue} problem={suggestion.problem!} total={problem.sources.length} kind={problem.kind} /> : null}
+        </details>
+      )}
       <SendError error={error} />
       {actions()}
     </article>

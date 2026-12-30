@@ -16,7 +16,7 @@
         "kind": "error",
         "count": 5,
         "investigate": true,
-        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "sources": [{ "task": 9796, "run": "20261204-090000", "action": "Bash npx playwright test", "quote": null }],
         "cause": "合約的 ready_wait_seconds 比首頁實際要的短",
         "level": "factory"
       }
