@@ -1,0 +1,22 @@
+{
+  "number": 9403,
+  "title": "demo-done 子任務 3：標題很長的那一筆，手機寬度要換行好幾次，日期分組與展開的行都要放得下而且不可以左右捲動",
+  "body": "合成資料。done-page：#9400 的子任務，標題很長。",
+  "state": "closed",
+  "closed_at": "2026-12-04T09:30:00Z",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T09:30:00Z",
+  "relations": {
+    "parent": 9400
+  },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-03T09:30:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T06:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T06:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T07:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T07:00:02Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-12-04T09:30:00Z", "actor": "seed-owner" }
+  ]
+}

@@ -418,14 +418,16 @@ describe("seed 來源：hidden_until", () => {
   it("真的 seed：帶 hidden_until 的任務不在 listTasks，但 listHiddenTasks 讀得到，也沒有 hidden_until 欄位", async () => {
     const all = readSeedIssues(SEED);
     const hidden = all.filter((i) => i.hidden_until !== undefined);
-    expect(hidden.map((i) => i.hidden_until)).toEqual(["task-refresh"]);
+    expect(hidden.map((i) => i.hidden_until)).toEqual(["task-refresh", "done-closed"]);
     const listed = await src.listTasks();
-    expect(listed.some((t) => t.number === hidden[0]!.number)).toBe(false);
-    expect(listed).toHaveLength(all.length - 1);
+    for (const i of hidden) expect(listed.some((t) => t.number === i.number)).toBe(false);
+    expect(listed).toHaveLength(all.length - hidden.length);
     const h = (await src.listHiddenTasks?.()) ?? [];
-    expect(h.map((t) => t.number)).toEqual([hidden[0]!.number]);
-    expect(Object.keys(h[0]!)).not.toContain("hidden_until");
-    expect((await src.getTimeline(hidden[0]!.number)).length).toBeGreaterThan(0);
+    expect(h.map((t) => t.number)).toEqual(hidden.map((i) => i.number));
+    for (const t of h) {
+      expect(Object.keys(t)).not.toContain("hidden_until");
+      expect((await src.getTimeline(t.number)).length).toBeGreaterThan(0);
+    }
   });
 });
 

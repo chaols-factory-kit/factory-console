@@ -5,6 +5,7 @@ import { arrivals, pendingGates } from "../../shared/gate-notify.ts";
 import type { PollResponse, Task } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { createLineContext } from "../main.ts";
+import { applyChange, resolveSeedScript } from "./overlay.ts";
 import { createSeedSource } from "../source/seed.ts";
 import { readSeedIssues } from "../source/seed-data.ts";
 
@@ -88,6 +89,44 @@ describe("seed/poll 的變化檔", () => {
     const left = after.filter((t) => t.state === "open" && t.place?.state === "waiting");
     expect(left.filter((t) => t.place?.box !== "異常").map((t) => t.number)).toEqual([]);
     expect(left.length).toBeGreaterThan(0);
+  });
+});
+
+// done-page 2.2：重讀時有任務關掉。一筆開著的主任務關掉，一筆原本藏著的子任務放出來就是已關。
+describe("seed/poll/done-closed.json", () => {
+  const outcome = resolveSeedScript(SEED, "change:done-closed", "1");
+  const change = outcome.fail ? undefined : outcome.change;
+  const AT = "2026-12-04T11:59:00Z";
+  const numbers = () => (change?.issues ?? []).map((i) => i.number);
+  const hidden = () => readSeedIssues(SEED).filter((i) => i.hidden_until === "done-closed");
+
+  it("兩筆：一筆開著的主任務加 closed_at，一筆藏著的子任務加 reveal 與 closed_at", () => {
+    expect(change?.issues).toEqual([
+      { number: expect.any(Number), closed_at: AT },
+      { number: hidden()[0]?.number, reveal: true, closed_at: AT },
+    ]);
+  });
+
+  it("沒套用時：第一筆開著，藏著的那一筆不在清單", async () => {
+    const [main, sub] = numbers();
+    const tasks = await createSeedSource(SEED).listTasks();
+    expect(tasks.find((t) => t.number === main)).toMatchObject({ state: "open" });
+    expect(tasks.find((t) => t.number === main)?.parent).toBeUndefined();
+    expect(tasks.some((t) => t.number === sub)).toBe(false);
+  });
+
+  it("套用後：兩筆都已關、都不是不做，藏著的那一筆讀得到父任務", async () => {
+    const [main, sub] = numbers() as [number, number];
+    const reader = applyChange(createSeedSource(SEED), change!);
+    const tasks = await reader.listTasks();
+    for (const n of [main, sub]) {
+      const t = tasks.find((x) => x.number === n);
+      expect(t).toMatchObject({ state: "closed", closed_at: AT });
+      expect(t?.labels).not.toContain("fac-wont-do");
+      expect(t).not.toHaveProperty("state_reason");
+    }
+    expect((await reader.getRelations(sub)).parent).toBe(main);
+    expect((await reader.listOpenTasks()).some((t) => t.number === main || t.number === sub)).toBe(false);
   });
 });
 

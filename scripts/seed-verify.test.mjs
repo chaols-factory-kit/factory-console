@@ -76,6 +76,9 @@ function edit(dir, file, fn) {
 
 const cleanup = (dir) => rmSync(dir, { recursive: true, force: true });
 
+// done-page 補的今天關掉的任務。
+const DONE_PAGE = Array.from({ length: 7 }, (_, k) => 9400 + k);
+
 async function withSeed(fn) {
   const dir = copySeed();
   try {
@@ -171,7 +174,8 @@ describe("seed-verify", () => {
         // #9350（task-decide-mode）也是三十天內關掉的獨立任務。
         // #9980–#9984（right-column-2）也是三十天內關掉的獨立任務，一起拿掉。
         // #9986（task-history-readable）同樣。
-        d.issues = d.issues.filter((i) => ![522, 9350, 9980, 9981, 9982, 9983, 9984, 9986].includes(i.number));
+        // #9400–#9406 是 done-page 補的今天關掉的任務，一起拿掉。
+        d.issues = d.issues.filter((i) => ![522, 9350, 9980, 9981, 9982, 9983, 9984, 9986, ...DONE_PAGE].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -200,7 +204,8 @@ describe("seed-verify", () => {
         // #9887 是 station-drawer-card 補的子任務：實作之後直接停在待裁決，一起拿掉。
         // #9983 是 right-column-2 補的歷史資料：規格之後停在待裁決，一起拿掉。
         // #9986 是 task-history-readable 補的歷史資料：規格之後關掉前又貼回待寫規格，一起拿掉。
-        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9782, 9887, 9983, 9986].includes(i.number));
+        // #9402 是 done-page 補的：退回過一次（驗證之後回到分辨），一起拿掉。
+        d.issues = d.issues.filter((i) => ![115, 308, 310, 814, 9115, 9190, 9191, 9203, 9205, 9206, 9207, 9402, 9782, 9887, 9983, 9986].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -307,7 +312,8 @@ describe("seed-verify", () => {
   // #9983、#9984 是 right-column-2 補的歷史資料：同上。#9986 是 task-history-readable 補的，也一樣。
   const HISTORY = [9983, 9984, 9986];
   const historyCases = [
-    ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191]],
+    // #9400 是 done-page 補的：帶三筆已關子任務的主任務。
+    ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191, 9400]],
     // #9002–#9017、#9100 是更新日誌的預覽資料：不掛父任務，所以各自是沒有子單的主單。
     // #9020–#9022 是 update-log-shipped 補的：#9020 與它的子任務 #9021、獨立的 #9022。
     // #9030–#9033 是 update-log-redesign 補的（多週、證據），一樣不掛父任務。
@@ -315,10 +321,11 @@ describe("seed-verify", () => {
     // #9113 是 task-design-preview 補的：已關、不掛父任務，內文附設計稿。
     // #9116、#9117 是 design-preview-open 補的：同 #9113。
     // #9350 是 task-decide-mode 補的：已關、不掛父任務。
-    ["沒有子單的主單", [9350, ...DECIDE, ...HISTORY, 113, 192, 193, 194, 195, 196, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    // #9404–#9406 是 done-page 補的：已關、不掛父任務。
+    ["沒有子單的主單", [9404, 9405, 9406, 9350,...DECIDE, ...HISTORY, 113, 192, 193, 194, 195, 196, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [9350, ...DECIDE, ...HISTORY, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [9404, 9405, 9406, 9350,...DECIDE, ...HISTORY, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
@@ -361,8 +368,8 @@ describe("seed-verify", () => {
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
         // #9983（right-column-2）關在更後面的一週，留著的話又空出一週，一起拿掉。
-        // #9986（task-history-readable）同樣。
-        d.issues = d.issues.filter((i) => ![9030, 9983, 9986].includes(i.number));
+        // #9986（task-history-readable）同樣。#9400、#9404（done-page）也是。
+        d.issues = d.issues.filter((i) => ![9030, 9400, 9404, 9983, 9986].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -377,12 +384,13 @@ describe("seed-verify", () => {
   };
   const orderCases = [
     ["三層齊而順序不同的一天", "一天有新增、改進、修正而寫入順序與顯示順序不同", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9040) })],
-    ["新舊混合的一天", "一天新舊混合", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9044 && i.number !== 9046) })],
+    // #9404（done-page）跟 #9400 同一天、沒有 tier，一起拿掉。
+    ["新舊混合的一天", "一天新舊混合", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9044 && i.number !== 9046 && i.number !== 9404) })],
     ["重大", "「重大」", relabel([9043], () => ["fac-kind-feature", "fac-sev-normal"])],
     ["重要", "「重要」", relabel([9041], () => ["fac-kind-feature", "fac-sev-normal"])],
     ["等級由子任務帶來", "等級由子任務帶來的一則", relabel([9042], () => ["fac-kind-feature", "fac-sev-major"])],
     ["沒有規格的功能", "沒有規格的功能", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9050, 9983, 9986]), (l) => l.map((x) => (x === "fac-kind-feature" ? "fac-kind-bug" : x)))],
-    ["沒有規格的修錯", "沒有規格的修錯", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9051]), (l) => l.map((x) => (x === "fac-kind-bug" ? "fac-kind-feature" : x)))],
+    ["沒有規格的修錯", "沒有規格的修錯", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9051, 9404]),(l) => l.map((x) => (x === "fac-kind-bug" ? "fac-kind-feature" : x)))],
   ];
   for (const [name, message, mutate] of orderCases) {
     it(`缺更新日誌排序的「${name}」就失敗並指出`, () =>
@@ -551,8 +559,8 @@ describe("seed-verify", () => {
   });
 
   it("沒有含長字串的標題就失敗", async () => {
-    // #126、#190、#210、#219、#312 是別的任務補的長標題，標題也沒有空格，六筆要一起拿掉。
-    await failsWith(dropIssues([126, 164, 190, 210, 219, 312]), "沒有標題含 40 字元以上沒有空格的長字串的任務");
+    // #126、#190、#210、#219、#312、#9403 是別的任務補的長標題，標題也沒有空格，七筆要一起拿掉。
+    await failsWith(dropIssues([126, 164, 190, 210, 219, 312, 9403]),"沒有標題含 40 字元以上沒有空格的長字串的任務");
   });
 
   // layout-overflow-fix：三種極端資料。拿掉一種，要失敗並指出缺哪一種。
@@ -1652,6 +1660,73 @@ describe("seed-verify", () => {
         expect(r.stderr).toContain(message);
       }));
   }
+
+  // done-page 2.1：已完成頁要的今天關掉的任務。拿掉一種，要失敗並指出缺哪一種。
+  describe("done-page 的初始資料", () => {
+    const missing = (name) => `done-page 的初始資料沒有「${name}」這一種`;
+    const at = (time) => `2026-12-04T${time}Z`;
+    // 把 [from, to) 之間關掉的任務全部改到 target。
+    const moveClosed = (from, to, target) => (d) => {
+      for (const i of d.issues)
+        if (i.state === "closed" && Date.parse(i.closed_at) >= Date.parse(at(from)) && Date.parse(i.closed_at) < Date.parse(at(to))) i.closed_at = at(target);
+      return d;
+    };
+    const change = (n, fn) => (d) => {
+      fn(d.issues.find((i) => i.number === n));
+      return d;
+    };
+    const openPull = (n) => (d) => {
+      d.pulls.find((p) => p.number === n).state = "open";
+      return d;
+    };
+    const without = (...numbers) => (d) => ({ issues: d.issues.filter((i) => !numbers.includes(i.number)) });
+    const issueCases = [
+      ["凌晨 4 點以前關掉的任務", moveClosed("00:00:00", "04:00:00", "05:00:00")],
+      ["8 小時內、3 小時以前關掉的任務", moveClosed("04:00:00", "09:00:00", "10:00:00")],
+      ["3 小時內、1 小時以前關掉的任務", moveClosed("09:00:00", "11:00:00", "05:00:00")],
+      ["1 小時內關掉的任務", moveClosed("11:00:00", "12:00:01", "05:00:00")],
+      ["帶三筆以上已關子任務（一筆標題很長）、子任務各有已合併 PR 的主任務", without(9403)],
+      ["兩個 PR 的那一筆在更新日誌裡", change(9404, (i) => i.labels.push("fac-kind-chore"))],
+      ["帶 fac-wont-do 的已關任務", change(9405, (i) => (i.labels = i.labels.filter((l) => l !== "fac-wont-do")))],
+      ["只有 state_reason 是 not_planned 的已關任務", change(9406, (i) => delete i.state_reason)],
+      ["退回過的已關任務", change(9402, (i) => (i.timeline = i.timeline.slice(0, 1)))],
+      [
+        "主任務還開著的已關子任務",
+        (d) => {
+          const open = new Set(d.issues.filter((i) => i.state === "open").map((i) => i.number));
+          for (const i of d.issues) if (i.state === "closed" && open.has(i.relations?.parent)) delete i.relations.parent;
+          return d;
+        },
+      ],
+    ];
+    for (const [name, mutate] of issueCases) {
+      it(`缺「${name}」就失敗並指出`, async () => {
+        await failsWith(mutate, missing(name));
+      });
+    }
+
+    it("子任務有一筆的 PR 沒合併就失敗並指出", async () => {
+      await failsWith(openPull(9421), missing("帶三筆以上已關子任務（一筆標題很長）、子任務各有已合併 PR 的主任務"), PULLS);
+    });
+
+    it("只剩一個已合併 PR 就失敗並指出", async () => {
+      await failsWith(openPull(9425), missing("沒有子任務、兩個已合併 PR 的主任務"), PULLS);
+    });
+
+    const fileCases = [
+      ["帶子任務的那一筆的規格", "specs/done-demo", "帶子任務的那一筆在更新日誌裡"],
+      ["兩個 PR 的那一筆的更新日誌檔", "update-log/9404.json", "兩個 PR 的那一筆在更新日誌裡"],
+    ];
+    for (const [what, rel, name] of fileCases) {
+      it(`拿掉${what}就失敗並指出`, () =>
+        withSeed(async (dir) => {
+          drop(dir, rel);
+          const r = await run(dir);
+          expect(r.status).toBe(1);
+          expect(r.stderr).toContain(missing(name));
+        }));
+    }
+  });
 
   it("page-opens：五條情境登記在 contract.json，tasks 是 all，寫電腦與手機的網址", () => {
     const { preview } = JSON.parse(readFileSync(join(ROOT, ".factory", "contract.json"), "utf8"));

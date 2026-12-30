@@ -681,6 +681,61 @@ const gateRelCases = [];
   }
 }
 
+// 已完成頁（specs/done-page tasks 2.1）：今天關掉的任務，每一種至少一筆。「今天」與幾小時內都照 seed/now.txt 算。
+const donePageCases = [];
+if (nowOk) {
+  const NEED = (name) => `done-page 的初始資料沒有「${name}」這一種`;
+  const H = 3600 * 1000;
+  const dayStart = now - (now % (24 * H));
+  const closedAt = (i) => (i.state === "closed" ? Date.parse(i.closed_at ?? "") : NaN);
+  const today = issues.filter((i) => closedAt(i) >= dayStart && closedAt(i) <= now);
+  const between = (from, to) => today.some((i) => closedAt(i) >= from && closedAt(i) < to);
+  const mergedCount = (n) => pulls.filter((p) => p.state === "merged" && p.branch === `task/${n}`).length;
+  const mains = today.filter((i) => rel(i).parent === undefined);
+  const closedSubs = (m) => today.filter((c) => rel(c).parent === m.number);
+  const withSubs = mains.filter((m) => {
+    const kids = closedSubs(m);
+    return kids.length >= 3 && kids.every((c) => mergedCount(c.number) > 0) && kids.some((c) => Array.from(c.title).length >= 40);
+  });
+  const twoPulls = mains.filter((m) => !issues.some((c) => rel(c).parent === m.number) && mergedCount(m.number) >= 2);
+  // 更新日誌用跟 GET /api/update-log 同一個組裝函式算。漏寫的（missing）不算「有一則」。
+  let written = new Set();
+  try {
+    const [{ createSeedSource }, { composeUpdateLog }] = await Promise.all([
+      import("../src/server/source/seed.ts"),
+      import("../src/server/update-log/update-log.ts"),
+    ]);
+    const source = createSeedSource(seed);
+    const items = composeUpdateLog(await source.listTasks(), await source.listPulls(), await source.listSpecFiles());
+    written = new Set(items.filter((it) => !it.missing).map((it) => it.issue));
+  } catch (e) {
+    need(false, `算不出 seed/ 的更新日誌：${e instanceof Error ? e.message : String(e)}`);
+  }
+  // 退回過：狀態串裡有固定的路以外的轉換（控制台「退回 N 次」的算法）。
+  const wentBack = (i) => {
+    const nodes = ["分辨", ...path(i).map((l) => NODE[l] ?? l)];
+    return nodes.some((n, k) => k > 0 && n !== nodes[k - 1] && !REQUIRED.has(`${nodes[k - 1]}>${n}`));
+  };
+  const cases = [
+    ["凌晨 4 點以前關掉的任務", between(dayStart, dayStart + 4 * H)],
+    ["8 小時內、3 小時以前關掉的任務", between(now - 8 * H, now - 3 * H)],
+    ["3 小時內、1 小時以前關掉的任務", between(now - 3 * H, now - H)],
+    ["1 小時內關掉的任務", between(now - H, now + 1)],
+    ["帶三筆以上已關子任務（一筆標題很長）、子任務各有已合併 PR 的主任務", withSubs.length > 0],
+    ["帶子任務的那一筆在更新日誌裡", withSubs.some((m) => written.has(m.number))],
+    ["沒有子任務、兩個已合併 PR 的主任務", twoPulls.length > 0],
+    ["兩個 PR 的那一筆在更新日誌裡", twoPulls.some((m) => written.has(m.number))],
+    ["帶 fac-wont-do 的已關任務", today.some((i) => i.labels.includes("fac-wont-do"))],
+    ["只有 state_reason 是 not_planned 的已關任務", today.some((i) => i.state_reason === "not_planned" && !i.labels.includes("fac-wont-do"))],
+    ["退回過的已關任務", today.some(wentBack)],
+    ["主任務還開著的已關子任務", today.some((i) => rel(i).parent !== undefined && isOpen(rel(i).parent))],
+  ];
+  for (const [name, ok] of cases) {
+    need(ok, NEED(name));
+    if (ok) donePageCases.push(name);
+  }
+}
+
 // 容器的十一種情況（specs/console-container design C5）。
 const containersPath = join(seed, "containers.json");
 need(existsSync(containersPath), "seed/containers.json 不存在");
@@ -2654,6 +2709,7 @@ if (problems.length === 0) {
   report.push(`這一站跑過的輪的初始資料 ${stationRunKeepCases.length} 種各至少一筆：${stationRunKeepCases.join("、")}。`);
   report.push(`完整歷史的初始資料 ${fullHistoryCases.length} 種各至少一筆：${fullHistoryCases.join("、")}。`);
   report.push(`派工等待檔 ${waitingCases.length} 種各至少一筆。`);
+  report.push(`已完成頁今天關掉的任務 ${donePageCases.length} 種各至少一筆：${donePageCases.join("、")}。`);
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
   report.push(`更新日誌的排序與標籤 ${updateLogOrderCases.length} 種各至少一個：`);
   for (const line of updateLogOrderCases) report.push(`  ✓ ${line}`);

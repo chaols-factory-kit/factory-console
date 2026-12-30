@@ -1,0 +1,6 @@
+{
+  "name": "已完成頁：開著時有任務關掉",
+  "tasks": "all",
+  "how": "seed 模式。電腦開 /?seed-poll-ms=2000&seed-poll-script=ok,change:done-closed#/done，手機寬 390 開 /?seed-poll-ms=2000&seed-poll-script=ok,change:done-closed#/m/done。第二次重讀起，#107 關掉，原本藏著的子任務 #9407 出現而且已關",
+  "from": "specs/done-page/"
+}

@@ -1,0 +1,21 @@
+{
+  "number": 9404,
+  "title": "範例：沒有子任務、用了兩個 PR 的主任務",
+  "body": "合成資料。done-page：第一個 PR 合併後又補了一個。更新日誌寫在 seed/update-log/。",
+  "state": "closed",
+  "closed_at": "2026-12-04T10:30:00Z",
+  "labels": [
+    "fac-kind-bug"
+  ],
+  "created_at": "2026-12-04T06:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T06:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T06:05:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T06:05:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T07:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T07:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T08:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T08:00:02Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-12-04T10:30:00Z", "actor": "seed-owner" }
+  ]
+}
