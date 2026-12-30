@@ -5,8 +5,10 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerEntry } from "../../shared/factory-log.ts";
 import type { Console, LoadEvent, Task } from "../../shared/model.ts";
+import type { OuterStatus } from "../../shared/outer-loop.ts";
 import type { UpdateLogItem } from "../../shared/update-log.ts";
 import { App } from "../App.tsx";
+import { OuterStatusContext } from "../outer/OuterStatusContext.tsx";
 import { Providers } from "../Providers.tsx";
 import { useIsReady, ReadyRegistry } from "../ready/ReadyRegistry.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
@@ -526,24 +528,72 @@ const crumbs = (host: ParentNode): [string, string | null][] =>
   [...host.querySelectorAll('nav[aria-label="麵包屑"] li')].map((li) => [li.textContent ?? "", li.querySelector("a")?.getAttribute("href") ?? null]);
 
 describe("整個控制台裡的外迴圈紀錄頁", () => {
-  it("電腦：麵包屑、亮「外迴圈」、打開一次只打一次 /api/factory-log", async () => {
+  it("電腦：沒有麵包屑、亮「外迴圈」、打開一次只打一次 /api/factory-log", async () => {
     const { host, calls } = await mountApp("#/outer-loop-log");
     expect(host.querySelector("main h1")?.textContent).toBe("外迴圈紀錄");
-    expect(crumbs(host)).toEqual([["產線", "#/"], ["外迴圈", "#/outer-loop"], ["外迴圈紀錄", null]]);
+    expect(crumbs(host)).toEqual([]);
     expect(host.querySelector('nav[aria-label="主導覽"] [aria-current="page"]')?.textContent).toBe("外迴圈");
     expect(host.querySelector('main[data-ready="true"]')).not.toBeNull();
     await click(rowOf(host, "改動1"));
     expect(calls.filter((c) => c === "/api/factory-log")).toHaveLength(1);
   });
 
-  it("手機：頁面自己畫麵包屑，分頁列亮「更新日誌」", async () => {
+  it("手機：頁面自己畫麵包屑，分頁列亮「更多」", async () => {
     width = 390;
     const { host, calls } = await mountApp("#/m/outer-loop-log");
     expect(host.querySelector(".m-shell")).not.toBeNull();
-    expect(crumbs(host)).toEqual([["產線", "#/m/line"], ["外迴圈", "#/m/outer-loop"], ["外迴圈紀錄", null]]);
-    expect(host.querySelector('nav[aria-label="主要"] [aria-current="page"]')?.textContent).toBe("更新日誌");
+    expect(crumbs(host)).toEqual([["產線", "#/m/line"], ["外迴圈紀錄", null]]);
+    expect(host.querySelector('nav[aria-label="主要"] [aria-current="page"]')?.textContent).toBe("更多");
     expect(host.querySelector('main[data-ready="true"]')).not.toBeNull();
     expect(calls.filter((c) => c === "/api/factory-log")).toHaveLength(1);
+  });
+});
+
+// specs/outer-loop-entry 子任務 3.2。原稿 docs/design/outer-loop-entry 的 log.png、never.png、unreadable.png。
+describe("看最近一次外迴圈", () => {
+  const TEXT = "看最近一次外迴圈 ›";
+  const latest = (host: ParentNode): HTMLAnchorElement | undefined => [...host.querySelectorAll("a")].find((a) => a.textContent === TEXT);
+
+  async function mountWith(status: OuterStatus | null, mobile = false): Promise<HTMLElement> {
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const path = String(input).split("?")[0];
+      if (path === "/api/factory-log") return json({ ok: true, entries: [] });
+      if (path === "/api/scaffold-diff") return json({ ok: false, reason: "派工還沒查過", checkedAt: null, card: null });
+      return new Response("找不到", { status: 404 });
+    });
+    return mount(
+      <OuterStatusContext.Provider value={{ status, take: () => () => {}, refresh: () => {} }}>
+        <FactoryLogPage mobile={mobile} />
+      </OuterStatusContext.Provider>,
+    );
+  }
+
+  it.each([
+    ["還沒讀到", null, false],
+    ["讀不到", { ok: false }, true],
+    ["跑過", { ok: true, ran: true, badge: null }, true],
+    ["從來沒跑過", { ok: true, ran: false, badge: null }, false],
+  ] as [string, OuterStatus | null, boolean][])("%s", async (_name, status, shown) => {
+    const host = await mountWith(status);
+    expect(latest(host) !== undefined).toBe(shown);
+  });
+
+  it.each([
+    ["電腦", false, "#/outer-loop"],
+    ["手機", true, "#/m/outer-loop"],
+  ])("%s版連到外迴圈頁，排在說明下面、腳手架入口前面", async (_name, mobile, href) => {
+    const host = await mountWith({ ok: true, ran: true, badge: null }, mobile);
+    const link = latest(host)!;
+    expect(link.getAttribute("href")).toBe(href);
+    const after = (a: Node, b: Node): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const sub = [...host.querySelectorAll("p")].find((p) => p.textContent?.startsWith("工人的做法"))!;
+    expect(after(sub, link)).toBe(true);
+    expect(after(link, host.querySelector("a[data-scaffold-door]")!)).toBe(true);
+  });
+
+  it("手機可按的高度至少 44px", () => {
+    const styles = readFileSync("src/web/factorylog/FactoryLogPage.module.css", "utf8");
+    expect(styles).toMatch(/^:global\(\.m-shell\) \.doors \.latest\s*\{[^}]*min-height:\s*44px;/m);
   });
 });
 

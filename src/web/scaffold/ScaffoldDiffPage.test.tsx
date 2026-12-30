@@ -277,7 +277,8 @@ describe("每一種狀態的標題與按鈕", () => {
     const hrefs = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(hrefs).toContainEqual(["看外迴圈紀錄", "#/m/outer-loop-log"]);
     expect(hrefs).toContainEqual(["產線", "#/m/line"]);
-    expect(hrefs).toContainEqual(["外迴圈", "#/m/outer-loop"]);
+    expect(hrefs).toContainEqual(["外迴圈紀錄", "#/m/outer-loop-log"]);
+    expect(hrefs.map(([, href]) => href)).not.toContain("#/m/outer-loop");
     expect(host.textContent).toContain("與腳手架差異");
   });
 });

@@ -45,14 +45,14 @@ export function tabOf(route: Route, closedTask = false): Tab | null {
     case "m-spec-view":
     // 網址是電腦版的，手機外殼畫得出來（已完成頁的「更新日誌」）。
     case "update-log-item":
-    case "m-factory-log":
-    case "m-scaffold-diff":
       return "specs";
     case "m-more":
     case "m-new-task":
     case "m-dispatch":
     case "m-page-opens":
     case "m-outer-loop":
+    case "m-factory-log":
+    case "m-scaffold-diff":
       return "more";
     default:
       return null;

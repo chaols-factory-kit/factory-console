@@ -53,9 +53,9 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 3.14, 4.1, 4.2, 4.3, 4.4, 7.1, 7.2, 7.3, 7.4, 7.5_
   - _Boundary: 頁首 icon_
 
-- [ ] 3. 入口與路徑
+- [x] 3. 入口與路徑
   - _Depends: 2_
-- [ ] 3.1 入口、路徑與亮哪一格
+- [x] 3.1 入口、路徑與亮哪一格
   - `src/web/nav/NavBar.tsx` 的「外迴圈」指到 `#/outer-loop-log`；`src/web/mobile/MobileMore.tsx` 指到 `#/m/outer-loop-log`。名字不改
   - `src/web/nav/navModel.ts`：電腦版三頁的路徑照 `design.md` 第 6 節 C
   - `src/web/factorylog/FactoryLogPage.tsx`、`src/web/outer/OuterLoopPage.tsx`、`src/web/scaffold/ScaffoldDiffPage.tsx`：手機路徑
@@ -67,7 +67,7 @@
   - 驗證站證據：「與腳手架差異」頁的路徑與亮哪一格，電腦與手機各一次（情境「腳手架差異：有新版」）
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 6.1, 6.2, 6.3, 6.4, 6.5_
   - _Boundary: 入口與路徑_
-- [ ] 3.2 「看最近一次外迴圈」
+- [x] 3.2 「看最近一次外迴圈」
   - `src/web/factorylog/FactoryLogPage.tsx` 與 `FactoryLogPage.module.css`：標題下的說明下面、腳手架入口前面放「看最近一次外迴圈 ›」
   - 顯不顯示照 `useOuterStatus` 的 `status`：`null` 不畫；`ok: false` 照畫；`ok: true` 看 `ran`
   - 可觀察完成狀態：測試看得到：上面四種情況各一個；電腦連到 `#/outer-loop`、手機連到 `#/m/outer-loop`；位置在腳手架入口前面；樣式檔裡手機的可按高度至少 44px

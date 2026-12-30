@@ -96,8 +96,9 @@ describe("底部分頁列", () => {
     [{ page: "m-done" }, "已完成"],
     [{ page: "m-specs" }, "更新日誌"],
     [{ page: "m-spec-view", name: "x" }, "更新日誌"],
-    [{ page: "m-factory-log" }, "更新日誌"],
-    [{ page: "m-scaffold-diff" }, "更新日誌"],
+    // outer-loop-entry 1.5：外迴圈三頁都亮「更多」。
+    [{ page: "m-factory-log" }, "更多"],
+    [{ page: "m-scaffold-diff" }, "更多"],
     [{ page: "m-more" }, "更多"],
     [{ page: "m-new-task" }, "更多"],
     [{ page: "m-dispatch" }, "更多"],
@@ -378,7 +379,7 @@ describe("更多頁", () => {
     expect(items[1]!.querySelector("a")!.getAttribute("href")).toBe("#/m/dispatch");
     expect(items[2]!.querySelector("button [data-name]")!.textContent).toBe("啟動外迴圈");
     expect(items[3]!.textContent).toBe("外迴圈");
-    expect(items[3]!.querySelector("a")!.getAttribute("href")).toBe("#/m/outer-loop");
+    expect(items[3]!.querySelector("a")!.getAttribute("href")).toBe("#/m/outer-loop-log");
     expect(items[4]!.textContent).toBe("每一頁被打開幾次");
     expect(items[4]!.querySelector("a")!.getAttribute("href")).toBe("#/m/page-opens");
     expect(items[4]!.className).toBe("m-more-item");

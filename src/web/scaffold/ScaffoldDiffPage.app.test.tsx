@@ -51,9 +51,9 @@ const loadEvents: LoadEvent[] = [
 
 describe("接在 App 上", () => {
   it.each([
-    ["電腦", 1280, "#/scaffold-diff", "#/", "#/outer-loop"],
-    ["手機", 390, "#/m/scaffold-diff", "#/m/line", "#/m/outer-loop"],
-  ] as const)("%s：網址開到這一頁，麵包屑三段，開一次記一次", async (_name, w, hash, home, outer) => {
+    ["電腦", 1280, "#/scaffold-diff", "#/", "#/outer-loop-log", "nav[aria-label=\"主導覽\"]", "外迴圈"],
+    ["手機", 390, "#/m/scaffold-diff", "#/m/line", "#/m/outer-loop-log", "nav[aria-label=\"主要\"]", "更多"],
+  ] as const)("%s：網址開到這一頁，麵包屑三段，只亮一格，開一次記一次", async (_name, w, hash, home, log, navSel, lit) => {
     width = w;
     Object.defineProperty(window, "innerWidth", { configurable: true, get: () => width });
     window.history.replaceState(null, "", `/${hash}`);
@@ -81,9 +81,10 @@ describe("接在 App 上", () => {
     const crumbs = [...host.querySelectorAll('nav[aria-label="麵包屑"] li')].map((li) => [li.textContent, li.querySelector("a")?.getAttribute("href") ?? null]);
     expect(crumbs).toEqual([
       ["產線", home],
-      ["外迴圈", outer],
+      ["外迴圈紀錄", log],
       ["與腳手架差異", null],
     ]);
+    expect([...host.querySelectorAll(`${navSel} [aria-current="page"]`)].map((a) => a.textContent)).toEqual([lit]);
     expect(recordOpen.mock.calls).toEqual([[w === 1280 ? "desktop" : "mobile", "scaffold-diff"]]);
   });
 });
