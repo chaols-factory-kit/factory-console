@@ -1274,7 +1274,7 @@
   --map-waiting-border: #9775fa;
   --map-running-border: #74c0fc;
   --map-idle-border: #ced4da;
-  --map-band-owner: #fffaf3;
+  --map-band-owner: #faf8ff;
   /* 等級標示與每一級的外框。 */
   --sev-s3: #b80f2e;
   --sev-s2: #ff7a00;
@@ -1350,7 +1350,7 @@
   --map-waiting-border: #7950f2;
   --map-running-border: #1971c2;
   --map-idle-border: #373a40;
-  --map-band-owner: #25262b;
+  --map-band-owner: #211e2b;
   --sev-s3: #f0324b;
   --sev-s2: #ffa033;
   --sev-s1: #ffe45c;
@@ -2654,9 +2654,9 @@
   border-style: dashed;
 }
 .step-tab[data-status="waiting"] .step-dot {
-  border-color: var(--mantine-color-yellow-filled);
-  background: var(--mantine-color-yellow-light);
-  color: var(--mantine-color-yellow-filled);
+  border-color: var(--wait-accent);
+  background: var(--map-waiting-bg);
+  color: var(--wait-accent);
 }
 .step-tab[data-status="failed"] .step-dot {
   background: var(--mantine-color-red-filled);
@@ -3855,7 +3855,7 @@ div.waiting-card-sent {
 .mc-owner {
   margin-left: 2px;
   font-weight: 700;
-  color: var(--mantine-color-orange-9, #a15c00);
+  color: var(--wait-accent);
   white-space: nowrap;
 }
 .mc-source {

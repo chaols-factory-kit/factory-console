@@ -64,10 +64,11 @@ describe("MovingNowView：Requirement 2 第 3 到 12 條各一種", () => {
     });
   }
 
-  it("第 11 條：待決定（規格寫等廠主，名詞表避免）與理由，黃色，沒有起點", async () => {
+  it("第 11 條：待決定（規格寫等廠主，名詞表避免）與理由，紫色，沒有起點", async () => {
     const host = await show({ ...base, ownerReason: "CI 紅了" });
     expect(host.textContent).toContain("待決定：CI 紅了");
     expect(host.querySelector("[data-moving='owner']")).not.toBeNull();
+    expect(host.querySelector(".moving-tone")?.getAttribute("style")).toContain("--mantine-color-violet-light");
     expect(host.querySelector(".moving-since")).toBeNull();
   });
 
