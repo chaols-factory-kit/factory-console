@@ -1,0 +1,111 @@
+# 實作任務 — done-page
+
+順序：1 與 2 可以並行。3 等 1。4 等 1、2、3。5 等 4。
+
+- [ ] 1. 完成頁的資料與計算
+  - _Depends: none_
+- [ ] 1.1 任務多一個「不做」欄位
+  - `src/shared/model.ts` 的 `Task` 加選填的 `wont_do?: true`
+  - `src/server/source/types.ts` 的 `IssueRef` 加選填的 `state_reason?: string`，`src/server/source/github.ts` 的 `toIssueRef` 帶出來
+  - `src/server/routes/read.ts` 的 `toTask`：已關的任務帶 `fac-wont-do`，或 `state_reason` 是 `not_planned`，就設 `wont_do: true`。`duplicate` 不算，開著的不帶
+  - `docs/tech-spec.md` 的資料模型 `Task` 加 `wont_do`
+  - 可觀察完成狀態：測試看得到四種結果。已關帶 `fac-wont-do`、已關且 `not_planned` 有 `wont_do`；已關且 `duplicate`、開著帶 `fac-wont-do` 沒有。瘦版任務保留這個欄位
+  - _Requirements: 3.6, 3.7_
+  - _Boundary: 完成頁的資料與計算_
+- [ ] 1.2 完成頁的純函式
+  - 新增 `src/web/done/model.ts` 與 `model.test.ts`：型別與 `toDoneTasks`、`intervalOf`、`buildView`、`spanText`，照 `design.md` 第 6 節 B1 的兩張規則表
+  - `now` 由呼叫端給，不讀時鐘。分日用年月日組
+  - 沿用 `listable`、`splitBlockTitle`，不另寫
+  - 可觀察完成狀態：`npm test` 裡這些斷言是綠的。八個時段的起訖（含跨日與昨天）；每一種條件組合下清單筆數等於選中的數字加不做的筆數；每個時段的長條根數不超過 32 與 16，總和等於清單筆數，超過 224 天一例；搜尋命中子任務與命中主任務、類型繼承、退回過、不做；關聯 `no-credential`、`unreadable`、讀取中三種；沒有任何已關任務時兩個數字是 0、清單與長條是空的、不丟錯
+  - _Requirements: 1.5, 2.2, 2.3, 2.4, 2.5, 2.6, 2.9, 3.3, 3.4, 3.8, 3.9, 4.2, 4.3, 4.4, 4.5, 6.1, 6.2, 6.3, 6.5, 6.6, 6.7, 6.8, 6.9, 7.1, 9.4, 10.6, 10.7_
+  - _Boundary: 完成頁的資料與計算_
+  - 驗證：沒有可操作的畫面
+
+- [ ] 2. 初始資料
+  - _Depends: none_
+- [ ] 2.1 補今天關掉的任務
+  - `seed/issues/`、`seed/pulls/` 新增合成任務與 PR，一筆一檔。關閉時間放在 `2026-12-04`，散在凌晨 4 點（UTC）以前、8 小時內、3 小時內、1 小時內
+  - 要有：一筆主任務帶三筆以上已關子任務（一筆標題很長），子任務各有已合併 PR；一筆沒有子任務、兩個已合併 PR 的主任務；一筆帶 `fac-wont-do`；一筆只有 `state_reason` 是 `not_planned`；一筆退回過。主任務還開著的已關子任務用既有的 #9911 到 #9913
+  - 帶子任務的那一筆與沒有子任務的那一筆都要在更新日誌裡出現。收錄條件看 `src/server/update-log/update-log.ts`：沒有規格的要自己有已合併 PR。帶子任務的那一筆沒有自己的 PR，用 `seed/specs/` 一份 `phase` 是 `done` 的規格加 `update.json`；另一筆用 `seed/update-log/`
+  - `scripts/seed-verify.mjs` 加檢查：上面每一種至少一筆
+  - 既有的「缺已完成頁的某一種脈絡就失敗」測試照舊要綠。補的任務多出那幾種形狀的話，`scripts/seed-verify.test.mjs` 的移除清單一起改
+  - 可觀察完成狀態：`npm run seed:verify` 與 `npm test` 是綠的。更新日誌頁看得到那兩筆
+  - _Requirements: 8.3, 8.4, 8.5, 8.6, 9.3, 10.2_
+  - _Boundary: 初始資料_
+- [ ] 2.2 重讀時有任務關掉的情境
+  - 新增 `seed/poll/done-closed.json`：一筆開著的主任務加 `closed_at`；一筆帶 `hidden_until: "done-closed"` 的子任務加 `reveal` 與 `closed_at`。兩個 `closed_at` 都是 `2026-12-04T11:59:00Z`，兩筆都不是「不做」。開著的那一筆挑首頁產線圖上畫得出來的
+  - 不改預覽專用的程式
+  - `src/server/source/seed.test.ts` 寫死的隱藏任務清單跟著改
+  - 在 `.factory/scenarios/` 登記情境兩個檔案
+  - `3435-done-refresh.json`：`name` 是「已完成頁：開著時有任務關掉」，`tasks` 寫 `"all"`，`how` 是開 `/?seed-poll-ms=2000&seed-poll-script=ok,change:done-closed#/done`，手機寬 390 開同樣參數的 `#/m/done`，`from` 是 `specs/done-page/`
+  - `3435-done-default.json`：`name` 是「已完成頁：預設」，`tasks` 寫 `"all"`，`how` 是不帶參數開 `#/done`，手機寬 390 開 `#/m/done`，`from` 是 `specs/done-page/`
+  - 可觀察完成狀態：server 測試套用 `done-closed` 之後，任務清單裡那兩筆都是已關，藏著的那一筆讀得到父任務；沒套用時清單裡沒有它
+  - 驗證站證據：用情境「已完成頁：預設」開 `#/done`（這時還是舊頁面），看得到新補的帶子任務的主任務
+  - 驗證站證據：開首頁 `/?seed-poll-ms=2000&seed-poll-script=ok,change:done-closed`（情境「已完成頁：開著時有任務關掉」的同一組參數），開著的那一筆在重讀後離開產線
+  - _Requirements: 12.2_
+  - _Boundary: 初始資料_
+
+- [ ] 3. 長條圖
+  - _Depends: 1_
+- [ ] 3.1 圖元件與它的操作
+  - 新增 `src/web/done/DoneChart.tsx`、`DoneChart.module.css`、`DoneChart.test.tsx`。收 `buckets`、`tone`、`onZoom(from, to)`，SVG 自己畫，不新增套件
+  - 畫法照原稿 `docs/design/done-page/`：高 132、筆數刻度、不重疊的時間標示、提示框、拖曳中的範圍。顏色用主題的綠與藍
+  - 點一根或拖過幾根就叫 `onZoom`。蓋滿整張圖，或圖上只有一根，不叫
+  - 有任務的長條可以停焦點並顯示提示，Enter 與空白鍵等於點它
+  - 圖設 `touch-action: pan-y`，收到 `pointercancel` 收掉選取。外層帶 `data-swipe-off`
+  - `src/web/mobile/swipe.ts` 的 `findScroller` 看到 `data-swipe-off` 就不換頁
+  - 可觀察完成狀態：元件測試看得到點、拖、蓋滿、只有一根、鍵盤、`pointercancel`、提示框有無「不做」的字；`swipe` 的測試帶 `data-swipe-off` 回 `blocked`。`npm run check:css-dup` 是綠的
+  - _Requirements: 4.1, 4.6, 4.7, 5.1, 5.2, 5.3, 5.9, 5.10, 5.11, 11.5, 11.6, 11.7_
+  - _Boundary: 長條圖_
+  - 驗證：沒有可操作的畫面
+
+- [ ] 4. 換掉頁面
+  - _Depends: 1, 2, 3_
+- [ ] 4.1 新的已完成頁
+  - 新增 `src/web/done/DonePage.tsx`、`DoneList.tsx`、`DonePage.module.css`、`DonePage.test.tsx`。版面照原稿，原稿先讀 `docs/design/done-page/README.md`。控件用 Mantine
+  - 每一個欄位從哪裡來，照 `design.md` 第 6 節 B4 的欄位表；行為照同一節的行為表
+  - 寬 700 以下換手機版面，長條上限 16 根，其餘 32 根
+  - `src/web/App.tsx` 與 `src/web/mobile/MobileDone.tsx` 換成新頁面，手機版保留 `RelationsBar`。「現在」傳 `poll.lastOk`，沒有就用打開時的 `now`
+  - 手機版拿掉「還沒有任務」那一句，沒有任務時跟電腦版走同一套
+  - 手機路由離開 `m-done` 時換掉 `MobileDone` 的 `key`，狀態回到預設
+  - 可觀察完成狀態：`DonePage.test.tsx` 看得到這些。預設是今天與主任務；換時段後數字、圖、清單一起換；250 筆先列 100 筆，再按一次多 100 筆；搜尋只命中子任務時主任務下面直接列它；讀取中、讀不到關聯、讀不到更新日誌各有那一句，沒有 0 筆；沒有任何任務時兩個數字是 0、寫「這段時間沒有符合的任務」、沒有「看全部」；換一份 `tasks` 時段與展開還在；電腦版與手機版離開再回來都回到預設
+  - 驗證站證據：情境「已完成頁：預設」，電腦版。打開是今天、主任務；按「3 小時」兩個數字、圖、清單一起換
+  - 驗證站證據：同一情境。點一根長條、再拖一段，整頁縮小兩次；按「回到今天」回來；只用鍵盤選一根長條按 Enter 也縮小
+  - 驗證站證據：同一情境。展開有子任務的那一筆再收起；「PR #N」「退回 N 次」「不做」各看得到；點「更新日誌」到那一則；點任務編號到任務頁
+  - 驗證站證據：同一情境。點「子任務」，每一行寫屬於哪一筆，#9911 那幾筆帶「（還在做）」
+  - 驗證站證據：同一情境。搜一筆今天以前關掉的任務編號，看到「這段時間沒有符合的任務」，按「看全部」後看得到
+  - 驗證站證據：情境「整份關係沒有憑證」開 `/?seed-fail=relations-no-credential#/done`，寫讀不到任務的關聯，只有一個總筆數
+  - 驗證站證據：情境「已完成頁：預設」，寬 390。主任務、子任務（深色）各一張，沒有左右捲動，在圖上橫拖一段會縮小而不換分頁
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.7, 2.8, 3.1, 3.2, 3.5, 4.4, 4.5, 4.8, 5.4, 5.5, 5.6, 5.7, 5.8, 6.4, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 9.1, 9.2, 9.3, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 11.1, 11.2, 11.3, 11.4, 11.7_
+  - _Boundary: 換掉頁面_
+- [ ] 4.2 拿掉舊的已完成頁
+  - `src/web/history/` 整個刪掉。`dayOf` 搬到 `src/web/time.ts`，`time.test.ts` 跟著換匯入
+  - `src/web/styles.css` 與 `src/web/mobile/mobile.css` 拿掉舊的 `.history-*`
+  - 標題旁的說明區塊名稱改成「已完成」
+  - `CONTEXT.md` 只改「這個產品」那一節：拿掉「任務串」與「家族」避免詞裡提到它的字；「時間線」那一條區塊說明換成 `design.md` 第 6 節 B4 寫的「已完成」
+  - `scripts/seed-verify.mjs` 拿掉舊的六種脈絡形狀與 `scripts/seed-verify.test.mjs` 裡對它的測試。「已關閉的任務要有合法的 `closed_at`」那一條留著
+  - `src/web/outer/outerTask.test.tsx`、`src/web/poll/mergeSlim.test.tsx` 改用新的計算函式與讀取點
+  - `src/web/mobile/MobileDone.test.tsx`、`MobileLineDone.test.tsx`、`MobileStatusCards.test.tsx` 跟著改
+  - 可觀察完成狀態：`src/` 與 `scripts/` 裡沒有任何匯入指到 `web/history/`；畫面上沒有時間線、任務串卡片、任務串數目、三顆「還沒有資料」的篩選；區塊說明覆蓋測試、`npm test`、`npm run seed:verify` 是綠的
+  - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
+  - _Boundary: 換掉頁面_
+
+- [ ] 5. 開著自己更新
+  - _Depends: 4_
+- [ ] 5.1 重讀帶回離開期間關掉的任務
+  - `src/server/routes/poll.ts` 收 `closed_since`，讀不懂當沒帶
+  - `src/server/poll/light-read.ts` 加 `closedSince`，照 `design.md` 第 6 節 B5 的 server 規則。`src/server/source/cached.ts` 轉接 `listTasksSince`
+  - `docs/tech-spec.md` 寫上重讀的 `closed_since`
+  - 可觀察完成狀態：server 測試看得到，請求沒帶某一筆編號、它在 `closed_since` 之後關掉，回應的 `gone` 有它；讀清單失敗時 `gaps` 有 `gone`，其他照回
+  - _Requirements: 12.2_
+  - _Boundary: 開著自己更新_
+- [ ] 5.2 已完成頁接上重讀
+  - `src/web/poll/usePoll.ts` 多收 `closedSince`，記住讀到哪：起始是打開時的 `now`，沒缺口才往後推，不往回退
+  - `src/web/App.tsx` 讓 `#/done` 與 `#/m/done` 接重讀，`#/done` 進來先讀一次。兩個版本都用重讀後的任務清單，要讀哪些已關任務的關聯也照它算
+  - `src/web/relations/useRelations.ts` 的 `useClosedRelations`：`key` 沒換、編號多了就補讀。試過沒成功的走既有的退避
+  - 已關任務多了就叫 `src/web/updatelog/useUpdateLogFeed.ts` 再讀一次，舊內容留到新的回來
+  - 可觀察完成狀態：測試看得到。有缺口時起點不動；重讀後時段、縮小的範圍、條件、種類、展開的行都還在；請求預算是固定清單重讀 6 次，關掉的任務清單讀 6 次，已關任務的關聯、更新日誌、時間線各多讀 0 次
+  - 驗證站證據：情境「已完成頁：開著時有任務關掉」，電腦版。打開後先按「3 小時」並展開一筆，幾秒後不重新整理，主任務與子任務各多 1 筆，圖與清單跟著變，選的時段與展開的行還在
+  - 驗證站證據：同一情境，寬 390 開 `#/m/done`，兩個數字同樣自己變
+  - _Requirements: 12.1, 12.2, 12.3_
+  - _Boundary: 開著自己更新_
