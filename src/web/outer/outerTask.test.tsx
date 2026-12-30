@@ -139,7 +139,7 @@ describe("待決定的卡片", () => {
   it.each(WORDS)("電腦版：%#", async (task, main, action) => {
     const host = await mount(<WaitingList tasks={[task]} now={NOW} />);
     const card = host.querySelector<HTMLAnchorElement>("[data-card]")!;
-    expect(card.querySelector(".waiting-box")?.textContent).toBe("工廠外迴圈");
+    expect(card.querySelector(".waiting-box")?.textContent).toBe("外迴圈");
     expect(card.querySelector(".task-no")?.textContent).toBe(`#${TASK}`);
     expect(card.querySelector(".waiting-title")?.textContent).toBe(main);
     expect(card.querySelector(".waiting-what")?.textContent).toBe(action);
@@ -152,7 +152,7 @@ describe("待決定的卡片", () => {
   it.each(WORDS)("手機版：%#", async (task, main, action) => {
     const host = await mount(<MobileHome tasks={[task]} now={NOW} failure={null} specs={[]} />);
     const card = host.querySelector<HTMLAnchorElement>("a.m-card")!;
-    expect(card.querySelector(".m-card-kind")?.textContent).toBe("工廠外迴圈");
+    expect(card.querySelector(".m-card-kind")?.textContent).toBe("外迴圈");
     expect(card.querySelector(".m-card-title")?.textContent).toBe(`#${TASK}　${main}`);
     expect(card.querySelector(".m-card-what")?.textContent).toBe(action);
     expect(card.getAttribute("href")).toBe("#/m/outer-loop");
@@ -217,16 +217,16 @@ describe("進入點", () => {
     expect(window.history.length).toBe(length);
   });
 
-  it("抽屜只有「打開工廠外迴圈」，沒有回答、退回按鈕", async () => {
+  it("抽屜只有「打開外迴圈」，沒有回答、退回按鈕", async () => {
     const host = await mount(
       <DrawerTask number={TASK} tasks={[decide]} relations={{ phase: "loading" }} now={NOW} repo="o/r" pollAt={null} seedQuery="" settled />,
     );
     const links = [...host.querySelectorAll("a")];
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["打開工廠外迴圈", "#/outer-loop"]]);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["打開外迴圈", "#/outer-loop"]]);
     expect(host.querySelectorAll("button, textarea, input")).toHaveLength(0);
   });
 
-  it("點了「打開工廠外迴圈」，換到那一頁並關掉抽屜", async () => {
+  it("點了「打開外迴圈」，換到那一頁並關掉抽屜", async () => {
     function Open(): ReactNode {
       const drawer = useTaskDrawer();
       return (
@@ -242,7 +242,7 @@ describe("進入點", () => {
       </TaskDrawerProvider>,
     );
     await act(async () => host.querySelector<HTMLButtonElement>("[data-open]")!.click());
-    const link = [...host.querySelectorAll("a")].find((a) => a.textContent === "打開工廠外迴圈")!;
+    const link = [...host.querySelectorAll("a")].find((a) => a.textContent === "打開外迴圈")!;
     await act(async () => link.click());
     expect(window.location.hash).toBe("#/outer-loop");
     expect(host.querySelector('[role="dialog"]')).toBeNull();

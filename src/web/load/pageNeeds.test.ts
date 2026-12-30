@@ -39,7 +39,7 @@ describe("neededKeys", () => {
     expect(neededKeys({ page: "factory-log" })).toEqual([]);
     expect(neededKeys({ page: "m-factory-log" })).toEqual([]);
   });
-  it("工廠外迴圈自己讀資料：空", () => {
+  it("外迴圈自己讀資料：空", () => {
     expect(neededKeys({ page: "outer-loop" })).toEqual([]);
     expect(neededKeys({ page: "m-outer-loop" })).toEqual([]);
   });

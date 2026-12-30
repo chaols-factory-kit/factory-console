@@ -147,12 +147,12 @@ describe("2.1 頂端一條", () => {
     expect(part(host, "action").querySelector('button[aria-haspopup="menu"]')).not.toBeNull();
   });
 
-  it("主導覽四格：產線、已完成、更新日誌、用量，連到各自的頁，沒有待決定與筆數標", async () => {
+  it("主導覽五格：產線、已完成、更新日誌、外迴圈、用量，連到各自的頁，沒有待決定與筆數標", async () => {
     stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     const links = navLinks(host);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/usage"]);
-    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "已完成", "更新日誌", "用量"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/outer-loop", "#/usage"]);
+    expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "已完成", "更新日誌", "外迴圈", "用量"]);
     expect(host.querySelector('nav[aria-label="主導覽"] .nav-count')).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe("2.1 頂端一條", () => {
     expect((part(host, "repo") as HTMLButtonElement).disabled).toBe(true);
     await act(async () => part(host, "repo").click());
     expect(host.querySelector(".repo-popover")).toBeNull();
-    expect(navLinks(host)).toHaveLength(4);
+    expect(navLinks(host)).toHaveLength(5);
   });
 
   it("窄視窗換行：頂端與主導覽的樣式是 flex-wrap: wrap", async () => {
@@ -381,13 +381,13 @@ describe("2.3 動作選單：新任務與派工結果（置中視窗，細節在
   const menuItem = (text: string): HTMLElement =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent === text)!;
 
-  it("動作按鈕在整個畫面只出現一次，在頂端那一條；選單四項依序跑派工、新任務、啟動外迴圈、工廠外迴圈", async () => {
+  it("動作按鈕在整個畫面只出現一次，在頂端那一條；選單三項依序跑派工、新任務、啟動外迴圈", async () => {
     stubFetch();
     const host = await render({ route: { page: "home" } });
     expect(host.querySelectorAll(".action-button")).toHaveLength(1);
     expect(bar(host).contains(actionBtn(host))).toBe(true);
     await act(async () => actionBtn(host).click());
-    expect([...document.querySelectorAll('[role="menuitem"] [data-name]')].map((i) => i.textContent)).toEqual(["跑派工", "新任務", "啟動外迴圈", "工廠外迴圈"]);
+    expect([...document.querySelectorAll('[role="menuitem"] [data-name]')].map((i) => i.textContent)).toEqual(["跑派工", "新任務", "啟動外迴圈"]);
     expect(host.querySelector("main [aria-label='新任務']")).toBeNull();
     expect(host.querySelector("main [aria-label='派工']")).toBeNull();
   });

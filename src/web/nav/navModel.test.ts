@@ -14,7 +14,7 @@ function task(number: number, box: Box | null, closed = false): Task {
 
 const HOME = { label: "產線", href: "#/" };
 
-describe("navModel：current 四格", () => {
+describe("navModel：current 五格", () => {
   const cases: [Route, string | null][] = [
     [{ page: "home" }, "home"],
     // 任務頁一律亮「產線」，在等的、找不到的都一樣。
@@ -59,24 +59,24 @@ describe("navModel：麵包屑", () => {
     ]);
   });
 
-  it("外迴圈紀錄：亮更新日誌；電腦三段麵包屑，手機由頁面自己畫", () => {
+  it("外迴圈紀錄：亮外迴圈；電腦三段麵包屑，手機由頁面自己畫", () => {
     expect(navModel({ page: "factory-log" })).toEqual({
-      current: "specs",
-      crumbs: [HOME, { label: "工廠外迴圈", href: "#/outer-loop" }, { label: "外迴圈紀錄", href: null }],
+      current: "outer",
+      crumbs: [HOME, { label: "外迴圈", href: "#/outer-loop" }, { label: "外迴圈紀錄", href: null }],
     });
     expect(navModel({ page: "m-factory-log" })).toEqual({ current: "specs", crumbs: [] });
   });
 
-  it("與腳手架差異：亮更新日誌；電腦三段麵包屑，中間連工廠外迴圈，手機由頁面自己畫", () => {
+  it("與腳手架差異：亮外迴圈；電腦三段麵包屑，中間連外迴圈，手機由頁面自己畫", () => {
     expect(navModel({ page: "scaffold-diff" })).toEqual({
-      current: "specs",
-      crumbs: [HOME, { label: "工廠外迴圈", href: "#/outer-loop" }, { label: "與腳手架差異", href: null }],
+      current: "outer",
+      crumbs: [HOME, { label: "外迴圈", href: "#/outer-loop" }, { label: "與腳手架差異", href: null }],
     });
     expect(navModel({ page: "m-scaffold-diff" })).toEqual({ current: "specs", crumbs: [] });
   });
 
-  it("工廠外迴圈：電腦兩段麵包屑，手機由頁面自己畫", () => {
-    expect(navModel({ page: "outer-loop" })).toEqual({ current: "home", crumbs: [HOME, { label: "工廠外迴圈", href: null }] });
+  it("外迴圈：電腦版亮外迴圈、沒有麵包屑，手機由頁面自己畫", () => {
+    expect(navModel({ page: "outer-loop" })).toEqual({ current: "outer", crumbs: [] });
     expect(navModel({ page: "m-outer-loop" })).toEqual({ current: "home", crumbs: [] });
   });
 

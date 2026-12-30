@@ -81,7 +81,7 @@ describe("接在 App 上", () => {
     const crumbs = [...host.querySelectorAll('nav[aria-label="麵包屑"] li')].map((li) => [li.textContent, li.querySelector("a")?.getAttribute("href") ?? null]);
     expect(crumbs).toEqual([
       ["產線", home],
-      ["工廠外迴圈", outer],
+      ["外迴圈", outer],
       ["與腳手架差異", null],
     ]);
     expect(recordOpen.mock.calls).toEqual([[w === 1280 ? "desktop" : "mobile", "scaffold-diff"]]);

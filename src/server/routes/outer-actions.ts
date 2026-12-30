@@ -1,4 +1,4 @@
-// 「工廠外迴圈」頁的三條 POST：啟動、對一個建議做決定、改的不一樣時選一個。
+// 「外迴圈」頁的三條 POST：啟動、對一個建議做決定、改的不一樣時選一個。
 // 事件與拒絕的情況見 specs/outer-loop-page/design.md 第 6 節「送出動作」。送之前都重讀一次任務與狀態檔。
 // 標籤名稱照派工：決定的標籤帶建議的版本（outerDecisionLabel）。
 import type { Hono } from "hono";

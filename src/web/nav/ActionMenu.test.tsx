@@ -115,7 +115,7 @@ async function pick(label: string): Promise<void> {
 }
 
 describe("7 動作按鈕與選單", () => {
-  it("按鈕有 icon 與文字、aria-haspopup=menu、aria-expanded；點了展開四項依序跑派工、新任務、啟動外迴圈、工廠外迴圈", async () => {
+  it("按鈕有 icon 與文字、aria-haspopup=menu、aria-expanded；點了展開三項依序跑派工、新任務、啟動外迴圈", async () => {
     stubFetch();
     await mount();
     const t = trigger();
@@ -125,7 +125,7 @@ describe("7 動作按鈕與選單", () => {
     expect(items()).toHaveLength(0);
     await click(t);
     expect(t.getAttribute("aria-expanded")).toBe("true");
-    expect(items().map((i) => i.querySelector("[data-name]")?.textContent)).toEqual(["跑派工", "新任務", "啟動外迴圈", "工廠外迴圈"]);
+    expect(items().map((i) => i.querySelector("[data-name]")?.textContent)).toEqual(["跑派工", "新任務", "啟動外迴圈"]);
     for (const i of items()) expect(i.querySelector("svg"), i.textContent ?? "").not.toBeNull();
   });
 
@@ -144,19 +144,19 @@ describe("7 動作按鈕與選單", () => {
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("鍵盤：Enter 開、焦點落第一項、ArrowDown／ArrowUp 繞著四項移動、Enter 選", async () => {
+  it("鍵盤：Enter 開、焦點落第一項、ArrowDown／ArrowUp 繞著三項移動、Enter 選", async () => {
     stubFetch();
     await mount();
     await key(trigger(), "Enter");
-    expect(items()).toHaveLength(4);
+    expect(items()).toHaveLength(3);
     expect(document.activeElement).toBe(items()[0]);
     await key(items()[0]!, "ArrowDown");
     expect(document.activeElement).toBe(items()[1]);
     await key(items()[1]!, "ArrowUp");
     expect(document.activeElement).toBe(items()[0]);
     await key(items()[0]!, "ArrowUp");
-    expect(document.activeElement).toBe(items()[3]);
-    await key(items()[3]!, "ArrowDown");
+    expect(document.activeElement).toBe(items()[2]);
+    await key(items()[2]!, "ArrowDown");
     expect(document.activeElement).toBe(items()[0]);
     await key(items()[0]!, "ArrowDown");
     await key(items()[1]!, "Enter");

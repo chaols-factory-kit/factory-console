@@ -16,13 +16,13 @@ const TABLE: [string, boolean, boolean][] = [
   ["新任務", false, true],
   ["跑派工", false, true],
   ["外迴圈紀錄", true, true],
-  ["工廠外迴圈", true, true],
+  ["外迴圈", true, true],
   ["與腳手架差異", true, true],
   ["每一頁被打開幾次", false, true],
 ];
 
 describe("頁的清單", () => {
-  it("16 種，名稱、順序、哪一種裝置有，都照需求那張表（工廠外迴圈照 outer-loop-page，差異頁照 scaffold-diff，前情知識照 remove-learn-page 拿掉）", () => {
+  it("16 種，名稱、順序、哪一種裝置有，都照需求那張表（外迴圈照 outer-loop-page、名稱照 outer-loop-nav，差異頁照 scaffold-diff，前情知識照 remove-learn-page 拿掉）", () => {
     expect(PAGES.map((p) => [p.label, p.desktop, p.mobile])).toEqual(TABLE);
   });
 

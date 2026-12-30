@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 「工廠外迴圈」頁的決定與選擇。specs/outer-loop-page 子任務 5。
+// 「外迴圈」頁的決定與選擇。specs/outer-loop-page 子任務 5。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, type ReactNode } from "react";

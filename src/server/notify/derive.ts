@@ -44,8 +44,8 @@ interface Gate {
   gated: boolean; // 三個關卡可能被自動通過；待裁決與待補充不會
 }
 
-// 外迴圈任務只通知等廠主決定的那一件，位置一律是「工廠外迴圈」：它不走產品產線。
-const OUTER_GATE: Gate = { key: "decide", kind: "decision", to: "工廠外迴圈", gated: false };
+// 外迴圈任務只通知等廠主決定的那一件，位置一律是「外迴圈」：它不走產品產線。
+const OUTER_GATE: Gate = { key: "decide", kind: "decision", to: "外迴圈", gated: false };
 
 function gateOf(label: string, before: readonly string[]): Gate | null {
   if (label === "fac-needs-spec") return { key: "spec", kind: "decision", to: "規格關卡", gated: true };

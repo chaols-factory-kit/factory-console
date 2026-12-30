@@ -144,13 +144,12 @@ export function whereIcon(w: Where): typeof IconFlag {
 
 export const Settings = IconSettings;
 
-// 頂端的動作按鈕與選單四項。
+// 頂端的動作按鈕與選單三項。
 export const Action = IconBolt;
 export const ActionDispatch = IconPlayerPlay;
 export const ActionNewTask = IconPlus;
-// 啟動外迴圈、打開「工廠外迴圈」那一頁。
+// 啟動外迴圈。
 export const ActionOuterStart = IconRepeat;
-export const ActionOuterPage = IconList;
 
 export const Refresh = IconRefresh;
 // 工人失敗那一格的「重新派工」。
@@ -229,7 +228,7 @@ export const BoxIcon: Record<Box, typeof IconFlag> = {
   規格關卡: IconFlag,
   審查關卡: IconFlag,
   驗證關卡: IconFlag,
-  工廠外迴圈: IconRefresh,
+  外迴圈: IconRefresh,
 };
 
 // 外迴圈進行站的五步：還沒做的那一步。做完的沿用 Done。

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 展示版不收「工廠外迴圈」：直接打網址轉回首頁，不讀外迴圈。outer-loop-page 11.1。
+// 展示版不收「外迴圈」：直接打網址轉回首頁，不讀外迴圈。outer-loop-page 11.1。
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Console, LoadEvent } from "../../shared/model.ts";
@@ -79,7 +79,7 @@ describe("展示版", () => {
     await act(async () => {});
     // 手機的首頁沒有親自決定的任務時，照舊換到產線頁。
     if (w === 390) await vi.waitFor(() => expect(window.location.hash).toBe("#/m/line"));
-    expect(host.textContent).not.toContain("工廠外迴圈");
+    expect(host.textContent).not.toContain("外迴圈");
     expect(calls).not.toContain("/api/outer-loop");
   });
 });

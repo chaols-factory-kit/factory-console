@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 動作選單與手機更多頁的「啟動外迴圈」「工廠外迴圈」。specs/outer-loop-page 子任務 7.1。
+// 動作選單與手機更多頁的「啟動外迴圈」，以及手機更多頁的「外迴圈」。specs/outer-loop-page 子任務 7.1、outer-loop-nav。
 import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -121,13 +121,12 @@ const places = [
   },
 ];
 
-describe.each(places)("$where的外迴圈兩項", ({ open }) => {
+describe.each(places)("$where的啟動外迴圈", ({ open }) => {
   it("上次跑過：小字寫日期與「到期會自動跑」，可以按，只讀一次", async () => {
     const s = stubFetch();
     const item = await open();
     expect(noteOf(item("啟動外迴圈")!)).toBe(WITH_LAST);
     expect(item("啟動外迴圈")!.getAttribute("aria-disabled")).not.toBe("true");
-    expect(item("工廠外迴圈"), "有「工廠外迴圈」").toBeDefined();
     expect(s.reads()).toBe(1);
     expect(s.posts()).toEqual([]);
   });
@@ -164,13 +163,6 @@ describe.each(places)("$where的外迴圈兩項", ({ open }) => {
     const item = await open();
     expect(item("啟動外迴圈")!.getAttribute("aria-disabled")).toBe("true");
     await click(item("啟動外迴圈"));
-    expect(s.posts()).toEqual([]);
-  });
-
-  it("按「工廠外迴圈」不送任何事件", async () => {
-    const s = stubFetch();
-    const item = await open();
-    await click(item("工廠外迴圈"));
     expect(s.posts()).toEqual([]);
   });
 });
@@ -219,18 +211,10 @@ describe("送出啟動", () => {
 });
 
 describe("電腦選單", () => {
-  it("「工廠外迴圈」打開這一頁、收起選單", async () => {
-    stubFetch();
-    const item = await places[0]!.open();
-    await click(item("工廠外迴圈"));
-    expect(window.location.hash).toBe("#/outer-loop");
-    expect(items()).toHaveLength(0);
-  });
-
-  it("四項依序：跑派工、新任務、啟動外迴圈、工廠外迴圈，各有圖示", async () => {
+  it("三項依序：跑派工、新任務、啟動外迴圈，各有圖示，沒有打開外迴圈頁那一項", async () => {
     stubFetch();
     await places[0]!.open();
-    expect(items().map(nameOf)).toEqual(["跑派工", "新任務", "啟動外迴圈", "工廠外迴圈"]);
+    expect(items().map(nameOf)).toEqual(["跑派工", "新任務", "啟動外迴圈"]);
     for (const i of items()) expect(i.querySelector("svg"), nameOf(i)).not.toBeNull();
   });
 
@@ -244,7 +228,6 @@ describe("電腦選單", () => {
       await act(async () => {});
     };
     await key(items()[0]!, "End");
-    await key(items()[3]!, "ArrowUp");
     expect(document.activeElement).toBe(items()[2]);
     await key(items()[2]!, "Enter");
     expect(s.posts()).toEqual(["POST /api/outer-loop/start"]);
@@ -259,6 +242,16 @@ describe("電腦選單", () => {
     expect(s.reads()).toBe(1);
     await click(trigger());
     expect(s.reads()).toBe(2);
+  });
+});
+
+describe("手機更多頁的「外迴圈」", () => {
+  it("連到手機版外迴圈頁，按了不送任何事件", async () => {
+    const s = stubFetch();
+    const item = await places[1]!.open();
+    expect(item("外迴圈")!.getAttribute("href")).toBe("#/m/outer-loop");
+    await click(item("外迴圈"));
+    expect(s.posts()).toEqual([]);
   });
 });
 

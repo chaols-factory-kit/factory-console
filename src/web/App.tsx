@@ -107,7 +107,7 @@ function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer"
 }
 
 // 展示版不收外迴圈紀錄與「與腳手架差異」：直接打網址畫更新日誌。開頁次數也不收：手機打次數頁的網址畫「更多」。
-// 「工廠外迴圈」也不收：打網址轉回首頁。
+// 「外迴圈」也不收：打網址轉回首頁。
 const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
   "factory-log": { page: "update-log" },
   "m-factory-log": { page: "m-specs" },
@@ -327,7 +327,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const queuePending = ready !== null && !poll.polled && (queueState === "wait" || queueState === "run");
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
-  // 「工廠外迴圈」不接整座工廠的重讀，「已經多久」從打開時 server 給的現在往下走。
+  // 「外迴圈」不接整座工廠的重讀，「已經多久」從打開時 server 給的現在往下走。
   const outerNow = useClock(ready?.info.now ?? null, rawRoute.page === "outer-loop" || rawRoute.page === "m-outer-loop", speed);
   // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁，任務頁有在佇列的也算），展示版不畫。
   const liveShow = polling && !SHOWCASE;

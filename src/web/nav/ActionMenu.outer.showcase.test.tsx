@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 展示版沒有「啟動外迴圈」「工廠外迴圈」，也不讀外迴圈。outer-loop-page 11.1。
+// 展示版沒有「啟動外迴圈」「外迴圈」，也不讀外迴圈。outer-loop-page 11.1。
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MobileMore } from "../mobile/MobileMore.tsx";

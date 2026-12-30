@@ -94,7 +94,7 @@ export function kindText(r: Resolved): ReactNode {
   if (r.kind === "review-gate") return "審查關卡";
   if (r.kind === "verify-gate") return "驗證關卡";
   if (r.kind === "wont-do") return "不處理";
-  if (r.kind === "outer") return "工廠外迴圈";
+  if (r.kind === "outer") return "外迴圈";
   return r.merged === true ? "上線" : r.item.text;
 }
 

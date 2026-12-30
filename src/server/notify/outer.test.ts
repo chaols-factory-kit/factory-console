@@ -26,7 +26,7 @@ function outer(waiting: "decide" | null, over: Partial<Task> = {}): Task {
     severity: deriveSeverity([]),
     line: { waiting: [], waiting_items: [], stations: [], edges: [] },
     label_events: [event("labeled", ASKED)],
-    place: waiting === null ? null : { box: "工廠外迴圈", state: "waiting", since: ASKED },
+    place: waiting === null ? null : { box: "外迴圈", state: "waiting", since: ASKED },
     pulls: [],
     outer: { waiting, count: waiting === null ? 0 : 2 },
     ...over,
@@ -37,9 +37,9 @@ const notes = (task: Task) =>
   deriveNotifications({ tasks: [task], now: NOW, table, parentOf: () => null, handling: { settings: null, parent: () => null } });
 
 describe("通知只通知等你決定的", () => {
-  it("等廠主時一則，從哪裡到哪裡都是「工廠外迴圈」", () => {
+  it("等廠主時一則，從哪裡到哪裡都是「外迴圈」", () => {
     expect(notes(outer("decide"))).toMatchObject([
-      { number: 90, kind: "decision", from: { type: "box", box: "工廠外迴圈" }, to: { type: "box", box: "工廠外迴圈" }, handled: null },
+      { number: 90, kind: "decision", from: { type: "box", box: "外迴圈" }, to: { type: "box", box: "外迴圈" }, handled: null },
     ]);
   });
 
@@ -49,7 +49,7 @@ describe("通知只通知等你決定的", () => {
 
   it("撕掉標籤之後那一則算處理過，不寫去了分辨", () => {
     const task = outer(null, { status_labels: [], label_events: [event("labeled", ASKED), event("unlabeled", "2026-12-29T11:00:00Z")] });
-    expect(notes(task)).toMatchObject([{ handled: { to: { type: "box", box: "工廠外迴圈" } } }]);
+    expect(notes(task)).toMatchObject([{ handled: { to: { type: "box", box: "外迴圈" } } }]);
   });
 
   it("做完關掉不發「做完了」", () => {
@@ -57,8 +57,8 @@ describe("通知只通知等你決定的", () => {
     expect(notes(task)).toEqual([]);
   });
 
-  it("新到提醒：等廠主才有一格「工廠外迴圈」，一律親自決定", () => {
-    expect(pendingGates([outer("decide")])).toMatchObject([{ number: 90, gate: "工廠外迴圈", handling: "owner" }]);
+  it("新到提醒：等廠主才有一格「外迴圈」，一律親自決定", () => {
+    expect(pendingGates([outer("decide")])).toMatchObject([{ number: 90, gate: "外迴圈", handling: "owner" }]);
     expect(pendingGates([outer("decide", { status_labels: [] })])).toHaveLength(1);
     expect(pendingGates([outer(null)])).toEqual([]);
   });

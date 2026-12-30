@@ -1,6 +1,6 @@
 import type { Route } from "../route.ts";
 
-export type NavKey = "home" | "done" | "specs" | "usage";
+export type NavKey = "home" | "done" | "specs" | "outer" | "usage";
 // href 是 null 的是最後一段，畫純文字。
 export interface Crumb {
   label: string;
@@ -13,7 +13,7 @@ export interface NavView {
 
 const HOME: Crumb = { label: "產線", href: "#/" };
 const UPDATE_LOG: Crumb = { label: "更新日誌", href: "#/update-log" };
-const OUTER_LOOP: Crumb = { label: "工廠外迴圈", href: "#/outer-loop" };
+const OUTER_LOOP: Crumb = { label: "外迴圈", href: "#/outer-loop" };
 
 // 任務頁的麵包屑一律只有：產線 / #編號。
 function taskCrumbs(route: Extract<Route, { page: "task" }>): Crumb[] {
@@ -52,16 +52,16 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
     case "spec":
       return { current: "specs", crumbs: [HOME, UPDATE_LOG, { label: route.name, href: null }] };
     case "factory-log":
-      return { current: "specs", crumbs: [HOME, OUTER_LOOP, { label: "外迴圈紀錄", href: null }] };
+      return { current: "outer", crumbs: [HOME, OUTER_LOOP, { label: "外迴圈紀錄", href: null }] };
     // 手機的麵包屑由頁面自己畫。
     case "m-factory-log":
       return { current: "specs", crumbs: [] };
     case "scaffold-diff":
-      return { current: "specs", crumbs: [HOME, OUTER_LOOP, { label: "與腳手架差異", href: null }] };
+      return { current: "outer", crumbs: [HOME, OUTER_LOOP, { label: "與腳手架差異", href: null }] };
     case "m-scaffold-diff":
       return { current: "specs", crumbs: [] };
     case "outer-loop":
-      return { current: "home", crumbs: [HOME, { label: "工廠外迴圈", href: null }] };
+      return { current: "outer", crumbs: [] };
     case "m-outer-loop":
       return { current: "home", crumbs: [] };
     case "done":

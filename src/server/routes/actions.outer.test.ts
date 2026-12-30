@@ -100,7 +100,7 @@ describe("原有的動作不碰外迴圈任務", () => {
   it.each(ACTIONS)("%s：拒絕，沒有送出任何事件", async (_name, action, labels, payload, body, waiting) => {
     const t = make(["fac-outer", ...labels], body, waiting);
     const r = await t.post(action, payload);
-    expect(r).toEqual({ ok: false, error: "這是外迴圈任務，請到「工廠外迴圈」頁處理" });
+    expect(r).toEqual({ ok: false, error: "這是外迴圈任務，請到「外迴圈」頁處理" });
     expect(t.writes()).toHaveLength(0);
   });
 });

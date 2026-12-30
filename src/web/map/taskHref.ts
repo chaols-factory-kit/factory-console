@@ -5,7 +5,7 @@ export function isWaitingTask(task: Task): boolean {
   return task.state === "open" && task.place?.state === "waiting";
 }
 
-// 「工廠外迴圈」頁的網址。
+// 「外迴圈」頁的網址。
 export const outerHref = (mobile: boolean): string => (mobile ? "#/m/outer-loop" : "#/outer-loop");
 
 // 卡片點下去的去向：任務頁，不帶站名（任務頁自己開現在的站）。外迴圈任務沒有任務頁，去外迴圈頁。

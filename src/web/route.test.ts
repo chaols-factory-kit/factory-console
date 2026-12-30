@@ -208,7 +208,7 @@ describe("手機路由", () => {
     expect(parseRoute("#/m/outer-loop-log/1")).toEqual({ page: "m-home" });
   });
 
-  it("工廠外迴圈：電腦與手機各一個網址，跟紀錄分開", () => {
+  it("外迴圈：電腦與手機各一個網址，跟紀錄分開", () => {
     expect(parseRoute("#/outer-loop")).toEqual({ page: "outer-loop" });
     expect(parseRoute("#/outer-loop/")).toEqual({ page: "outer-loop" });
     expect(parseRoute("#/m/outer-loop")).toEqual({ page: "m-outer-loop" });

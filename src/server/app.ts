@@ -427,7 +427,7 @@ export function createApp(opts: AppOptions): Hono {
     repo: opts.repo,
     ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
-  // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單；點開來源才讀執行紀錄。
+  // 外迴圈頁：讀本機的狀態檔與開著的任務清單；點開來源才讀執行紀錄。
   // 剛啟動的那一筆，讀的與啟動的共用。本機與區網是同一個 app，所以電腦與手機看到的也是同一份。
   const startedOuter = createStartedOuter(opts.events);
   registerOuterRoutes(app, {
@@ -465,7 +465,7 @@ export function createApp(opts: AppOptions): Hono {
         : { screenshotter: opts.screenshotter ?? createPlaywrightScreenshotter(), port: opts.annotatePort },
   });
 
-  // 工廠外迴圈的啟動與決定。授權跟上面那一套相同。
+  // 外迴圈的啟動與決定。授權跟上面那一套相同。
   registerOuterActionRoutes(app, {
     events: opts.events,
     hasCredential: opts.hasCredential,

@@ -13,7 +13,7 @@ import { readSeedRound } from "../runs/run-record-seed.ts";
 import { seedRuns } from "../runs/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 
-// 「工廠外迴圈」頁的資料。只有 GET，只讀。規則見 specs/outer-loop-page/design.md 第 6 節。
+// 「外迴圈」頁的資料。只有 GET，只讀。規則見 specs/outer-loop-page/design.md 第 6 節。
 
 export interface OuterRouteOptions {
   reader?: ReadSource | undefined;

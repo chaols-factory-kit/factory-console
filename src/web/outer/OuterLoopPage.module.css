@@ -1,4 +1,4 @@
-/* 工廠外迴圈頁。尺寸照 docs/design/factory-outer-loop/mock.html。顏色只用主題變數。 */
+/* 外迴圈頁。尺寸照 docs/design/factory-outer-loop/mock.html。顏色只用主題變數。 */
 .page {
   max-width: 1440px;
   margin: 0 auto;

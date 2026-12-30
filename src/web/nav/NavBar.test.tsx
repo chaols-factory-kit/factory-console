@@ -34,11 +34,13 @@ const crumbs = (r: Route): string =>
 const count = (s: string, re: RegExp): number => s.match(re)?.length ?? 0;
 
 describe("MainNav", () => {
-  it("主導覽恰好四個連結，依序：產線、已完成、更新日誌、用量，文字固定，沒有待決定", () => {
+  it("主導覽恰好五個連結，依序：產線、已完成、更新日誌、外迴圈、用量，文字固定，沒有待決定", () => {
     for (const r of routes) {
       const m = mainNav(r);
-      expect(count(m, /<a /g)).toBe(4);
-      expect([...m.matchAll(/<span class="nav-label">([^<]*)<\/span>/g)].map((x) => x[1])).toEqual(["產線", "已完成", "更新日誌", "用量"]);
+      expect(count(m, /<a /g)).toBe(5);
+      expect([...m.matchAll(/<span class="nav-label">([^<]*)<\/span>/g)].map((x) => x[1])).toEqual(["產線", "已完成", "更新日誌", "外迴圈", "用量"]);
+      expect(m).toMatch(/<a [^>]*href="#\/outer-loop"[^>]*><span class="nav-label">外迴圈<\/span><\/a>/);
+      expect(m).not.toContain("<svg");
       expect(m).not.toContain("待決定");
       expect(m).not.toContain("nav-count");
       expect(m).toMatch(/<a [^>]*href="#\/usage"[^>]*><span class="nav-label">用量<\/span><\/a>/);
@@ -57,6 +59,14 @@ describe("MainNav", () => {
     expect(mainNav({ page: "spec", name: "a" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">更新日誌/);
     expect(mainNav({ page: "update-log" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">更新日誌/);
     expect(mainNav({ page: "done" })).toMatch(/aria-current="page"[^>]*><span class="nav-label">已完成/);
+  });
+
+  it("外迴圈、外迴圈紀錄、與腳手架差異三頁只亮外迴圈", () => {
+    for (const page of ["outer-loop", "factory-log", "scaffold-diff"] as const) {
+      const m = mainNav({ page });
+      expect(count(m, /aria-current="page"/g), page).toBe(1);
+      expect(m, page).toMatch(/aria-current="page"[^>]*><span class="nav-label">外迴圈/);
+    }
   });
 
   const waiting = (number: number, since: string): Task =>

@@ -1,6 +1,6 @@
 import type { RunAt } from "./run-position.ts";
 
-// 「工廠外迴圈」的畫面資料。規則見 specs/outer-loop-page/design.md 第 6、7 節。
+// 「外迴圈」的畫面資料。規則見 specs/outer-loop-page/design.md 第 6、7 節。
 // 全部是純函式：伺服器的外迴圈路由與任務清單共用，兩邊判「要不要決定」才不會不一樣。
 // 狀態檔由派工寫（.factory/dispatch.py「外迴圈的六站」），這裡只讀。欄位缺了或型別不對，那一格是 null 或空的。
 

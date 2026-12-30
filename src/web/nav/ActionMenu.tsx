@@ -1,7 +1,7 @@
 import { UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DispatchState } from "../dispatch/DispatchButton.tsx";
-import { Action, ActionDispatch, ActionNewTask, ActionOuterPage, ActionOuterStart, type IconComponent } from "../icons/index.ts";
+import { Action, ActionDispatch, ActionNewTask, ActionOuterStart, type IconComponent } from "../icons/index.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { useOuterStart } from "../outer/useOuterStart.ts";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -21,7 +21,7 @@ interface Item {
 }
 
 // 頂端的動作按鈕：一顆有 icon 與字的膠囊。選單的「跑派工」「新任務」各開一個置中視窗，
-// 「啟動外迴圈」直接送出，「工廠外迴圈」只打開那一頁。
+// 「啟動外迴圈」直接送出。
 // 哪個視窗開著由這裡管。按鈕的字永遠是「動作」，派工進行中也一樣。
 export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode {
   const [opened, setOpened] = useState(false);
@@ -69,7 +69,7 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
     setDialog(d);
   };
 
-  // 沒有視窗的兩項：收起選單，焦點回按鈕。
+  // 沒有視窗的那一項：收起選單，焦點回按鈕。
   const dismiss = (): void => {
     setOpened(false);
     button.current?.focus();
@@ -87,14 +87,6 @@ export function ActionMenu({ dispatch }: { dispatch: DispatchState }): ReactNode
         if (outer.disabled) return;
         dismiss();
         outer.start();
-      },
-    },
-    {
-      label: "工廠外迴圈",
-      icon: ActionOuterPage,
-      select: () => {
-        dismiss();
-        window.location.hash = "#/outer-loop";
       },
     },
   ];
