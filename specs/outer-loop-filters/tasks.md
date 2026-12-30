@@ -15,14 +15,15 @@
   - _Requirements: 4.7, 4.9, 4.10, 4.11, 4.12, 4.13_
   - _Boundary: 預覽資料_
 
-- [ ] 2. 篩選元件
+- [x] 2. 篩選元件
   - _Depends: none_
-- [ ] 2.1 篩、數數量與站名歸類的純函式
+- [x] 2.1 篩、數數量與站名歸類的純函式
   - 新增 `filterRows.ts`、`stations.ts`，規則照 `design.md` B2 的兩張表
   - 可觀察完成狀態：`filterRows.test.ts` 對 B2 的每一條規則各有一條測試，站名歸類的每一列各有一條
   - _Requirements: 2.4, 4.2, 4.6, 4.10, 4.11, 4.12, 4.13, 5.1, 5.3, 5.5, 5.6, 5.7, 5.8, 5.14_
   - _Boundary: 篩選元件_
-- [ ] 2.2 `useFilters` 與 `FilterBar`、`FilterResult`
+  - _偏離原計畫：design B2 寫 `disabled` 是「數量 0 而且沒選中」，照字面做的話選中的「全部」數量 0 時還按得到；需求 5.6、5.7 與原稿 `empty.png` 是變淡、不能按。改成只有「全部」以外的選中那一顆例外_
+- [x] 2.2 `useFilters` 與 `FilterBar`、`FilterResult`
   - 新增 `useFilters.ts`、`FilterBar.tsx`、`FilterBar.module.css`
   - 畫面照 `docs/design/outer-filters/`：`find.png`、`find-filtered.png`、`empty.png`、`phone-find.png`、`phone-find-open.png`、`phone-log-picked.png`、`dark.png`、`mock.html`
   - 可觀察完成狀態：`FilterBar.test.tsx` 看得到：8 列時 `show` 是否、9 列時是真；再按選中的那一顆回「全部」；「全部」以外沒選中而數量 0 的是 `disabled`；每一排是有名字的 `group`，每一顆有 `aria-pressed`；選兩排時按鈕寫「篩選 2」，`aria-expanded` 跟著開合；符合 0 個寫「沒有符合的」；重讀後選擇留著，剩 8 列以下回全部
