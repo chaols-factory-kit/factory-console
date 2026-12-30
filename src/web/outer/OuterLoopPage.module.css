@@ -350,8 +350,8 @@
   padding: 11px 0;
   border-top: 1px solid var(--mantine-color-default-border);
 }
-.table[data-cols="four"] [role="row"] {
-  grid-template-columns: minmax(0, 6fr) 90px 120px 110px;
+.table[data-cols="five"] [role="row"] {
+  grid-template-columns: minmax(0, 6fr) 90px 100px 120px 90px;
 }
 .table .headRow {
   padding: 4px 0;
@@ -396,7 +396,7 @@
   inset: 0;
   content: "";
 }
-.table[data-cols="four"] .detailRow {
+.table[data-cols="five"] .detailRow {
   display: block;
   padding: 0 0 14px 22px;
   border-top: 0;
@@ -412,27 +412,43 @@
     margin-right: 480px;
   }
   /* 原稿哪一站是 60px，那裡只有字；這裡前面有圖示，60px 會切成「驗…」。 */
-  .page[data-yield] .table[data-cols="four"] [role="row"] {
-    grid-template-columns: minmax(0, 1fr) 80px 90px 90px;
+  .page[data-yield] .table[data-cols="five"] [role="row"] {
+    grid-template-columns: minmax(0, 1fr) 80px 90px 80px 60px;
   }
 }
-/* 視窗不夠寬又開著抽屜：四欄擠在一起問題會變成一字一行。問題自己一行，其他三格排下面。 */
-@media (min-width: 701px) and (max-width: 1099px) {
-  .page[data-yield] .table[data-cols="four"] .tableRow {
-    grid-template-columns: auto auto minmax(0, 1fr);
+/* 視窗不夠寬又開著抽屜：五欄擠在一起問題會變成一字一行。問題自己一行，其他四格排下面。 */
+@media (min-width: 701px) and (max-width: 1299px) {
+  /* 四格放不下就換行：固定欄數的話，最窄時最後一格會被擠成 0 寬。 */
+  .page[data-yield] .table[data-cols="five"] .tableRow {
+    display: flex;
+    flex-wrap: wrap;
   }
-  .page[data-yield] .table[data-cols="four"] .tableRow > [role="cell"]:first-child {
-    grid-column: 1 / -1;
+  .page[data-yield] .table[data-cols="five"] .tableRow > [role="cell"]:first-child {
+    flex-basis: 100%;
   }
-  .page[data-yield] .table[data-cols="four"] .tableRow > [role="cell"] + [role="cell"]::before {
+  .page[data-yield] .table[data-cols="five"] .tableRow > [role="cell"] + [role="cell"]::before {
     margin-right: 6px;
     color: var(--mantine-color-dimmed);
     font-size: 13px;
     content: attr(data-head);
   }
-  .page[data-yield] .table[data-cols="four"] .headRow {
+  .page[data-yield] .table[data-cols="five"] .headRow {
     display: none;
   }
+}
+/* 找問題的種類：失敗紅，太久與太花 token 黃。 */
+.kind {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+  font-size: 13px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.kind[data-kind="error"] {
+  background: var(--mantine-color-red-light);
+  color: var(--mantine-color-red-light-color);
 }
 .badge {
   padding: 2px 9px;
@@ -539,7 +555,7 @@
   }
   /* 表改直排：欄名那一排收掉，每一格前面自己寫欄名。 */
   .table [role="row"],
-  .table[data-cols="four"] [role="row"] {
+  .table[data-cols="five"] [role="row"] {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
@@ -567,7 +583,7 @@
   .details > section {
     margin-left: 0;
   }
-  .table[data-cols="four"] .detailRow {
+  .table[data-cols="five"] .detailRow {
     padding-left: 0;
   }
 }

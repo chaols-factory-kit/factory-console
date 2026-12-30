@@ -319,18 +319,20 @@ describe("分組的樣式", () => {
 });
 
 describe("各站內容", () => {
-  it("找問題：幾個、挑幾個、讀了哪些，四欄", async () => {
+  it("找問題：幾個、挑幾個、讀了哪些，五欄", async () => {
     const host = await open(seedView("decide"));
     await click(station(host, "找問題"));
     const p = panel(host)!;
     expect(p.querySelector("h2")!.textContent).toBe("找到 3 個問題，挑 2 個往下查");
     expect(p.textContent).toContain("11-27 之後的執行紀錄");
     expect(rows(host)).toEqual([
-      ["問題", "哪一站", "遇到幾次", "要不要查"],
-      ["驗證站等預覽起來逾時", "驗證站", "5 次", "查"],
-      ["實作站跑整套測試太久", "實作站", "3 輪", "查"],
-      ["審查站讀了整份大檔", "審查站", "2 輪", "不查"],
+      ["問題", "哪一站", "種類", "遇到幾次", "要不要查"],
+      ["驗證站等預覽起來逾時", "驗證站", "失敗", "5 次", "查"],
+      ["實作站跑整套測試太久", "實作站", "太久", "3 輪", "查"],
+      ["審查站讀了整份大檔", "審查站", "太花 token", "2 輪", "不查"],
     ]);
+    // 種類是帶底色的小標籤，三種各自認得出來。
+    expect([...p.querySelectorAll<HTMLElement>("[data-kind]")].map((e) => e.dataset.kind)).toEqual(["error", "slow", "tokens"]);
     // 「哪一站」用 StationName：圖示加站名。
     expect(p.querySelector(".station-name svg")).not.toBeNull();
     // 原稿那一句的最後一段：列點得開了（子任務 6）。
@@ -473,6 +475,124 @@ describe("各站內容", () => {
       cleanupTestRoots();
       document.body.innerHTML = "";
     }
+  });
+});
+
+// specs/outer-loop-filters 子任務 3。`filters` 那一種：18 個問題，要查的 12 個、有原因的 10 個。
+describe("三張表的篩選", () => {
+  const groups = (host: HTMLElement): (string | null)[] => [...panel(host)!.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"));
+  const chips = (host: HTMLElement, group: string): HTMLButtonElement[] => [...panel(host)!.querySelectorAll<HTMLButtonElement>(`[role="group"][aria-label="${group}"] button`)];
+  const chip = (host: HTMLElement, group: string, label: string): HTMLButtonElement => chips(host, group).find((b) => b.textContent!.startsWith(`${label} `))!;
+  const pressed = (host: HTMLElement): (string | null)[] => [...panel(host)!.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent);
+  const titles = (host: HTMLElement): string[] => rows(host).slice(1).map((r) => r[0]!);
+  const openRow = (host: HTMLElement, text: string) => click([...panel(host)!.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((b) => b.textContent === text)!);
+
+  async function openAt(name: OuterStation, kind = "filters"): Promise<HTMLElement> {
+    const host = await open(seedView(kind));
+    await click(station(host, name));
+    return host;
+  }
+
+  it("找問題：三排，站照固定順序，每一顆帶數量", async () => {
+    const host = await openAt("找問題");
+    expect(groups(host)).toEqual(["哪一站", "種類", "要不要查"]);
+    expect(chips(host, "哪一站").map((b) => b.textContent)).toEqual(["全部 18", "分辨 1", "規格 1", "實作 3", "審查 1", "驗證 8", "上線 1", "監控 1", "派工 1", "其他 1"]);
+    expect(chips(host, "種類").map((b) => b.textContent)).toEqual(["全部 18", "失敗 10", "太久 4", "太花 token 3"]);
+    expect(chips(host, "要不要查").map((b) => b.textContent)).toEqual(["全部 18", "查 12", "不查 6"]);
+    expect(panel(host)!.textContent).not.toContain("符合");
+    // 篩選在說明下面、表的上面。
+    const bar = panel(host)!.querySelector('[role="group"]')!;
+    expect(panel(host)!.querySelector("p")!.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.compareDocumentPosition(panel(host)!.querySelector('[role="table"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("選「驗證」加「失敗」剩 7 列，標題照舊，寫「符合 7 個，共 18 個」", async () => {
+    const host = await openAt("找問題");
+    await click(chip(host, "哪一站", "驗證"));
+    await click(chip(host, "種類", "失敗"));
+    expect(titles(host)).toHaveLength(7);
+    expect(panel(host)!.querySelector("h2")!.textContent).toBe("找到 18 個問題，挑 12 個往下查");
+    expect(panel(host)!.querySelector('[role="status"]')!.textContent).toContain("符合 7 個，共 18 個");
+    await click([...panel(host)!.querySelectorAll("button")].find((b) => b.textContent === "清除篩選")!);
+    expect(titles(host)).toHaveLength(18);
+  });
+
+  it("篩過之後點開一列，拿的是那一列自己的來源", async () => {
+    const asked: string[] = [];
+    const view = seedView("filters");
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const [path, query = ""] = String(input).split("?");
+      if (path === "/api/outer-loop") return json({ ok: true, view });
+      if (path === "/api/factory-log") return json({ ok: true, entries: [] });
+      asked.push(query);
+      return json({ ok: true, sources: [] });
+    });
+    const host = await mount(<OuterLoopPage repo="o/r" now={NOW} />);
+    await click(station(host, "找問題"));
+    await click(chip(host, "哪一站", "實作"));
+    expect(titles(host)).toEqual(["連接埠被上一輪的預覽占住", "實作站的指令被允許清單擋住", "實作站跑整套測試太久"]);
+    await openRow(host, "實作站的指令被允許清單擋住");
+    // 它是原本的第 8 個（從 0 算），不是畫面上的第 1 個。
+    expect(asked).toEqual(["issue=9960&problem=8&from=0&take=3"]);
+  });
+
+  it("改篩選之後，原本打開的列收起", async () => {
+    const host = await openAt("找問題");
+    const expanded = () => panel(host)!.querySelectorAll('[role="table"] button[aria-expanded="true"]');
+    await openRow(host, "驗證站等預覽起來逾時");
+    expect(expanded()).toHaveLength(1);
+    await click(chip(host, "哪一站", "驗證"));
+    expect(expanded()).toHaveLength(0);
+    expect(panel(host)!.querySelector('[aria-label="來源"]')).toBeNull();
+  });
+
+  it("切到別站再回來是「全部」", async () => {
+    const host = await openAt("找問題");
+    await click(chip(host, "哪一站", "驗證"));
+    await click(station(host, "查原因"));
+    await click(station(host, "找問題"));
+    expect(pressed(host)).toEqual(["全部 18", "全部 18", "全部 18"]);
+    expect(titles(host)).toHaveLength(18);
+  });
+
+  it("查原因有「結果」一排，選「還在查」只剩還在查的", async () => {
+    const host = await openAt("查原因");
+    expect(groups(host)).toEqual(["結果"]);
+    expect(chips(host, "結果").map((b) => b.textContent)).toEqual(["全部 12", "查到了 10", "還在查 2"]);
+    await click(chip(host, "結果", "還在查"));
+    expect(titles(host)).toEqual(["驗證站錄影存不下來", "上線站等檢查等很久"]);
+    expect(panel(host)!.querySelector("h2")!.textContent).toBe("12 個問題，查出 10 個原因");
+    expect(panel(host)!.querySelector('[role="status"]')!.textContent).toContain("符合 2 個，共 12 個");
+  });
+
+  it("分層級有「層級」一排；沒寫層級的只在「全部」裡", async () => {
+    const host = await openAt("分層級");
+    expect(groups(host)).toEqual(["層級"]);
+    expect(chips(host, "層級").map((b) => b.textContent)).toEqual(["全部 10", "工廠 5", "腳手架 3", "不確定 1"]);
+    await click(chip(host, "層級", "腳手架"));
+    expect(titles(host)).toEqual(["容許清單沒有列出會動的圖示", "收尾的步驟沒有把預覽停掉", "三道規格各起一次，每一次都從頭讀"]);
+  });
+
+  it.each(["找問題", "查原因", "分層級"] as const)("8 列以下不畫篩選：%s", async (name) => {
+    const host = await openAt(name, "decide");
+    expect(groups(host)).toEqual([]);
+    expect(panel(host)!.textContent).not.toContain("篩選");
+  });
+
+  it.each(["開任務", "進行"] as const)("%s 沒有篩選", async (name) => {
+    const view = seedView("applying");
+    const problems = seedView("filters").find!.problems;
+    const host = await open({ ...view, find: { ...view.find!, problems } });
+    await click(station(host, name));
+    expect(rows(host).length).toBeGreaterThan(0);
+    expect(groups(host)).toEqual([]);
+    expect(panel(host)!.textContent).not.toContain("篩選");
+  });
+
+  it("前三站還在跑時沒有篩選", async () => {
+    const host = await open(seedView("running"));
+    expect(panel(host)!.querySelector('[role="group"]')).toBeNull();
+    expect(panel(host)!.textContent).not.toContain("篩選");
   });
 });
 

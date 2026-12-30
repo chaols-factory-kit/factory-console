@@ -1,6 +1,10 @@
 import { List, UnstyledButton } from "@mantine/core";
 import { Fragment, useState, type ReactNode } from "react";
 import type { OuterProblem, OuterSuggestion, OuterView } from "../../shared/outer-loop.ts";
+import { FilterBar, FilterResult } from "../filters/FilterBar.tsx";
+import type { FilterGroup } from "../filters/filterRows.ts";
+import { STATION_OPTIONS, stationsOf } from "../filters/stations.ts";
+import { useFilters } from "../filters/useFilters.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Done, StepTodo } from "../icons/index.ts";
 import { StationName } from "../icons/StationName.tsx";
@@ -26,18 +30,21 @@ export function External({ href, children }: { href: string; children: ReactNode
 }
 
 interface TableProps {
-  cols: "three" | "four";
+  cols: "three" | "five";
   head: string[];
   items: ReactNode[][];
+  // 每一列固定的編號，打開哪一列記它。沒給就是第幾列。篩得掉列的表要給，不然會開到別列。
+  ids?: number[];
   // 第幾列點開之後下面多放什麼。null 的那一列點不開。
   details?: ReactNode[];
+  // 有沒有點得開的列。篩得掉列的表照篩之前的算，縮排才不會跳。
+  expandable?: boolean;
 }
 
 // 表。寬畫面一列一排；手機直排，每一格前面寫欄名。一次只開一列。
-function Table({ cols, head, items, details = [] }: TableProps): ReactNode {
+function Table({ cols, head, items, ids, details = [], expandable = details.some((d) => d !== null) }: TableProps): ReactNode {
   const [open, setOpen] = useState<number | null>(null);
   if (items.length === 0) return null;
-  const expandable = details.some((d) => d !== null);
   return (
     <div role="table" className={styles.table} data-cols={cols} data-expandable={expandable || undefined}>
       <div role="row" className={styles.headRow}>
@@ -49,14 +56,15 @@ function Table({ cols, head, items, details = [] }: TableProps): ReactNode {
       </div>
       {items.map((cells, i) => {
         const detail = details[i] ?? null;
-        const shown = detail !== null && open === i;
+        const id = ids?.[i] ?? i;
+        const shown = detail !== null && open === id;
         return (
-          <Fragment key={i}>
+          <Fragment key={id}>
             <div role="row" className={styles.tableRow} data-toggle={detail === null ? undefined : true} data-open={shown || undefined}>
               {cells.map((cell, j) => (
                 <span key={j} role="cell" data-head={head[j]}>
                   {j === 0 && detail !== null ? (
-                    <UnstyledButton className={styles.rowButton} aria-expanded={shown} onClick={() => setOpen(shown ? null : i)}>
+                    <UnstyledButton className={styles.rowButton} aria-expanded={shown} onClick={() => setOpen(shown ? null : id)}>
                       {cell}
                     </UnstyledButton>
                   ) : (
@@ -91,12 +99,51 @@ export const problemsOf = (view: OuterView): OuterProblem[] => view.find?.proble
 
 export const countOf =(p: OuterProblem): string => (p.count === null ? NONE : `${p.count} ${p.kind === "slow" || p.kind === "tokens" ? "輪" : "次"}`);
 
+// 一個問題與它在 find.problems 裡的位置。篩過之後來源照這個位置查（specs/outer-loop-filters）。
+interface Numbered {
+  id: number;
+  problem: OuterProblem;
+}
+
+const numbered = (problems: OuterProblem[]): Numbered[] => problems.map((problem, id) => ({ id, problem }));
+
+const KIND_WORDS: Record<NonNullable<OuterProblem["kind"]>, string> = { error: "失敗", slow: "太久", tokens: "太花 token" };
+
+const investigateWord = (p: OuterProblem): string | null => (p.investigate === null ? null : p.investigate ? "查" : "不查");
+const causeWord = (p: OuterProblem): string => (p.cause === null ? "還在查" : "查到了");
+
+const FIND_GROUPS: FilterGroup<Numbered>[] = [
+  { name: "哪一站", options: STATION_OPTIONS, valuesOf: ({ problem }) => stationsOf(problem.station) },
+  { name: "種類", options: Object.values(KIND_WORDS), valuesOf: ({ problem }) => (problem.kind === null ? [] : [KIND_WORDS[problem.kind]]) },
+  { name: "要不要查", options: ["查", "不查"], valuesOf: ({ problem }) => [investigateWord(problem)].filter((w) => w !== null) },
+];
+
+const CAUSE_GROUPS: FilterGroup<Numbered>[] = [{ name: "結果", options: ["查到了", "還在查"], valuesOf: ({ problem }) => [causeWord(problem)] }];
+
+// 表上面的篩選。狀態在這裡：換一站就卸掉，回來是「全部」。8 列以下不畫。
+function Filtered<T>({ rows, groups, children }: { rows: T[]; groups: FilterGroup<T>[]; children: (shown: T[]) => ReactNode }): ReactNode {
+  const filters = useFilters(rows, groups);
+  return (
+    <>
+      {filters.show ? (
+        <>
+          <FilterBar chips={filters.chips} pick={filters.pick} picked={Object.keys(filters.state.picked).length} />
+          <FilterResult active={filters.active} matched={filters.rows.length} total={filters.total} clear={filters.clear} />
+        </>
+      ) : null}
+      {/* 篩選一變就換一張表：原本打開的那一列收起。 */}
+      <Fragment key={JSON.stringify(filters.state.picked)}>{children(filters.rows)}</Fragment>
+    </>
+  );
+}
+
 export function FindPanel({ view }: { view: OuterView }): ReactNode {
   const problems = problemsOf(view);
   const picked = problems.filter((p) => p.investigate === true).length;
   const sources = problems.map((p, i) =>
     view.issue === null || p.sources.length === 0 ? null : <SourceList issue={view.issue} problem={i} total={p.sources.length} kind={p.kind} />,
   );
+  const expandable = sources.some((s) => s !== null);
   return (
     <Panel
       name="找問題"
@@ -104,21 +151,34 @@ export function FindPanel({ view }: { view: OuterView }): ReactNode {
       lead={
         <>
           讀了<StationName box="監控">站</StationName>的紀錄、{day(view.find?.since ?? view.since)} 之後的執行紀錄、工人寫的回饋。錯誤與異常都算
-          {sources.some((s) => s !== null) ? "，點開一列看來源。" : "。"}
+          {expandable ? "，點開一列看來源。" : "。"}
         </>
       }
     >
-      <Table
-        cols="four"
-        head={["問題", "哪一站", "遇到幾次", "要不要查"]}
-        items={problems.map((p) => [
-          p.title ?? NONE,
-          <ProductStations names={p.station} />,
-          countOf(p),
-          p.investigate === null ? NONE : p.investigate ? "查" : "不查",
-        ])}
-        details={sources}
-      />
+      <Filtered rows={numbered(problems)} groups={FIND_GROUPS}>
+        {(shown) => (
+          <Table
+            cols="five"
+            head={["問題", "哪一站", "種類", "遇到幾次", "要不要查"]}
+            ids={shown.map(({ id }) => id)}
+            items={shown.map(({ problem: p }) => [
+              p.title ?? NONE,
+              <ProductStations names={p.station} />,
+              p.kind === null ? (
+                NONE
+              ) : (
+                <em className={styles.kind} data-kind={p.kind}>
+                  {KIND_WORDS[p.kind]}
+                </em>
+              ),
+              countOf(p),
+              investigateWord(p) ?? NONE,
+            ])}
+            details={shown.map(({ id }) => sources[id])}
+            expandable={expandable}
+          />
+        )}
+      </Filtered>
     </Panel>
   );
 }
@@ -128,15 +188,20 @@ export function CausePanel({ view }: { view: OuterView }): ReactNode {
   const found = picked.filter((p) => p.cause !== null).length;
   return (
     <Panel name="查原因" title={`${picked.length} 個問題，查出 ${found} 個原因`} lead="查不出原因的不拿來問你，下次多看幾輪再查。">
-      <Table
-        cols="three"
-        head={["問題", "為什麼會", "結果"]}
-        items={picked.map((p) => [
-          p.title ?? NONE,
-          p.cause ?? NONE,
-          p.cause === null ? <em className={styles.badge} data-tone="unsure">還在查</em> : "查到了",
-        ])}
-      />
+      <Filtered rows={numbered(picked)} groups={CAUSE_GROUPS}>
+        {(shown) => (
+          <Table
+            cols="three"
+            head={["問題", "為什麼會", "結果"]}
+            ids={shown.map(({ id }) => id)}
+            items={shown.map(({ problem: p }) => [
+              p.title ?? NONE,
+              p.cause ?? NONE,
+              p.cause === null ? <em className={styles.badge} data-tone="unsure">{causeWord(p)}</em> : causeWord(p),
+            ])}
+          />
+        )}
+      </Filtered>
     </Panel>
   );
 }
@@ -148,25 +213,36 @@ const LEVELS: Record<NonNullable<OuterProblem["level"]>, { label: string; how: s
   unsure: { label: "不確定", how: "還看不出別的工廠會不會遇到" },
 };
 
+const LEVEL_WORDS: Record<NonNullable<OuterProblem["level"]>, string> = { factory: "工廠", scaffold: "腳手架", unsure: "不確定" };
+
+const LEVEL_GROUPS: FilterGroup<Numbered>[] = [
+  { name: "層級", options: Object.values(LEVEL_WORDS), valuesOf: ({ problem }) => (problem.level === null ? [] : [LEVEL_WORDS[problem.level]]) },
+];
+
 export function LevelPanel({ view }: { view: OuterView }): ReactNode {
   const caused = problemsOf(view).filter((p) => p.cause !== null);
   return (
     <Panel name="分層級" title="換一座工廠，也會遇到嗎？" lead="照查到的原因分，不照錯誤的樣子分。">
-      <Table
-        cols="three"
-        head={["原因", "怎麼看", "層級"]}
-        items={caused.map((p) => [
-          p.cause,
-          p.level === null ? NONE : LEVELS[p.level].how,
-          p.level === null ? (
-            NONE
-          ) : (
-            <em className={styles.badge} data-tone={p.level}>
-              {LEVELS[p.level].label}
-            </em>
-          ),
-        ])}
-      />
+      <Filtered rows={numbered(caused)} groups={LEVEL_GROUPS}>
+        {(shown) => (
+          <Table
+            cols="three"
+            head={["原因", "怎麼看", "層級"]}
+            ids={shown.map(({ id }) => id)}
+            items={shown.map(({ problem: p }) => [
+              p.cause,
+              p.level === null ? NONE : LEVELS[p.level].how,
+              p.level === null ? (
+                NONE
+              ) : (
+                <em className={styles.badge} data-tone={p.level}>
+                  {LEVELS[p.level].label}
+                </em>
+              ),
+            ])}
+          />
+        )}
+      </Filtered>
     </Panel>
   );
 }
