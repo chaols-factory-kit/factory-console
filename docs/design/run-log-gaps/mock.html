@@ -1,0 +1,769 @@
+<!doctype html><html lang="zh-Hant" data-mantine-color-scheme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>執行紀錄：空檔的時間</title><style>
+:root,:host { color-scheme:var(--mantine-color-scheme) }
+*,:before,:after { box-sizing:border-box }
+input,button,textarea,select { font:inherit }
+button,select { text-transform:none }
+body,:host { font-family:var(--mantine-font-family);font-size:var(--mantine-font-size-md);line-height:var(--mantine-line-height);background-color:var(--mantine-color-body);color:var(--mantine-color-text);-webkit-font-smoothing:var(--mantine-webkit-font-smoothing);-moz-osx-font-smoothing:var(--mantine-moz-font-smoothing);margin:0 }
+@media screen and (device-width<=31.25em) {
+  body,:host { -webkit-text-size-adjust:100% }
+}
+:root,:host { 
+  --mantine-z-index-app:100;
+  --mantine-z-index-modal:200;
+  --mantine-z-index-popover:300;
+  --mantine-z-index-overlay:400;
+  --mantine-z-index-max:9999;
+  --mantine-scale:1;
+  --mantine-cursor-type:default;
+  --mantine-webkit-font-smoothing:antialiased;
+  --mantine-moz-font-smoothing:grayscale;
+  --mantine-color-white:#fff;
+  --mantine-color-black:#000;
+  --mantine-line-height:1.55;
+  --mantine-font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji;
+  --mantine-font-family-monospace:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --mantine-font-family-headings:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji;
+  --mantine-heading-font-weight:700;
+  --mantine-heading-text-wrap:wrap;
+  --mantine-radius-default:calc(.5rem * var(--mantine-scale));
+  --mantine-primary-color-filled:var(--mantine-color-blue-filled);
+  --mantine-primary-color-filled-hover:var(--mantine-color-blue-filled-hover);
+  --mantine-primary-color-light:var(--mantine-color-blue-light);
+  --mantine-primary-color-light-hover:var(--mantine-color-blue-light-hover);
+  --mantine-primary-color-light-color:var(--mantine-color-blue-light-color);
+  --mantine-breakpoint-xs:36em;
+  --mantine-breakpoint-sm:48em;
+  --mantine-breakpoint-md:62em;
+  --mantine-breakpoint-lg:75em;
+  --mantine-breakpoint-xl:88em;
+  --mantine-spacing-xs:calc(.625rem * var(--mantine-scale));
+  --mantine-spacing-sm:calc(.75rem * var(--mantine-scale));
+  --mantine-spacing-md:calc(1rem * var(--mantine-scale));
+  --mantine-spacing-lg:calc(1.25rem * var(--mantine-scale));
+  --mantine-spacing-xl:calc(2rem * var(--mantine-scale));
+  --mantine-font-size-xs:calc(.75rem * var(--mantine-scale));
+  --mantine-font-size-sm:calc(.875rem * var(--mantine-scale));
+  --mantine-font-size-md:calc(1rem * var(--mantine-scale));
+  --mantine-font-size-lg:calc(1.125rem * var(--mantine-scale));
+  --mantine-font-size-xl:calc(1.25rem * var(--mantine-scale));
+  --mantine-line-height-xs:1.4;
+  --mantine-line-height-sm:1.45;
+  --mantine-line-height-md:1.55;
+  --mantine-line-height-lg:1.6;
+  --mantine-line-height-xl:1.65;
+  --mantine-shadow-xs:0 calc(.0625rem * var(--mantine-scale)) calc(.1875rem * var(--mantine-scale)) #0000000d, 0 calc(.0625rem * var(--mantine-scale)) calc(.125rem * var(--mantine-scale)) #0000001a;
+  --mantine-shadow-sm:0 calc(.0625rem * var(--mantine-scale)) calc(.1875rem * var(--mantine-scale)) #0000000d, #0000000d 0 calc(.625rem * var(--mantine-scale)) calc(.9375rem * var(--mantine-scale)) calc(-.3125rem * var(--mantine-scale)), #0000000a 0 calc(.4375rem * var(--mantine-scale)) calc(.4375rem * var(--mantine-scale)) calc(-.3125rem * var(--mantine-scale));
+  --mantine-shadow-md:0 calc(.0625rem * var(--mantine-scale)) calc(.1875rem * var(--mantine-scale)) #0000000d, #0000000d 0 calc(1.25rem * var(--mantine-scale)) calc(1.5625rem * var(--mantine-scale)) calc(-.3125rem * var(--mantine-scale)), #0000000a 0 calc(.625rem * var(--mantine-scale)) calc(.625rem * var(--mantine-scale)) calc(-.3125rem * var(--mantine-scale));
+  --mantine-shadow-lg:0 calc(.0625rem * var(--mantine-scale)) calc(.1875rem * var(--mantine-scale)) #0000000d, #0000000d 0 calc(1.75rem * var(--mantine-scale)) calc(1.4375rem * var(--mantine-scale)) calc(-.4375rem * var(--mantine-scale)), #0000000a 0 calc(.75rem * var(--mantine-scale)) calc(.75rem * var(--mantine-scale)) calc(-.4375rem * var(--mantine-scale));
+  --mantine-shadow-xl:0 calc(.0625rem * var(--mantine-scale)) calc(.1875rem * var(--mantine-scale)) #0000000d, #0000000d 0 calc(2.25rem * var(--mantine-scale)) calc(1.75rem * var(--mantine-scale)) calc(-.4375rem * var(--mantine-scale)), #0000000a 0 calc(1.0625rem * var(--mantine-scale)) calc(1.0625rem * var(--mantine-scale)) calc(-.4375rem * var(--mantine-scale));
+  --mantine-radius-xs:calc(.125rem * var(--mantine-scale));
+  --mantine-radius-sm:calc(.25rem * var(--mantine-scale));
+  --mantine-radius-md:calc(.5rem * var(--mantine-scale));
+  --mantine-radius-lg:calc(1rem * var(--mantine-scale));
+  --mantine-radius-xl:calc(2rem * var(--mantine-scale));
+  --mantine-font-weight-regular:400;
+  --mantine-font-weight-medium:600;
+  --mantine-font-weight-bold:700;
+  --mantine-primary-color-0:var(--mantine-color-blue-0);
+  --mantine-primary-color-1:var(--mantine-color-blue-1);
+  --mantine-primary-color-2:var(--mantine-color-blue-2);
+  --mantine-primary-color-3:var(--mantine-color-blue-3);
+  --mantine-primary-color-4:var(--mantine-color-blue-4);
+  --mantine-primary-color-5:var(--mantine-color-blue-5);
+  --mantine-primary-color-6:var(--mantine-color-blue-6);
+  --mantine-primary-color-7:var(--mantine-color-blue-7);
+  --mantine-primary-color-8:var(--mantine-color-blue-8);
+  --mantine-primary-color-9:var(--mantine-color-blue-9);
+  --mantine-color-dark-0:#c9c9c9;
+  --mantine-color-dark-1:#b8b8b8;
+  --mantine-color-dark-2:#828282;
+  --mantine-color-dark-3:#696969;
+  --mantine-color-dark-4:#424242;
+  --mantine-color-dark-5:#3b3b3b;
+  --mantine-color-dark-6:#2e2e2e;
+  --mantine-color-dark-7:#242424;
+  --mantine-color-dark-8:#1f1f1f;
+  --mantine-color-dark-9:#141414;
+  --mantine-color-gray-0:#f8f9fa;
+  --mantine-color-gray-1:#f1f3f5;
+  --mantine-color-gray-2:#e9ecef;
+  --mantine-color-gray-3:#dee2e6;
+  --mantine-color-gray-4:#ced4da;
+  --mantine-color-gray-5:#adb5bd;
+  --mantine-color-gray-6:#868e96;
+  --mantine-color-gray-7:#495057;
+  --mantine-color-gray-8:#343a40;
+  --mantine-color-gray-9:#212529;
+  --mantine-color-red-0:#fff5f5;
+  --mantine-color-red-1:#ffe3e3;
+  --mantine-color-red-2:#ffc9c9;
+  --mantine-color-red-3:#ffa8a8;
+  --mantine-color-red-4:#ff8787;
+  --mantine-color-red-5:#ff6b6b;
+  --mantine-color-red-6:#fa5252;
+  --mantine-color-red-7:#f03e3e;
+  --mantine-color-red-8:#e03131;
+  --mantine-color-red-9:#c92a2a;
+  --mantine-color-pink-0:#fff0f6;
+  --mantine-color-pink-1:#ffdeeb;
+  --mantine-color-pink-2:#fcc2d7;
+  --mantine-color-pink-3:#faa2c1;
+  --mantine-color-pink-4:#f783ac;
+  --mantine-color-pink-5:#f06595;
+  --mantine-color-pink-6:#e64980;
+  --mantine-color-pink-7:#d6336c;
+  --mantine-color-pink-8:#c2255c;
+  --mantine-color-pink-9:#a61e4d;
+  --mantine-color-grape-0:#f8f0fc;
+  --mantine-color-grape-1:#f3d9fa;
+  --mantine-color-grape-2:#eebefa;
+  --mantine-color-grape-3:#e599f7;
+  --mantine-color-grape-4:#da77f2;
+  --mantine-color-grape-5:#cc5de8;
+  --mantine-color-grape-6:#be4bdb;
+  --mantine-color-grape-7:#ae3ec9;
+  --mantine-color-grape-8:#9c36b5;
+  --mantine-color-grape-9:#862e9c;
+  --mantine-color-violet-0:#f3f0ff;
+  --mantine-color-violet-1:#e5dbff;
+  --mantine-color-violet-2:#d0bfff;
+  --mantine-color-violet-3:#b197fc;
+  --mantine-color-violet-4:#9775fa;
+  --mantine-color-violet-5:#845ef7;
+  --mantine-color-violet-6:#7950f2;
+  --mantine-color-violet-7:#7048e8;
+  --mantine-color-violet-8:#6741d9;
+  --mantine-color-violet-9:#5f3dc4;
+  --mantine-color-indigo-0:#edf2ff;
+  --mantine-color-indigo-1:#dbe4ff;
+  --mantine-color-indigo-2:#bac8ff;
+  --mantine-color-indigo-3:#91a7ff;
+  --mantine-color-indigo-4:#748ffc;
+  --mantine-color-indigo-5:#5c7cfa;
+  --mantine-color-indigo-6:#4c6ef5;
+  --mantine-color-indigo-7:#4263eb;
+  --mantine-color-indigo-8:#3b5bdb;
+  --mantine-color-indigo-9:#364fc7;
+  --mantine-color-blue-0:#e7f5ff;
+  --mantine-color-blue-1:#d0ebff;
+  --mantine-color-blue-2:#a5d8ff;
+  --mantine-color-blue-3:#74c0fc;
+  --mantine-color-blue-4:#4dabf7;
+  --mantine-color-blue-5:#339af0;
+  --mantine-color-blue-6:#228be6;
+  --mantine-color-blue-7:#1c7ed6;
+  --mantine-color-blue-8:#1971c2;
+  --mantine-color-blue-9:#1864ab;
+  --mantine-color-cyan-0:#e3fafc;
+  --mantine-color-cyan-1:#c5f6fa;
+  --mantine-color-cyan-2:#99e9f2;
+  --mantine-color-cyan-3:#66d9e8;
+  --mantine-color-cyan-4:#3bc9db;
+  --mantine-color-cyan-5:#22b8cf;
+  --mantine-color-cyan-6:#15aabf;
+  --mantine-color-cyan-7:#1098ad;
+  --mantine-color-cyan-8:#0c8599;
+  --mantine-color-cyan-9:#0b7285;
+  --mantine-color-teal-0:#e6fcf5;
+  --mantine-color-teal-1:#c3fae8;
+  --mantine-color-teal-2:#96f2d7;
+  --mantine-color-teal-3:#63e6be;
+  --mantine-color-teal-4:#38d9a9;
+  --mantine-color-teal-5:#20c997;
+  --mantine-color-teal-6:#12b886;
+  --mantine-color-teal-7:#0ca678;
+  --mantine-color-teal-8:#099268;
+  --mantine-color-teal-9:#087f5b;
+  --mantine-color-green-0:#ebfbee;
+  --mantine-color-green-1:#d3f9d8;
+  --mantine-color-green-2:#b2f2bb;
+  --mantine-color-green-3:#8ce99a;
+  --mantine-color-green-4:#69db7c;
+  --mantine-color-green-5:#51cf66;
+  --mantine-color-green-6:#40c057;
+  --mantine-color-green-7:#37b24d;
+  --mantine-color-green-8:#2f9e44;
+  --mantine-color-green-9:#2b8a3e;
+  --mantine-color-lime-0:#f4fce3;
+  --mantine-color-lime-1:#e9fac8;
+  --mantine-color-lime-2:#d8f5a2;
+  --mantine-color-lime-3:#c0eb75;
+  --mantine-color-lime-4:#a9e34b;
+  --mantine-color-lime-5:#94d82d;
+  --mantine-color-lime-6:#82c91e;
+  --mantine-color-lime-7:#74b816;
+  --mantine-color-lime-8:#66a80f;
+  --mantine-color-lime-9:#5c940d;
+  --mantine-color-yellow-0:#fff9db;
+  --mantine-color-yellow-1:#fff3bf;
+  --mantine-color-yellow-2:#ffec99;
+  --mantine-color-yellow-3:#ffe066;
+  --mantine-color-yellow-4:#ffd43b;
+  --mantine-color-yellow-5:#fcc419;
+  --mantine-color-yellow-6:#fab005;
+  --mantine-color-yellow-7:#f59f00;
+  --mantine-color-yellow-8:#f08c00;
+  --mantine-color-yellow-9:#e67700;
+  --mantine-color-orange-0:#fff4e6;
+  --mantine-color-orange-1:#ffe8cc;
+  --mantine-color-orange-2:#ffd8a8;
+  --mantine-color-orange-3:#ffc078;
+  --mantine-color-orange-4:#ffa94d;
+  --mantine-color-orange-5:#ff922b;
+  --mantine-color-orange-6:#fd7e14;
+  --mantine-color-orange-7:#f76707;
+  --mantine-color-orange-8:#e8590c;
+  --mantine-color-orange-9:#d9480f;
+  --mantine-h1-font-size:calc(2.125rem * var(--mantine-scale));
+  --mantine-h1-line-height:1.3;
+  --mantine-h1-font-weight:700;
+  --mantine-h2-font-size:calc(1.625rem * var(--mantine-scale));
+  --mantine-h2-line-height:1.35;
+  --mantine-h2-font-weight:700;
+  --mantine-h3-font-size:calc(1.375rem * var(--mantine-scale));
+  --mantine-h3-line-height:1.4;
+  --mantine-h3-font-weight:700;
+  --mantine-h4-font-size:calc(1.125rem * var(--mantine-scale));
+  --mantine-h4-line-height:1.45;
+  --mantine-h4-font-weight:700;
+  --mantine-h5-font-size:calc(1rem * var(--mantine-scale));
+  --mantine-h5-line-height:1.5;
+  --mantine-h5-font-weight:700;
+  --mantine-h6-font-size:calc(.875rem * var(--mantine-scale));
+  --mantine-h6-line-height:1.5;
+  --mantine-h6-font-weight:700
+ }
+:root[data-mantine-color-scheme=dark],:host([data-mantine-color-scheme=dark]) { 
+  --mantine-color-scheme:dark;
+  --mantine-primary-color-contrast:var(--mantine-color-white);
+  --mantine-color-bright:var(--mantine-color-white);
+  --mantine-color-text:var(--mantine-color-dark-0);
+  --mantine-color-body:var(--mantine-color-dark-7);
+  --mantine-color-error:var(--mantine-color-red-8);
+  --mantine-color-success:var(--mantine-color-teal-8);
+  --mantine-color-placeholder:var(--mantine-color-dark-3);
+  --mantine-color-anchor:var(--mantine-color-blue-4);
+  --mantine-color-default:var(--mantine-color-dark-6);
+  --mantine-color-default-hover:var(--mantine-color-dark-5);
+  --mantine-color-default-color:var(--mantine-color-white);
+  --mantine-color-default-border:var(--mantine-color-dark-4);
+  --mantine-color-dimmed:var(--mantine-color-dark-2);
+  --mantine-color-disabled:var(--mantine-color-dark-6);
+  --mantine-color-disabled-color:var(--mantine-color-dark-3);
+  --mantine-color-disabled-border:var(--mantine-color-dark-4);
+  --mantine-color-dark-text:var(--mantine-color-dark-4);
+  --mantine-color-dark-filled:var(--mantine-color-dark-8);
+  --mantine-color-dark-filled-hover:var(--mantine-color-dark-9);
+  --mantine-color-dark-light:#0a0a0a;
+  --mantine-color-dark-light-hover:#0e0e0e;
+  --mantine-color-dark-light-color:var(--mantine-color-dark-0);
+  --mantine-color-dark-outline:var(--mantine-color-dark-4);
+  --mantine-color-dark-outline-hover:#4242420d;
+  --mantine-color-gray-text:var(--mantine-color-gray-4);
+  --mantine-color-gray-filled:var(--mantine-color-gray-8);
+  --mantine-color-gray-filled-hover:var(--mantine-color-gray-9);
+  --mantine-color-gray-light:#111315;
+  --mantine-color-gray-light-hover:#171a1d;
+  --mantine-color-gray-light-color:var(--mantine-color-gray-0);
+  --mantine-color-gray-outline:var(--mantine-color-gray-4);
+  --mantine-color-gray-outline-hover:#ced4da0d;
+  --mantine-color-red-text:var(--mantine-color-red-4);
+  --mantine-color-red-filled:var(--mantine-color-red-8);
+  --mantine-color-red-filled-hover:var(--mantine-color-red-9);
+  --mantine-color-red-light:#651515;
+  --mantine-color-red-light-hover:#8d1d1d;
+  --mantine-color-red-light-color:var(--mantine-color-red-0);
+  --mantine-color-red-outline:var(--mantine-color-red-4);
+  --mantine-color-red-outline-hover:#ff87870d;
+  --mantine-color-pink-text:var(--mantine-color-pink-4);
+  --mantine-color-pink-filled:var(--mantine-color-pink-8);
+  --mantine-color-pink-filled-hover:var(--mantine-color-pink-9);
+  --mantine-color-pink-light:#530f27;
+  --mantine-color-pink-light-hover:#741536;
+  --mantine-color-pink-light-color:var(--mantine-color-pink-0);
+  --mantine-color-pink-outline:var(--mantine-color-pink-4);
+  --mantine-color-pink-outline-hover:#f783ac0d;
+  --mantine-color-grape-text:var(--mantine-color-grape-4);
+  --mantine-color-grape-filled:var(--mantine-color-grape-8);
+  --mantine-color-grape-filled-hover:var(--mantine-color-grape-9);
+  --mantine-color-grape-light:#43174e;
+  --mantine-color-grape-light-hover:#5e206d;
+  --mantine-color-grape-light-color:var(--mantine-color-grape-0);
+  --mantine-color-grape-outline:var(--mantine-color-grape-4);
+  --mantine-color-grape-outline-hover:#da77f20d;
+  --mantine-color-violet-text:var(--mantine-color-violet-4);
+  --mantine-color-violet-filled:var(--mantine-color-violet-8);
+  --mantine-color-violet-filled-hover:var(--mantine-color-violet-9);
+  --mantine-color-violet-light:#301f62;
+  --mantine-color-violet-light-hover:#432b89;
+  --mantine-color-violet-light-color:var(--mantine-color-violet-0);
+  --mantine-color-violet-outline:var(--mantine-color-violet-4);
+  --mantine-color-violet-outline-hover:#9775fa0d;
+  --mantine-color-indigo-text:var(--mantine-color-indigo-4);
+  --mantine-color-indigo-filled:var(--mantine-color-indigo-8);
+  --mantine-color-indigo-filled-hover:var(--mantine-color-indigo-9);
+  --mantine-color-indigo-light:#1b2864;
+  --mantine-color-indigo-light-hover:#26378b;
+  --mantine-color-indigo-light-color:var(--mantine-color-indigo-0);
+  --mantine-color-indigo-outline:var(--mantine-color-indigo-4);
+  --mantine-color-indigo-outline-hover:#748ffc0d;
+  --mantine-color-blue-text:var(--mantine-color-blue-4);
+  --mantine-color-blue-filled:var(--mantine-color-blue-8);
+  --mantine-color-blue-filled-hover:var(--mantine-color-blue-9);
+  --mantine-color-blue-light:#0c3256;
+  --mantine-color-blue-light-hover:#114678;
+  --mantine-color-blue-light-color:var(--mantine-color-blue-0);
+  --mantine-color-blue-outline:var(--mantine-color-blue-4);
+  --mantine-color-blue-outline-hover:#4dabf70d;
+  --mantine-color-cyan-text:var(--mantine-color-cyan-4);
+  --mantine-color-cyan-filled:var(--mantine-color-cyan-8);
+  --mantine-color-cyan-filled-hover:var(--mantine-color-cyan-9);
+  --mantine-color-cyan-light:#063943;
+  --mantine-color-cyan-light-hover:#08505d;
+  --mantine-color-cyan-light-color:var(--mantine-color-cyan-0);
+  --mantine-color-cyan-outline:var(--mantine-color-cyan-4);
+  --mantine-color-cyan-outline-hover:#3bc9db0d;
+  --mantine-color-teal-text:var(--mantine-color-teal-4);
+  --mantine-color-teal-filled:var(--mantine-color-teal-8);
+  --mantine-color-teal-filled-hover:var(--mantine-color-teal-9);
+  --mantine-color-teal-light:#04402e;
+  --mantine-color-teal-light-hover:#065940;
+  --mantine-color-teal-light-color:var(--mantine-color-teal-0);
+  --mantine-color-teal-outline:var(--mantine-color-teal-4);
+  --mantine-color-teal-outline-hover:#38d9a90d;
+  --mantine-color-green-text:var(--mantine-color-green-4);
+  --mantine-color-green-filled:var(--mantine-color-green-8);
+  --mantine-color-green-filled-hover:var(--mantine-color-green-9);
+  --mantine-color-green-light:#16451f;
+  --mantine-color-green-light-hover:#1e612b;
+  --mantine-color-green-light-color:var(--mantine-color-green-0);
+  --mantine-color-green-outline:var(--mantine-color-green-4);
+  --mantine-color-green-outline-hover:#69db7c0d;
+  --mantine-color-lime-text:var(--mantine-color-lime-4);
+  --mantine-color-lime-filled:var(--mantine-color-lime-8);
+  --mantine-color-lime-filled-hover:var(--mantine-color-lime-9);
+  --mantine-color-lime-light:#2e4a07;
+  --mantine-color-lime-light-hover:#406809;
+  --mantine-color-lime-light-color:var(--mantine-color-lime-0);
+  --mantine-color-lime-outline:var(--mantine-color-lime-4);
+  --mantine-color-lime-outline-hover:#a9e34b0d;
+  --mantine-color-yellow-text:var(--mantine-color-yellow-4);
+  --mantine-color-yellow-filled:var(--mantine-color-yellow-8);
+  --mantine-color-yellow-filled-hover:var(--mantine-color-yellow-9);
+  --mantine-color-yellow-light:#733c00;
+  --mantine-color-yellow-light-hover:#a15300;
+  --mantine-color-yellow-light-color:var(--mantine-color-yellow-0);
+  --mantine-color-yellow-outline:var(--mantine-color-yellow-4);
+  --mantine-color-yellow-outline-hover:#ffd43b0d;
+  --mantine-color-orange-text:var(--mantine-color-orange-4);
+  --mantine-color-orange-filled:var(--mantine-color-orange-8);
+  --mantine-color-orange-filled-hover:var(--mantine-color-orange-9);
+  --mantine-color-orange-light:#6d2408;
+  --mantine-color-orange-light-hover:#98320b;
+  --mantine-color-orange-light-color:var(--mantine-color-orange-0);
+  --mantine-color-orange-outline:var(--mantine-color-orange-4);
+  --mantine-color-orange-outline-hover:#ffa94d0d
+ }
+:root[data-mantine-color-scheme=light],:host([data-mantine-color-scheme=light]) { 
+  --mantine-color-scheme:light;
+  --mantine-primary-color-contrast:var(--mantine-color-white);
+  --mantine-color-bright:var(--mantine-color-black);
+  --mantine-color-text:#000;
+  --mantine-color-body:#fff;
+  --mantine-color-error:var(--mantine-color-red-6);
+  --mantine-color-success:var(--mantine-color-teal-8);
+  --mantine-color-placeholder:var(--mantine-color-gray-5);
+  --mantine-color-anchor:var(--mantine-color-blue-6);
+  --mantine-color-default:var(--mantine-color-white);
+  --mantine-color-default-hover:var(--mantine-color-gray-0);
+  --mantine-color-default-color:var(--mantine-color-black);
+  --mantine-color-default-border:var(--mantine-color-gray-4);
+  --mantine-color-dimmed:var(--mantine-color-gray-6);
+  --mantine-color-disabled:var(--mantine-color-gray-2);
+  --mantine-color-disabled-color:var(--mantine-color-gray-5);
+  --mantine-color-disabled-border:var(--mantine-color-gray-3);
+  --mantine-color-dark-text:var(--mantine-color-dark-filled);
+  --mantine-color-dark-filled:var(--mantine-color-dark-6);
+  --mantine-color-dark-filled-hover:var(--mantine-color-dark-7);
+  --mantine-color-dark-light:var(--mantine-color-dark-1);
+  --mantine-color-dark-light-hover:var(--mantine-color-dark-2);
+  --mantine-color-dark-light-color:var(--mantine-color-dark-9);
+  --mantine-color-dark-outline:var(--mantine-color-dark-6);
+  --mantine-color-dark-outline-hover:#2e2e2e0d;
+  --mantine-color-gray-text:var(--mantine-color-gray-filled);
+  --mantine-color-gray-filled:var(--mantine-color-gray-6);
+  --mantine-color-gray-filled-hover:var(--mantine-color-gray-7);
+  --mantine-color-gray-light:var(--mantine-color-gray-1);
+  --mantine-color-gray-light-hover:var(--mantine-color-gray-2);
+  --mantine-color-gray-light-color:var(--mantine-color-gray-9);
+  --mantine-color-gray-outline:var(--mantine-color-gray-6);
+  --mantine-color-gray-outline-hover:#868e960d;
+  --mantine-color-red-text:var(--mantine-color-red-filled);
+  --mantine-color-red-filled:var(--mantine-color-red-6);
+  --mantine-color-red-filled-hover:var(--mantine-color-red-7);
+  --mantine-color-red-light:var(--mantine-color-red-1);
+  --mantine-color-red-light-hover:var(--mantine-color-red-2);
+  --mantine-color-red-light-color:var(--mantine-color-red-9);
+  --mantine-color-red-outline:var(--mantine-color-red-6);
+  --mantine-color-red-outline-hover:#fa52520d;
+  --mantine-color-pink-text:var(--mantine-color-pink-filled);
+  --mantine-color-pink-filled:var(--mantine-color-pink-6);
+  --mantine-color-pink-filled-hover:var(--mantine-color-pink-7);
+  --mantine-color-pink-light:var(--mantine-color-pink-1);
+  --mantine-color-pink-light-hover:var(--mantine-color-pink-2);
+  --mantine-color-pink-light-color:var(--mantine-color-pink-9);
+  --mantine-color-pink-outline:var(--mantine-color-pink-6);
+  --mantine-color-pink-outline-hover:#e649800d;
+  --mantine-color-grape-text:var(--mantine-color-grape-filled);
+  --mantine-color-grape-filled:var(--mantine-color-grape-6);
+  --mantine-color-grape-filled-hover:var(--mantine-color-grape-7);
+  --mantine-color-grape-light:var(--mantine-color-grape-1);
+  --mantine-color-grape-light-hover:var(--mantine-color-grape-2);
+  --mantine-color-grape-light-color:var(--mantine-color-grape-9);
+  --mantine-color-grape-outline:var(--mantine-color-grape-6);
+  --mantine-color-grape-outline-hover:#be4bdb0d;
+  --mantine-color-violet-text:var(--mantine-color-violet-filled);
+  --mantine-color-violet-filled:var(--mantine-color-violet-6);
+  --mantine-color-violet-filled-hover:var(--mantine-color-violet-7);
+  --mantine-color-violet-light:var(--mantine-color-violet-1);
+  --mantine-color-violet-light-hover:var(--mantine-color-violet-2);
+  --mantine-color-violet-light-color:var(--mantine-color-violet-9);
+  --mantine-color-violet-outline:var(--mantine-color-violet-6);
+  --mantine-color-violet-outline-hover:#7950f20d;
+  --mantine-color-indigo-text:var(--mantine-color-indigo-filled);
+  --mantine-color-indigo-filled:var(--mantine-color-indigo-6);
+  --mantine-color-indigo-filled-hover:var(--mantine-color-indigo-7);
+  --mantine-color-indigo-light:var(--mantine-color-indigo-1);
+  --mantine-color-indigo-light-hover:var(--mantine-color-indigo-2);
+  --mantine-color-indigo-light-color:var(--mantine-color-indigo-9);
+  --mantine-color-indigo-outline:var(--mantine-color-indigo-6);
+  --mantine-color-indigo-outline-hover:#4c6ef50d;
+  --mantine-color-blue-text:var(--mantine-color-blue-filled);
+  --mantine-color-blue-filled:var(--mantine-color-blue-6);
+  --mantine-color-blue-filled-hover:var(--mantine-color-blue-7);
+  --mantine-color-blue-light:var(--mantine-color-blue-1);
+  --mantine-color-blue-light-hover:var(--mantine-color-blue-2);
+  --mantine-color-blue-light-color:var(--mantine-color-blue-9);
+  --mantine-color-blue-outline:var(--mantine-color-blue-6);
+  --mantine-color-blue-outline-hover:#228be60d;
+  --mantine-color-cyan-text:var(--mantine-color-cyan-filled);
+  --mantine-color-cyan-filled:var(--mantine-color-cyan-6);
+  --mantine-color-cyan-filled-hover:var(--mantine-color-cyan-7);
+  --mantine-color-cyan-light:var(--mantine-color-cyan-1);
+  --mantine-color-cyan-light-hover:var(--mantine-color-cyan-2);
+  --mantine-color-cyan-light-color:var(--mantine-color-cyan-9);
+  --mantine-color-cyan-outline:var(--mantine-color-cyan-6);
+  --mantine-color-cyan-outline-hover:#15aabf0d;
+  --mantine-color-teal-text:var(--mantine-color-teal-filled);
+  --mantine-color-teal-filled:var(--mantine-color-teal-6);
+  --mantine-color-teal-filled-hover:var(--mantine-color-teal-7);
+  --mantine-color-teal-light:var(--mantine-color-teal-1);
+  --mantine-color-teal-light-hover:var(--mantine-color-teal-2);
+  --mantine-color-teal-light-color:var(--mantine-color-teal-9);
+  --mantine-color-teal-outline:var(--mantine-color-teal-6);
+  --mantine-color-teal-outline-hover:#12b8860d;
+  --mantine-color-green-text:var(--mantine-color-green-filled);
+  --mantine-color-green-filled:var(--mantine-color-green-6);
+  --mantine-color-green-filled-hover:var(--mantine-color-green-7);
+  --mantine-color-green-light:var(--mantine-color-green-1);
+  --mantine-color-green-light-hover:var(--mantine-color-green-2);
+  --mantine-color-green-light-color:var(--mantine-color-green-9);
+  --mantine-color-green-outline:var(--mantine-color-green-6);
+  --mantine-color-green-outline-hover:#40c0570d;
+  --mantine-color-lime-text:var(--mantine-color-lime-filled);
+  --mantine-color-lime-filled:var(--mantine-color-lime-6);
+  --mantine-color-lime-filled-hover:var(--mantine-color-lime-7);
+  --mantine-color-lime-light:var(--mantine-color-lime-1);
+  --mantine-color-lime-light-hover:var(--mantine-color-lime-2);
+  --mantine-color-lime-light-color:var(--mantine-color-lime-9);
+  --mantine-color-lime-outline:var(--mantine-color-lime-6);
+  --mantine-color-lime-outline-hover:#82c91e0d;
+  --mantine-color-yellow-text:var(--mantine-color-yellow-filled);
+  --mantine-color-yellow-filled:var(--mantine-color-yellow-6);
+  --mantine-color-yellow-filled-hover:var(--mantine-color-yellow-7);
+  --mantine-color-yellow-light:var(--mantine-color-yellow-1);
+  --mantine-color-yellow-light-hover:var(--mantine-color-yellow-2);
+  --mantine-color-yellow-light-color:var(--mantine-color-yellow-9);
+  --mantine-color-yellow-outline:var(--mantine-color-yellow-6);
+  --mantine-color-yellow-outline-hover:#fab0050d;
+  --mantine-color-orange-text:var(--mantine-color-orange-filled);
+  --mantine-color-orange-filled:var(--mantine-color-orange-6);
+  --mantine-color-orange-filled-hover:var(--mantine-color-orange-7);
+  --mantine-color-orange-light:var(--mantine-color-orange-1);
+  --mantine-color-orange-light-hover:var(--mantine-color-orange-2);
+  --mantine-color-orange-light-color:var(--mantine-color-orange-9);
+  --mantine-color-orange-outline:var(--mantine-color-orange-6);
+  --mantine-color-orange-outline-hover:#fd7e140d
+ }
+@media (prefers-reduced-motion:reduce) {
+  [data-respect-reduced-motion] [data-reduce-motion] { transition:none;animation:none }
+}
+@keyframes m_5d2b3b9d { 0%{opacity:0;transform:scale(.6)}50%,to{transform:scale(1)} }
+@keyframes m_aac34a1 { 0%,to{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.6)} }
+@keyframes m_f8e89c4b { 0%{transform:rotate(0)}to{transform:rotate(360deg)} }
+@keyframes m_885901b1 { 0%{opacity:.6;transform:scale(0)}to{opacity:0;transform:scale(2.8)} }
+@keyframes m_55dc625a { 0%{transform:translate(0)}to{transform:translateX(calc(-100% / var(--marquee-repeat,4) - var(--marquee-gap,var(--mantine-spacing-md)) / var(--marquee-repeat,4)))} }
+@keyframes m_cdef532c { 0%{transform:translateY(0)}to{transform:translateY(calc(-100% / var(--marquee-repeat,4) - var(--marquee-gap,var(--mantine-spacing-md)) / var(--marquee-repeat,4)))} }
+@keyframes m_81a374bd { 0%{background-position:0 0}to{background-position:calc(2.5rem * var(--mantine-scale)) 0} }
+@keyframes m_e0fb7a86 { 0%{background-position:0 0}to{background-position:0 calc(2.5rem * var(--mantine-scale))} }
+@keyframes m_18d73873 { 0%{transform:var(--rn-roll-from)}to{transform:var(--rn-roll-to)} }
+@keyframes m_299c329c { 0%,to{opacity:.4}50%{opacity:1} }
+@keyframes m_b83bf210 { 0%,to{opacity:.3;transform:scale(.8)}50%{opacity:0;transform:scale(1)} }
+:where([data-tree-root]) { --level-offset:var(--mantine-spacing-lg);--tree-line-width:calc(.0625rem * var(--mantine-scale));--tree-line-color:var(--mantine-color-default-border) }
+@layer xyflow {
+  @keyframes dashdraw { 0%{stroke-dashoffset:10px} }
+}
+@font-face { font-family:Space Grotesk;font-style:normal;font-display:swap;font-weight:600;src:url(/assets/space-grotesk-latin-600-normal-DjKNqYRj.woff2)format("woff2"),url(/assets/space-grotesk-latin-600-normal-BflQw4A9.woff)format("woff") }
+:root { 
+  --line-visited:#267a35;
+  --line-current:#1971c2;
+  --line-unvisited:#e9ecef;
+  --line-anomaly:#c92a2a;
+  --line-edge-walked:#343a40;
+  --line-edge-unwalked:#ced4da;
+  --age-text:#5f3dc4;
+  --age-gray-bg:#e5dbff;
+  --warn:#b35900;
+  --run-failed-bg:#fff0f0;
+  --warn-on-danger:#9c4c00;
+  --flash-bg:#ffe8a3;
+  --flash-ring:#e67700;
+  --map-line:#868e96;
+  --wait-accent:#7048e8;
+  --map-waiting-bg:#f3f0ff;
+  --map-waiting-border:#9775fa;
+  --map-running-border:#74c0fc;
+  --map-idle-border:#ced4da;
+  --map-band-owner:#fffaf3;
+  --sev-s3:#b80f2e;
+  --sev-s2:#ff7a00;
+  --sev-s1:#ffcf1a;
+  --sev-sub:#59636e;
+  --sev-on:#fff;
+  --sev-s3-on:#fff;
+  --nav-cur-fg:#212529;
+  --nav-cur-bg:#fff;
+  --nav-cur-line:#1971c2;
+  --nav-track:#f1f3f5;
+  --nav-pill:#000;
+  --nav-pill-fg:#fff;
+  --banner-heavy-border:#c92a2a;
+  --banner-heavy-bg:#fff5f5;
+  --banner-heavy-main:#a61e1e;
+  --banner-heavy-sub:#8a3333;
+  --banner-medium-border:#e8590c;
+  --banner-medium-bg:#fff4e6;
+  --banner-medium-main:#8f3d00;
+  --banner-medium-sub:#7a4a1f;
+  --banner-out-border:#c92a2a;
+  --banner-out-bg:#fff5f5;
+  --banner-out-main:#a61e1e;
+  --banner-out-sub:#8a3333;
+  --nav-slide-ms:.2s;
+  --bell-fg:#1a1b1e;
+  --bell-line:#e3e6ea;
+  --bell-chip:#f1f3f5;
+  --chip-wait-bg:#f3f0ff;
+  --chip-wait-line:#d0bfff;
+  --chip-wait-fg:#5f3dc4;
+  --chip-station-bg:#e7f5ff;
+  --chip-station-line:#a5d8ff;
+  --chip-station-fg:#1864ab;
+  --chip-queue-bg:#f1f3f5;
+  --chip-queue-line:#dee2e6;
+  --chip-queue-fg:#495057;
+  --chip-error-bg:#fff5f5;
+  --chip-error-line:#ffc9c9;
+  --chip-error-fg:#c92a2a;
+  --chip-off-bg:transparent;
+  --chip-off-line:#adb5bd;
+  --chip-off-fg:#868e96
+ }
+:root[data-mantine-color-scheme=dark] { 
+  --bell-fg:#e9ecef;
+  --bell-line:#3a3c42;
+  --bell-chip:#34363c;
+  --chip-wait-bg:#251d3d;
+  --chip-wait-line:#5f3dc4;
+  --chip-wait-fg:#d0bfff;
+  --chip-station-bg:#1b2a3a;
+  --chip-station-line:#1971c2;
+  --chip-station-fg:#a5d8ff;
+  --chip-queue-bg:#2c2e33;
+  --chip-queue-line:#495057;
+  --chip-queue-fg:#ced4da;
+  --chip-error-bg:#3a1f1f;
+  --chip-error-line:#c92a2a;
+  --chip-error-fg:#ffa8a8;
+  --chip-off-bg:transparent;
+  --chip-off-line:#5c5f66;
+  --chip-off-fg:#909296;
+  --map-line:#909296;
+  --wait-accent:#b197fc;
+  --map-waiting-bg:#251d3d;
+  --map-waiting-border:#7950f2;
+  --map-running-border:#1971c2;
+  --map-idle-border:#373a40;
+  --map-band-owner:#25262b;
+  --sev-s3:#f0324b;
+  --sev-s2:#ffa033;
+  --sev-s1:#ffe45c;
+  --sev-sub:#a5adb5;
+  --sev-on:#141517;
+  --sev-s3-on:#141517;
+  --nav-cur-fg:#f1f3f5;
+  --nav-cur-bg:var(--mantine-color-dark-6);
+  --nav-cur-line:#4dabf7;
+  --nav-track:var(--mantine-color-dark-8);
+  --nav-pill:#000;
+  --nav-pill-fg:#fff;
+  --banner-heavy-border:#ff8787;
+  --banner-heavy-bg:#3b1d1f;
+  --banner-heavy-main:#ffc9c9;
+  --banner-heavy-sub:#ffa8a8;
+  --banner-medium-border:#ffa94d;
+  --banner-medium-bg:#3b2a14;
+  --banner-medium-main:#ffd8a8;
+  --banner-medium-sub:#ffc078;
+  --banner-out-border:#ff8787;
+  --banner-out-bg:#3b1d1f;
+  --banner-out-main:#ffc9c9;
+  --banner-out-sub:#ffa8a8;
+  --warn:#d29922;
+  --run-failed-bg:#3b2020;
+  --warn-on-danger:var(--warn);
+  --flash-bg:#5c4300;
+  --flash-ring:#ffa94d;
+  --line-visited:#51cf66;
+  --line-current:#4dabf7;
+  --line-unvisited:#2c2e33;
+  --line-anomaly:#ff8787;
+  --line-edge-walked:#dee2e6;
+  --line-edge-unwalked:#373a40;
+  --age-text:#d0bfff;
+  --age-gray-bg:#34294f
+ }
+@keyframes status-slide-up { 0%{opacity:0;transform:translateY(100%)}to{opacity:1;transform:none} }
+@keyframes follow-pulse { 0%,to{opacity:1}50%{opacity:.3} }
+@keyframes reading-toc-up { 0%{transform:translateY(100%)}to{transform:translateY(0)} }
+[role=tab][disabled] { opacity:.5;cursor:not-allowed }
+.round { margin:6px 0 }
+[data-station-panel=implement] [data-part=pull-body],[data-station-panel=implement] [data-part=pull-files] { margin-top:8px }
+.round>summary { cursor:pointer;font-weight:600 }
+@keyframes map-card-flash { 50%{background-color:var(--flash-bg);box-shadow:0 0 0 3px var(--flash-ring)} }
+@keyframes load-spin { to{transform:rotate(360deg)} }
+@keyframes tip-count { 0%{transform:scaleX(0)}to{transform:scaleX(1)} }
+@keyframes skel-sweep { 0%{background-position:-100% 0}to{background-position:200% 0} }
+.run-num { font-variant-numeric:tabular-nums }
+.run-calls { flex-direction:column;gap:.5rem;min-width:0;display:flex }
+.run-overview-line { color:var(--mantine-color-dimmed);margin:0 }
+.run-failed-count { font:inherit;cursor:pointer;color:var(--mantine-color-red-text);background:0 0;border:0;padding:0;text-decoration:underline }
+.run-fold { width:100%;font:inherit;color:var(--mantine-color-anchor);background:var(--mantine-color-default-hover);cursor:pointer;border:0;border-radius:6px;justify-content:center;padding:.3rem .5rem;font-size:.9em;display:flex }
+.run-fold:hover { text-decoration:underline }
+.run-filter { flex-wrap:wrap;gap:.5rem;display:flex }
+.run-filter-chip { font:inherit;border:1px solid var(--mantine-color-default-border);cursor:pointer;border-radius:6px;padding:.1rem .6rem }
+.run-filter-chip[aria-pressed=true] { border-color:var(--mantine-color-anchor);color:var(--mantine-color-anchor) }
+.run-filter-chip[data-kind=failed] { border-color:var(--mantine-color-red-text);color:var(--mantine-color-red-text) }
+.run-filter-chip[data-kind=failed][aria-pressed=true] { background:var(--run-failed-bg) }
+.run-call-list { min-width:0;margin:0;padding:0;list-style:none }
+.run-call { border-bottom:1px solid var(--mantine-color-default-border);min-width:0 }
+.run-call[data-status=failed] { background:var(--run-failed-bg) }
+.run-call-head { text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:0 0;border:0;grid-template-columns:8ch auto minmax(0,1fr) 4.5em 5.5em 5em;align-items:baseline;gap:.6rem;padding:.3rem .5rem;display:grid }
+.run-call-time { color:var(--mantine-color-dimmed);white-space:nowrap }
+.run-call-dur { text-align:right;white-space:nowrap }
+.run-call-dur[data-warn] { color:var(--warn);font-weight:700 }
+.run-call[data-status=failed] .run-call-dur[data-warn] { color:var(--warn-on-danger) }
+.run-call-verb { white-space:nowrap;font-weight:600 }
+.run-call-target { text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden }
+.run-call-mark { white-space:nowrap;align-items:center;gap:.25rem;display:inline-flex }
+.run-call[data-status=failed] .run-call-verb,.run-call[data-status=failed] .run-call-mark,.run-call[data-status=failed] .run-call-error { color:var(--mantine-color-red-text) }
+.run-call[data-status=blocked] .run-call-mark { color:var(--mantine-color-blue-text) }
+@keyframes run-call-spin { to{transform:rotate(360deg)} }
+.run-call-body { padding:0 .5rem .4rem 8.6ch }
+@media (width<=640px) {
+  .run-call-head { grid-template-columns:9.5ch 4.5em minmax(0,1fr) auto;gap:.4rem }
+  .run-call-mark { display:none }
+}
+.run-call-input,.run-call-error { white-space:pre-wrap;overflow-wrap:anywhere;margin:.2rem 0 0 }
+::highlight(notes) { background:#ffec99 }
+::highlight(pick) { background:#a5d8ff }
+::highlight(active) { background:#ffd43b }
+:root[data-mantine-color-scheme=dark] ::highlight(notes) { background:#5c4a00 }
+:root[data-mantine-color-scheme=dark] ::highlight(pick) { background:#1c5a8c }
+:root[data-mantine-color-scheme=dark] ::highlight(active) { background:#8a6d00 }
+@keyframes stepper-skel-pulse { 0%,to{opacity:1}50%{opacity:.45} }
+@keyframes decided-flash { 0%{background:var(--mantine-color-yellow-light)}to{background:0 0} }
+[data-action-key][data-flash] { animation:.7s ease-in-out 2 action-flash }
+@keyframes action-flash { 50%{box-shadow:0 0 0 4px #b197fc} }
+@media (prefers-reduced-motion:reduce) {
+  [data-action-key][data-flash] { background:#e5dbff;animation:none }
+}
+@keyframes _blink_19js4_35 { to{opacity:.25} }
+body { padding:16px;max-width:920px;margin:0 auto }
+.bar { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;padding:8px;border:1px dashed var(--mantine-color-default-border) }
+.bar button { font:inherit;padding:2px 10px;border:1px solid var(--mantine-color-default-border);border-radius:6px;background:transparent;color:inherit;cursor:pointer }
+.bar button[aria-pressed=true] { border-color:var(--mantine-color-anchor);color:var(--mantine-color-anchor) }
+.run-num { font-variant-numeric:tabular-nums }
+.run-call-later { color:var(--mantine-color-dimmed);white-space:nowrap }
+.v1 .run-call-head { grid-template-columns:8ch auto minmax(0,1fr) auto 5.5em }
+.v2 .run-call-head,.v0 .run-call-head { grid-template-columns:8ch auto minmax(0,1fr) 5em 5.5em }
+.run-call-next { margin:.2rem 0 0;color:var(--mantine-color-dimmed) }
+@media(max-width:640px) {
+  .run-call-head,.v1 .run-call-head,.v2 .run-call-head,.v0 .run-call-head { grid-template-columns:9.5ch 4.5em minmax(0,1fr) auto }
+  .run-call .run-call-later { display:block;grid-column:3/-1;grid-row:2 }
+}
+
+:root{--run-later-bg:#e9f7ec;--run-later-text:#1c6b33}
+:root[data-mantine-color-scheme=dark]{--run-later-bg:#1b3323;--run-later-text:#8fd6a3}
+.run-call[data-status=later]{background:var(--run-later-bg)}
+.run-call[data-status=later] .run-call-verb,.run-call-note,.run-later-count{color:var(--run-later-text)}
+.run-call-error{color:var(--mantine-color-red-text)}
+.run-later-count,.run-jump{font:inherit;background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.run-jump{color:var(--mantine-color-anchor)}
+.run-filter-chip[data-kind=later]{border-color:var(--run-later-text);color:var(--run-later-text)}
+.run-filter-chip[data-kind=later][aria-pressed=true]{background:var(--run-later-bg)}
+.run-filter-chip{background:transparent}
+.run-call.hit{outline:2px solid var(--mantine-color-anchor)}
+@media(max-width:640px){.run-call .run-call-note{display:inline-flex;grid-column:3/-1;grid-row:2}}
+.run-call[data-status=later] .run-call-time{color:#56606a}
+.run-call[data-status=later] .run-call-next{color:inherit}
+.run-call[data-status=later] .run-call-error{color:#b02525}
+.run-call[data-status=later] .run-jump{color:#1761a5}
+:root[data-mantine-color-scheme=dark] .run-call[data-status=later] .run-call-time{color:#a6b0a9}
+:root[data-mantine-color-scheme=dark] .run-call[data-status=later] .run-call-error{color:#ff9d9d}
+:root[data-mantine-color-scheme=dark] .run-call[data-status=later] .run-jump{color:#7cc0ff}
+
+#out .run-call-head{grid-template-columns:8ch auto minmax(0,1fr) minmax(4.5em,auto) 5.5em 5em}
+.run-call-cost{text-align:right;white-space:nowrap}.run-call-cost[data-warn]{color:var(--warn);font-weight:700}
+.said{background:var(--mantine-color-violet-0)}.said .run-call-verb{color:var(--mantine-color-violet-8)}
+:root[data-mantine-color-scheme=dark] .said{background:#2a2440}:root[data-mantine-color-scheme=dark] .said .run-call-verb{color:var(--mantine-color-violet-2)}
+#out .said .run-call-head{grid-template-columns:8ch auto minmax(0,1fr)}
+/* 這一次新加的：空檔那一行 */
+.gap{display:grid;grid-template-columns:8ch minmax(0,1fr) 5.5em 5em;gap:.6rem;align-items:center;padding:.1rem .5rem;font-size:.85em;color:var(--mantine-color-gray-7);border-bottom:1px solid var(--mantine-color-default-border)}
+:root[data-mantine-color-scheme=dark] .gap{color:var(--mantine-color-dark-1)}
+.gap .d{text-align:right;white-space:nowrap}.gap .w{display:inline-flex;align-items:center;gap:.4rem}
+.gap{grid-template-columns:calc(8ch / .85) minmax(0,1fr) calc(5.5em / .85) calc(5em / .85)}
+.spin{width:.8em;height:.8em;border:2px solid var(--mantine-color-default-border);border-top-color:#228be6;border-radius:50%;animation:load-spin .9s linear infinite;display:inline-block}
+.time{white-space:nowrap}
+@media(min-width:641px){.gap .w{margin-left:-4px}}
+@media(max-width:640px){#out .run-call-head{grid-template-columns:9.5ch 4.5em minmax(0,1fr) auto}#out .said .run-call-head{grid-template-columns:9.5ch 4.5em minmax(0,1fr)}.run-call-cost{display:none}.gap{grid-template-columns:calc(9.5ch / .85) minmax(0,1fr) auto;gap:.4rem}.gap .c{display:none}}
+</style></head><body><div class="bar"><button data-v="v0">現在</button><button data-v="v1">改後</button><button data-v="r1">還在跑：準備下一步</button><button data-v="r2">還在跑：等背景工作</button><button id="dk">亮／暗</button><span>取自 #3371 實作的真實紀錄。這一排不是產品的一部分</span></div><div id="out"></div><script>
+const X={"rows":[{"k":"call","c":"12:41:31","v":"載入","g":"fac-implement","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:41:33","v":"GitHub","g":"issue view 3371 --json number,title,body,labels,comments","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:41:33","v":"指令","g":"find .factory/tmp","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:33","v":"讀","g":"CONTEXT.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:35","v":"讀","g":".factory/tmp/autopilot.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:41:35","v":"讀","g":".factory/tmp/block.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:35","v":"讀","g":".factory/tmp/deps-3371.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:36","v":"指令","g":"find specs/merging-line .factory/scenarios","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:37","v":"讀","g":"specs/merging-line/requirements.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.02","costly":false,"er":""},{"k":"call","c":"12:41:38","v":"讀","g":"specs/merging-line/design.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:38","v":"讀","g":"specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:38","v":"讀","g":"specs/merging-line/ui/merging-line.html","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:39","v":"讀","g":".factory/scenarios/3366-queue-blocked.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:39","v":"讀","g":".factory/contract.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:39","v":"讀","g":".factory/checks.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:40","v":"讀","g":"docs/tech-spec.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:42","v":"讀","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.13","costly":true,"er":""},{"k":"call","c":"12:41:42","v":"讀","g":"src/web/actions/StepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:42","v":"讀","g":"src/web/actions/common.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:43","v":"讀","g":"src/web/actions/queuedLocal.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:43","v":"讀","g":"src/web/actions/sentDecision.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:44","v":"讀","g":"src/web/feedback/RefreshTask.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:44","v":"讀","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:44","v":"讀","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:45","v":"讀","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:45","v":"讀","g":"src/web/mobile/MobileReview.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:45","v":"讀","g":"src/web/mobile/MobileStepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:46","v":"讀","g":"src/web/nav/LiveAgeContext.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:46","v":"讀","g":"src/web/detail/useFullTask.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:47","v":"搜尋","g":"-c \"\" src/web/App.tsx src/web/api.ts src/server/routes/actions.ts src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:47","v":"搜尋","g":"-rnE \"isQueued|queuedLocal|markQueuedLocal|已送進合併佇列|seed-action|returnTargetOf|stepBackOf|in_queue\" src --include=*.ts --include=*.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:50","v":"搜尋","g":"-nE \"useQueuedLocal|clockNow|LiveAgeProvider|liveAge|m-task|usePoll|pollFull|useFullTask|refreshTask|RefreshTaskContext|reconcile|MobileVerify|MobileReview|seed-|useHeldTask|holding|^import .*poll\" src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.12","costly":true,"er":""},{"k":"call","c":"12:41:51","v":"讀","g":"src/web/api.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:51","v":"讀","g":"src/server/routes/actions.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:52","v":"讀","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:52","v":"讀","g":"src/web/detail/readTaskOnce.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:52","v":"讀","g":"src/shared/queue.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:53","v":"搜尋","g":"-rnE \"isQueueChecking|queue_check\" src/shared/handling.ts src/web/detail/QueueCheckMoving.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:55","v":"讀","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:41:55","v":"讀","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:56","v":"指令","g":"find src/web/actions src/web/mobile src/web/poll src/web/nav src/web/decide src/web/task/NextBar.tsx src/web/task/stations -name \"*.ts*\" -newer package.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:56","v":"讀","g":"src/web/task/NextBar.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:57","v":"讀","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:57","v":"讀","g":"src/web/mobile/MobileVerify.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:41:59","v":"讀","g":"src/web/mobile/MobileVerify.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.12","costly":true,"er":""},{"k":"call","c":"12:41:59","v":"讀","g":"src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:00","v":"搜尋","g":"-nE \"markQueuedLocal|queue|clearQueuedLocal\" src/web/App.mobile-badge.test.tsx src/web/App.mobile-landing.test.tsx src/web/App.pageOpen.test.tsx src/web/actions/queueCheck.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:01","v":"讀","g":"src/web/poll/clock.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:01","v":"搜尋","g":"-rnE \"useLiveAgeContext|LiveAgeProvider\" src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:02","v":"讀","g":"src/web/mobile/MobileGatePage.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:04","v":"搜尋","g":"-rnE \"\u003cMerge |\u003cVerifyGateActions|\u003cReviewGateActions|\u003cActionDock|\u003cVerifyButtons|\u003cStepBack |\u003cMobileStepBack\" src/web --include=*.tsx --exclude=*.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:42:04","v":"讀","g":"src/web/task/stations/VerifyDecide.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:05","v":"讀","g":"src/web/task/stations/verifySteps.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:05","v":"讀","g":"src/web/actions/useReturnSubmit.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:06","v":"搜尋","g":"-rn \"queue\" src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:42:06","v":"搜尋","g":"-rnE \"queueOf|queue:\" src/server/line/pull.ts src/server/line/queue.ts src/server/routes/read.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"16s"},{"k":"call","c":"12:42:22","v":"讀","g":"src/web/poll/usePoll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:42:23","v":"搜尋","g":"-rnE \"info\\.now|now: |seedNow|readNow|function lineFor|export interface LineContext\" src/server/routes/read.ts src/server/routes/task-load.ts src/server/main.ts src/server/app.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"37s"},{"k":"call","c":"12:43:00","v":"讀","g":"src/server/line/place.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.11","costly":true,"er":""},{"k":"call","c":"12:43:00","v":"讀","g":"src/web/task/TaskPage.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:01","v":"搜尋","g":"-rnE \"Now |\u003cNow|\u003cStationPanel|onDone=\\{|reloadPage\" src/web --include=*.tsx --exclude=*.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:01","v":"搜尋","g":"-rn \"queue\" src/web/state src/shared/handling.ts src/web/map/cardState.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:04","v":"搜尋","g":"-rnE \"isQueued|queued|queue\" src/shared/stationStates.ts src/web/task/stationStates.ts src/web/task/steps.ts src/web/decide/queue.ts src/web/state/useHandlingCtx.ts src/shared/rerun-queued.ts","s":"failed","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":"Exit code 2 grep: src/shared/stationStates.ts: No such file or directory grep: src/web/task/stationStates.ts: No such file or directory src/web/task/steps.ts:14:export type StepStatus = \"walked\" | \"running\" | \"queued\" | \"waiting\" | \"failed\" | \"skipped\" | \"ahea"},{"k":"call","c":"12:43:04","v":"搜尋","g":"-rnE \"queued\" src/web/task --include=*.ts --include=*.tsx --exclude=*.test.tsx --exclude=*.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:07","v":"讀","g":"src/web/task/steps.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:43:07","v":"讀","g":"src/web/decide/queue.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:08","v":"搜尋","g":"-nE \"statusWaiting|waitingHere|const waiting\\b|stationStates|inQueue\" src/web/task/TaskPage.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:09","v":"搜尋","g":"-nE \"waiting|queued|place\" src/shared/task-stations.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:43:11","v":"讀","g":"src/shared/task-stations.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:43:13","v":"讀","g":"src/web/task/TaskPage.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:43:13","v":"讀","g":"src/web/task/stations/ReviewDecide.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:14","v":"搜尋","g":"-rn \"isQueued\\|state === \\\"queued\\\"\\|QueueCheckMoving\" src/web/task src/web/mobile","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:14","v":"讀","g":"src/web/line/StationPanel.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:15","v":"讀","g":"src/web/detail/Now.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:16","v":"搜尋","g":"-rnE \"from \\\"\\.\\.?/(\\.\\./)?detail/Now\\.tsx\\\"|LineView\" src/web --include=*.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:19","v":"搜尋","g":"-rnE \"stations/Verify.tsx|stations/Review.tsx|\u003cVerify |\u003cReview |StationTabs|\u003cLineView\" src/web --include=*.tsx --exclude=*.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:43:20","v":"搜尋","g":"-rnE \"Verify|verify-pull|awaiting|MobileStepContent\" src/web/mobile/MobileTask.tsx src/web/mobile/MobileStepper.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:43:22","v":"讀","g":"src/web/mobile/MobileStepper.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"prep","d":"23s"},{"k":"call","c":"12:43:45","v":"讀","g":"src/web/testRoots.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:43:46","v":"測試","g":".config.ts package.json","s":"failed","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":"Exit code 2 tsconfig.json:16: \"include\": [\"src\", \"vitest.config.ts\"] grep: tsconfig.web.json: No such file or directory vitest.config.ts:1:import { defineConfig } from \"vitest/config\"; vitest.config.ts:9: test: { vitest.config.ts:12: deps: { optimizer: { clien"},{"k":"call","c":"12:43:46","v":"讀","g":"src/web/task/ReturnBar.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"53s"},{"k":"call","c":"12:44:39","v":"讀","g":"src/server/routes/read.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.14","costly":true,"er":""},{"k":"call","c":"12:44:39","v":"讀","g":"src/server/line/queue.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:44:40","v":"搜尋","g":"-n -A4 \"registerTaskLoadRoutes\\|registerActionRoutes(\\|seedActionGate\" src/server/app.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:44:40","v":"讀","g":"src/server/routes/actions.seed-action.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:44:41","v":"搜尋","g":"-rln \"tasks/:number/load\\|/api/tasks/9132/load\\|/load?\" src/server","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:44:48","v":"搜尋","g":"-n -B3 -A20 \"export function queueReader\\|export function simulatedReader\" src/server/routes/read.ts src/server/routes/poll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.09","costly":true,"er":""},{"k":"call","c":"12:44:49","v":"搜尋","g":"-n -A60 \"seed-action\\|function make\\|const app\\|9132\\|async function events\\|^const\\|^function\" src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"54s"},{"k":"call","c":"12:45:43","v":"搜尋","g":"-rnE \"defaultOpen|open\\?:|interface StepSpec|interface RoundSpec|state === \\\"current\\\"\" src/web/task/stepper/Stepper.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.15","costly":true,"er":""},{"k":"call","c":"12:45:44","v":"搜尋","g":"-rn -A8 \"return-bar-primary-only\\|\\.merge-queued\\|\\.no-ci\\b\\|^\\.merge \" src/web/styles.css src/web/mobile/mobile.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:44","v":"讀","g":"src/web/task/ReturnBar.module.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:45","v":"搜尋","g":"-rhoE \"var\\(--(run|running|state-run|c-run|accent|blue|info)[a-z0-9-]*\\)\" src/web --include=*.module.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:46","v":"搜尋","g":"-n -B2 -A12 \"running\\|--panel\\|字級\\|--fs-\\|text-\" docs/design-system.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:47","v":"搜尋","g":"-rn \"return-bar-primary-only\\|merge-queued\\|merge-annotated\\|no-ci\\|m-review-reviewed\" src/web --include=*.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:45:48","v":"搜尋","g":"-rn \"mantine-color-blue-\\(text\\|filled\\|[0-9]\\)\\|light-dark(\" src/web --include=*.module.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:48","v":"讀","g":"src/web/task/stepper/Stepper.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:49","v":"指令","g":"find seed/issues/9985.json seed/issues/9132.json seed/pulls seed/merge-queue.json -name \"*998*\" -o -name \"*9824*\" -o -name \"9132.json\" -o -name merge-queue.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:50","v":"搜尋","g":"-rn \"\\\"number\\\": 9985\\|task/9985\\|#9985\\|\\\"number\\\": 9824\\|\\\"9824\\\"\" seed --include=*.json -l","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:52","v":"搜尋","g":"-rn -A30 \"export function useOpenState\" src/web/task/stepper","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:45:52","v":"讀","g":"seed/issues/9985.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:45:53","v":"讀","g":"seed/pulls/9894.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"15s"},{"k":"call","c":"12:46:08","v":"搜尋","g":"-n -A8 \"queue?:\" src/shared/model.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:46:08","v":"讀","g":"src/web/Providers.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:46:08","v":"搜尋","g":"-n -A40 \"export function TestShell\" src/web/testing.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:46:16","v":"寫","g":"src/web/merging/mergingText.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:46:16","v":"測試","g":"src/web/merging/mergingText.test.ts","s":"later","n":0,"d":"2s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:46:21","v":"寫","g":"src/web/merging/mergingText.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.13","costly":true,"er":""},{"k":"prep","d":"35s"},{"k":"call","c":"12:46:56","v":"寫","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:46:56","v":"測試","g":"src/web/merging","s":"later","n":0,"d":"3s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:05","v":"寫","g":"src/web/merging/blocked.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.11","costly":true,"er":""},{"k":"call","c":"12:47:09","v":"寫","g":"src/web/merging/MergingLine.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:11","v":"寫","g":"src/web/merging/MergingLine.module.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:19","v":"寫","g":"src/web/actions/queuedLocal.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:21","v":"改","g":"src/web/actions/queuedLocal.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.11","costly":true,"er":""},{"k":"call","c":"12:47:23","v":"改","g":"src/web/actions/sentDecision.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:24","v":"改","g":"src/web/feedback/RefreshTask.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:25","v":"改","g":"src/web/actions/common.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:27","v":"改","g":"src/web/actions/common.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:27","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:30","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:31","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:32","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:33","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:34","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:35","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:36","v":"改","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:38","v":"改","g":"src/web/actions/StepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:40","v":"改","g":"src/web/actions/StepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:41","v":"改","g":"src/web/actions/StepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:45","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.14","costly":true,"er":""},{"k":"call","c":"12:47:46","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:47","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:48","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:49","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:51","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:52","v":"改","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:53","v":"改","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:55","v":"改","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:56","v":"改","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:57","v":"改","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:47:59","v":"改","g":"src/web/nav/LiveAgeContext.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:00","v":"改","g":"src/web/nav/LiveAgeContext.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:00","v":"搜尋","g":"-n -B8 -A4 \"lastOk\" src/web/nav/LiveAgeCell.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:02","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:05","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:08","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:09","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:10","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:11","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:13","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:14","v":"改","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:15","v":"改","g":"src/web/mobile/MobileStepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:16","v":"改","g":"src/web/mobile/MobileStepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:18","v":"改","g":"src/web/mobile/MobileReview.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:19","v":"改","g":"src/web/mobile/MobileReview.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:48:19","v":"測試","g":"src/web/merging","s":"later","n":0,"d":"7s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"54s"},{"k":"call","c":"12:49:20","v":"讀","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.13","costly":true,"er":""},{"k":"call","c":"12:49:21","v":"讀","g":"src/web/task/stations/verifySteps.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:21","v":"讀","g":"src/web/mobile/MobileVerify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:26","v":"讀","g":"src/web/actions/common.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:49:26","v":"讀","g":"src/web/actions/sentDecision.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:27","v":"搜尋","g":"function roundsOf src","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:34","v":"讀","g":"src/web/feedback/ActionButton.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:49:34","v":"讀","g":"src/web/actions/Merge.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"12s"},{"k":"call","c":"12:49:46","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:49:47","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:49","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:50","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:51","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:49:52","v":"測試","g":"src/web/merging","s":"passed","n":3,"d":"6s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:02","v":"改","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:02","v":"測試","g":"src/web/merging/merging.test.tsx 自動決定","s":"ok","n":0,"d":"5s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:09","v":"搜尋","g":"defaultOpen|useOpenState|keepMounted src/web/task","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.02","costly":false,"er":""},{"k":"call","c":"12:50:12","v":"讀","g":"src/web/task/stations/verifySteps.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:12","v":"讀","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:15","v":"搜尋","g":"GateSettingsContext\\.Provider|GateSettingsProvider src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:16","v":"搜尋","g":"status: \"ok\".*values|const AUTO|function gates|effective\\( src/web/task/stations","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:17","v":"搜尋","g":"function settings\\b|const settings\\b|function settings\\( src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:19","v":"搜尋","g":"settings|GateSettings\\b src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.02","costly":false,"er":""},{"k":"call","c":"12:50:20","v":"搜尋","g":"export (function|const|interface|type) (effective|GateSettings) src","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:21","v":"讀","g":"src/web/settings/gateTestKit.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:25","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:27","v":"改","g":"src/web/merging/merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:27","v":"測試","g":"src/web/merging/merging.test.tsx 自動決定","s":"failed","n":0,"d":"4s","slow":false,"$":"","costly":false,"er":"Exit code 1 RUN v5.1.2 ~/.worktrees/task-3371 ❯ src/web/merging/merging.test.tsx (23 tests | 2 failed | 21 skipped) 232ms ❯ 驗證站，驗證關卡是自動決定 (2) × 在佇列裡：最新一輪證據那一步展開，底部寫那一行 99ms × 不在佇列：沒有那一行，證據那一步照舊收著 126ms ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯ FAIL src/web/merging/mergin"},{"k":"call","c":"12:50:33","v":"改","g":"src/web/task/stations/Verify.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:34","v":"測試","g":"src/web/merging","s":"ok","n":0,"d":"5s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:40","v":"讀","g":"src/web/poll/usePoll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.03","costly":false,"er":""},{"k":"call","c":"12:50:41","v":"搜尋","g":"seed-action|SEED_ACTION|seedAction src","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:41","v":"讀","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:42","v":"讀","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:46","v":"搜尋","g":"m-task|isMobileDecisionRoute|MobileTask\\b|\u003cMobileTask src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"12:50:47","v":"搜尋","g":"export function useClock src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:50","v":"搜尋","g":"m-task|輪詢|重讀|seed specs/merging-line/design.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:50:50","v":"搜尋","g":"3\\.[1-4]|seed|手機任務頁|偏離 specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:55","v":"讀","g":"src/web/detail/useFullTask.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:50:56","v":"搜尋","g":"readTaskOnce|taskLoadUrl|useDirectTask src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:56","v":"讀","g":"src/server/routes/actions.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:57","v":"搜尋","g":"getMergeQueue|export async function readQueueInput|typical src/server","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:58","v":"讀","g":"src/server/line/queue.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:50:59","v":"讀","g":"src/server/source/seed.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:50:59","v":"讀","g":"src/server/source/seed.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:00","v":"搜尋","g":"queueReader|function seedFailQueue src/server/routes/read.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:00","v":"搜尋","g":"export function matchPulls src/server/line","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:01","v":"搜尋","g":"export interface QueueState|export interface QueueEntry|interface QueueEntry src/shared","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:06","v":"搜尋","g":"now\\.txt|opts\\.now|now\\?: \\(\\)|registerTaskLoadRoutes|seedNow src/server","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:51:08","v":"讀","g":"src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:51:08","v":"搜尋","g":"createSeedSource|createApp\\( src/server/routes/actions.seed-action.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:09","v":"讀","g":"src/server/routes/actions.seed-action.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:09","v":"讀","g":"src/web/api.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:10","v":"搜尋","g":"taskLoadUrl src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:13","v":"搜尋","g":"function make\\(|async function load\\(|const make = |const load =  src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:51:14","v":"搜尋","g":"-n -A6 \"seed-cache\\|^});\" src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:14","v":"搜尋","g":"9824|9132 seed/merge-queue.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:17","v":"搜尋","g":"shown\\b.*=|function shown|seed-tasks|seedTasks src/server","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:51:20","v":"搜尋","g":"-n -B2 -A2 \"seed-task-fail=timeline\\|seed-task-fail\\b\" src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.04","costly":false,"er":""},{"k":"call","c":"12:51:21","v":"讀","g":"src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:25","v":"改","g":"src/server/routes/task-load.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:51:27","v":"改","g":"src/server/routes/actions.seed-action.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:28","v":"改","g":"src/web/api.test.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:30","v":"改","g":"src/web/detail/useFullTask.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:30","v":"測試","g":"src/server/routes/task-load.test.ts src/server/routes/actions.seed-action.test.ts src/web/api.test.ts src/web/detail/useFullTask.test.tsx","s":"later","n":0,"d":"6s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"10s"},{"k":"call","c":"12:51:47","v":"改","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:51:48","v":"改","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:49","v":"改","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:50","v":"改","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:51","v":"改","g":"src/server/routes/task-load.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:52","v":"改","g":"src/server/app.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:53","v":"改","g":"src/server/routes/actions.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:54","v":"改","g":"src/server/routes/actions.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:55","v":"改","g":"src/web/api.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:57","v":"改","g":"src/web/detail/useFullTask.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:51:57","v":"測試","g":"src/server/routes/task-load.test.ts src/server/routes/actions.seed-action.test.ts src/web/api.test.ts src/web/detail/useFullTask.test.tsx","s":"passed","n":1,"d":"5s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:06","v":"搜尋","g":"m/task/|m/verify/ src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:52:07","v":"搜尋","g":"/api/poll src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:07","v":"搜尋","g":"readAtOnce|leftHome|立刻 src/web/poll/usePoll.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:08","v":"讀","g":"src/web/poll/usePoll.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"17s"},{"k":"call","c":"12:52:25","v":"讀","g":"src/web/actions/queuedLocal.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:52:25","v":"讀","g":"src/web/merging/blocked.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:25","v":"讀","g":"src/web/mobile/App.liveAge.mobile.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:34","v":"讀","g":"src/web/detail/readTaskOnce.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:52:34","v":"讀","g":"src/web/poll/mergePoll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"18s"},{"k":"call","c":"12:52:52","v":"寫","g":"src/web/merging/App.merging.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:52:54","v":"改","g":"src/web/poll/usePoll.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:56","v":"改","g":"src/web/poll/usePoll.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:52:56","v":"測試","g":"src/web/merging/App.merging.test.tsx src/web/poll/usePoll.test.tsx","s":"later","n":0,"d":"9s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:09","v":"改","g":"src/web/poll/usePoll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:53:10","v":"改","g":"src/web/poll/usePoll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:11","v":"改","g":"src/web/poll/usePoll.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:13","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:14","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:15","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:18","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:21","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:22","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:23","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:23","v":"搜尋","g":"queuedLocal|RefreshTask|isQueueChecking|shared/queue src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:25","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:53:26","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:27","v":"測試","g":"src/web/merging/App.merging.test.tsx src/web/poll/usePoll.test.tsx","s":"passed","n":1,"d":"7s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:38","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:53:39","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:40","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:40","v":"測試","g":"src/web/merging/App.merging.test.tsx","s":"failed","n":0,"d":"6s","slow":false,"$":"","costly":false,"er":"Exit code 1 RUN v5.1.2 ~/.worktrees/task-3371 ❯ src/web/merging/App.merging.test.tsx (5 tests | 3 failed) 1398ms ❯ 手機任務頁自己更新 (3) × 從待決定頁點進來：不馬上重讀，先看得到那一行 266ms ❯ 按下去之後 (2) × 被擋下：不用等輪詢就出現「合併中」與原因；移出之後原因清掉 207ms × 送進佇列：server 讀到在佇列裡、又移出之後，30 秒內按鈕就回來 139ms ⎯⎯⎯⎯⎯⎯"},{"k":"call","c":"12:53:48","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:53:49","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:50","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:50","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:53:51","v":"測試","g":"src/web/merging/App.merging.test.tsx 沒有在佇列","s":"failed","n":0,"d":"5s","slow":false,"$":"","costly":false,"er":"Exit code 1 RUN v5.1.2 ~/.worktrees/task-3371 ❯ src/web/merging/App.merging.test.tsx (5 tests | 1 failed | 4 skipped) 573ms ❯ 手機任務頁自己更新 (3) × 沒有在佇列的任務不打重讀 566ms ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ FAIL src/web/merging/App.merging.test.tsx > 手機任務頁自己更新 > 沒有在佇列的任務不打重讀"},{"k":"call","c":"12:53:59","v":"改","g":"src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:54:00","v":"搜尋","g":"void (releaseSeenQueued|settleBlocked)|releaseSeenQueued\\(|settleBlocked\\(|waitFirst:|mTaskNumber src/web/App.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:54:01","v":"改","g":"src/web/nav/LiveAgeCell.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:54:01","v":"指令","g":"npm run test:related -- --list","s":"ok","n":0,"d":"7s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:54:12","v":"測試","g":"src/web/actions src/web/mobile/MobileVerify.test.tsx src/web/mobile/MobileReview.test.tsx src/web/mobile/MobileStepBack.test.tsx src/web/mobile/MobileAllSends.test.tsx src/web/task/ActionDock.test.tsx","s":"failed","n":0,"d":"24s","slow":false,"$":"~$0.06","costly":true,"er":"Exit code 1 RUN v5.1.2 ~/.worktrees/task-3371 ❯ src/web/actions/buttonLock.test.tsx (38 tests | 1 failed) 3172ms ❯ 手機：成功超過 120 秒沒有新資料，同一頁放開 (11) × 驗證：送進合併佇列的那一顆不放開，退回照電腦版放開 79ms stderr | src/web/mobile/MobileVerify.test.tsx > MobileVerify > 確定合併恰一次，body 帶 head"},{"k":"call","c":"12:54:37","v":"讀","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:54:38","v":"讀","g":"src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:54:38","v":"讀","g":"src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:54:39","v":"讀","g":"src/web/mobile/MobileVerify.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"11s"},{"k":"call","c":"12:54:50","v":"搜尋","g":"const (stayAWhile|toSixty|pastGiveUp|mergeButton|status|section|mergeNine) |function (stayAWhile|toSixty|pastGiveUp|mergeButton|status|section|mergeNine)\\b|clearQueuedLocal|clearSentDecisions src/web/actions/buttonLock.t","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"12:54:55","v":"改","g":"src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"12:54:56","v":"改","g":"src/web/actions/buttonLock.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:54:57","v":"改","g":"src/web/mobile/MobileVerify.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:01","v":"改","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:02","v":"改","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:03","v":"改","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:04","v":"改","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:05","v":"改","g":"src/web/actions/Merge.test.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:06","v":"測試","g":"src/web/actions/Merge.test.tsx src/web/actions/buttonLock.test.tsx src/web/mobile/MobileVerify.test.tsx","s":"ok","n":0,"d":"7s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:14","v":"讀","g":".factory/scenarios/3366-queue-blocked.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:55:18","v":"寫","g":".factory/scenarios/3366-merging-line.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:55:18","v":"指令","g":"npm run test:related","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:20","v":"讀","g":"specs/merging-line/ui/merging-line.html","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:55:21","v":"讀","g":"src/web/merging/MergingLine.module.css","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:21","v":"讀","g":"src/web/merging/MergingLine.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:22","v":"讀","g":"src/web/merging/mergingText.ts","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:22","v":"搜尋","g":"Requirement|^\\d\\.|^- \\d\\.|WHEN|當 specs/merging-line/requirements.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:26","v":"讀","g":"src/web/task/ActionDock.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"12:55:32","v":"搜尋","g":"^### 3\\.7|playwright test|playwright\\.config|NODE_PATH|require\\( .claude/skills/fac-verify/SKILL.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:55:33","v":"讀","g":".claude/skills/fac-verify/SKILL.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"12:55:35","v":"搜尋","g":"\"address\"|\"ready_wait_seconds\"|\"up_command\"|\"viewports\"|\"desktop\"|\"mobile\" .factory/contract.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"12:55:36","v":"找檔案","g":".factory/tmp/*","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"12:55:41","v":"寫","g":".factory/tmp/playwright.config.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"12:55:50","v":"寫","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"said","c":"12:55:51","t":"正在做 #3371：程式與預覽情境寫完了，367 支相關測試在背景跑。跑完會通知我，接著做建置與預覽實看。"},{"k":"bg","d":"9m41s"},{"k":"call","c":"13:05:33","v":"搜尋","g":"-E \"Test Files|Tests |Duration|failed|✗|×\" （背景測試的輸出）","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"13:05:35","v":"指令","g":"npm run build","s":"ok","n":0,"d":"11s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"13:05:35","v":"指令","g":"npm run check:css-dup","s":"ok","n":0,"d":"12s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:05:36","v":"指令","g":"npm run check:fs-reads","s":"ok","n":0,"d":"12s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:05:36","v":"指令","g":"npm run check:secrets","s":"ok","n":0,"d":"12s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:05:51","v":"指令","g":".factory/preview.sh up","s":"ok","n":0,"d":"29s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:06:21","v":"指令","g":".factory/preview.sh reset","s":"ok","n":0,"d":"2s","slow":false,"$":"~$0.05","costly":false,"er":""},{"k":"call","c":"13:06:24","v":"指令","g":"playwright test -c .factory/tmp/playwright.config.cjs --output .factory/tmp/playwright-out","s":"failed","n":0,"d":"6m41s","slow":true,"$":"~$0.05","costly":false,"er":"Exit code 1 Running 4 tests using 1 worker desk-9132-before lines= [] buttons= [\"合併 PR #9824\",\"退回\"] overflow= 0 desk-9132-queued lines= [\"合併中，第 1 位，已經 5 分鐘，平常 6 到 9 分鐘\"] buttons= [] overflow= 0 desk-9132-back lines= [] buttons= [\"合併 PR #9824\",\"退回\"] overflow= 0"},{"k":"call","c":"13:13:07","v":"讀","g":".factory/tmp/playwright-out/merging-desktop-enqueued-and-minutes-advance/error-context.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:13:08","v":"讀","g":".factory/tmp/playwright-out/merging-phone-review-page/error-context.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:13:08","v":"讀","g":".factory/tmp/playwright-out/merging-phone-verify-page-and-task-page/error-context.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"12s"},{"k":"call","c":"13:13:20","v":"搜尋","g":"\"decisions\"|m/decisions|page: \"m-home\"|#/m/verify src/web","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"13:13:26","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"13:13:27","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:13:29","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:13:29","v":"指令","g":"playwright test -c .factory/tmp/playwright.config.cjs .factory/tmp/merging.spec.cjs:40 .factory/tmp/merging.spec.cjs:61 .factory/tmp/merging.spec.cjs:75 --output .factory/tmp/playwright-out","s":"failed","n":0,"d":"3m22s","slow":true,"$":"","costly":false,"er":"Exit code 1 Running 1 test using 1 worker links [\"#/task/9132\",\"#/m/verify/9132\"] url http://127.0.0.1:4870/?seed-tasks=9132,9985&seed-action=queued&seed-poll-ms=60000#/m/verify/9132 ✘ 1 .factory/tmp/merging.spec.cjs:40:1 › phone verify page and task page (3.3"},{"k":"call","c":"13:16:56","v":"搜尋","g":"合併 PR|還有 \\d+ 個檔案沒讀|diff|disabled .factory/tmp/playwright-out/merging-phone-verify-page-and-task-page/error-context.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:17:01","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:17:02","v":"指令","g":"playwright test -c .factory/tmp/playwright.config.cjs -g \"phone|enqueued\" --output .factory/tmp/playwright-out","s":"failed","n":0,"d":"2m22s","slow":true,"$":"","costly":false,"er":"Exit code 1 Running 3 tests using 1 worker links [\"#/task/9132\",\"#/m/verify/9132\"] url http://127.0.0.1:4870/?seed-tasks=9132,9985&seed-action=queued&seed-poll-ms=60000#/m/verify/9132 phone-verify-before lines= [] buttons= [\"合併 PR\"] overflow= 0 ✘ 1 .factory/tm"},{"k":"call","c":"13:19:26","v":"讀","g":".factory/tmp/playwright-out/merging-phone-verify-page-and-task-page/error-context.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:19:26","v":"讀","g":"src/web/mobile/MobileStepBack.tsx","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:19:30","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"13:19:31","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:19:33","v":"改","g":".factory/tmp/merging.spec.cjs","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:19:33","v":"指令","g":"playwright test -c .factory/tmp/playwright.config.cjs -g \"phone\" --output .factory/tmp/playwright-out","s":"ok","n":0,"d":"1m7s","slow":true,"$":"","costly":false,"er":""},{"k":"call","c":"13:20:42","v":"讀","g":".factory/tmp/shots/desk-9132-queued.png","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:20:42","v":"讀","g":".factory/tmp/shots/phone-verify-queued.png","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:20:43","v":"讀","g":".factory/tmp/shots/phone-task-queued.png","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:20:43","v":"讀","g":".factory/tmp/shots/phone-review-queued.png","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:20:44","v":"讀","g":".factory/tmp/shots/desk-9132-enqueued.png","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"prep","d":"13s"},{"k":"call","c":"13:20:56","v":"讀","g":".factory/tmp/shots/phone-task-back.png","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"13:20:59","v":"指令","g":".factory/preview.sh down","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.08","costly":true,"er":""},{"k":"call","c":"13:21:03","v":"寫","g":".factory/scenarios/3366-merging-line.json","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:21:04","v":"改","g":"specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:21:05","v":"改","g":"specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:21:07","v":"改","g":"specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:21:09","v":"改","g":"specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:21:11","v":"改","g":"specs/merging-line/tasks.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:21:11","v":"指令","g":"npm run test:related","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"said","c":"13:21:20","t":"測試在背景重跑。跑完就 commit、開 PR。"},{"k":"bg","d":"12m2s"},{"k":"call","c":"13:33:23","v":"搜尋","g":"-E \"Test Files|Tests |failed|挑到\" （背景測試的輸出）","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:33:23","v":"git","g":"status --porcelain --untracked-files=all","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:33:27","v":"寫","g":".factory/tmp/commit-msg.txt","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:33:27","v":"git","g":"add -A","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:33:28","v":"git","g":"commit -F .factory/tmp/commit-msg.txt","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"prep","d":"12s"},{"k":"call","c":"13:33:40","v":"寫","g":".factory/tmp/pr-body.md","s":"ok","n":0,"d":"\u003c1s","slow":false,"$":"~$0.07","costly":true,"er":""},{"k":"call","c":"13:33:41","v":"git","g":"push -u origin task/3371","s":"ok","n":0,"d":"2s","slow":false,"$":"","costly":false,"er":""},{"k":"call","c":"13:33:45","v":"GitHub","g":"pr create --base main --head task/3371 --title \"#3371 合併中畫面：排在合併佇列裡時，「合併 PR」與「退回」換成一行\" --body-file .factory/tmp/pr-body.md","s":"ok","n":0,"d":"2s","slow":false,"$":"~$0.06","costly":true,"er":""},{"k":"call","c":"13:33:49","v":"GitHub","g":"issue edit 3371 --remove-label fac-ready --add-label fac-in-pr","s":"ok","n":0,"d":"2s","slow":false,"$":"~$0.06","costly":true,"er":""}],"sum":["350 個動作","9 個失敗","5 個後來過了","claude-sonnet-5-6","token 229 萬","約 $6.37"],"time":[["等背景","22m"],["動作","16m"],["準備","14m"]]};let v="v1",open=true,only="all";
+const E=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;"),$=(c,t,a="")=>'<span class="'+c+'"'+a+'>'+t+'</span>';
+const mark=r=>r.s==="failed"?$("run-call-mark","× 失敗"):r.s==="blocked"?$("run-call-mark","被擋"):r.s==="later"?$("run-call-mark run-call-note","沒過，後來過了"):r.s==="passed"?$("run-call-mark run-call-note","✓ 過了，前面 "+r.n+" 次沒過"):$("run-call-mark","");
+const gap=(w,d)=>'<li class="gap"><span></span>'+$("w",w)+$("d run-num",d)+$("c","")+'</li>';
+function li(r,run){if(r.k==="said")return '<li class="run-call said"><div class="run-call-head">'+$("run-call-time run-num",r.c)+$("run-call-verb","工人說")+$("run-call-target",E(r.t))+'</div></li>';
+if(r.k!=="call")return v==="v0"?"":gap(r.k==="bg"?"等背景工作":"準備下一步",r.d);
+return '<li class="run-call" data-status="'+r.s+'"><div class="run-call-head">'+$("run-call-time run-num",r.c)+$("run-call-verb",r.v)+$("run-call-target",E(r.g))+mark(r)+$("run-call-dur run-num",r.d,r.slow?' data-warn="true"':"")+$("run-call-cost run-num",run?"":r.$,r.costly&&!run?' data-warn="true"':"")+'</div>'+(r.er?'<div class="run-call-body"><pre class="run-call-error">'+E(r.er)+'</pre></div>':"")+'</li>'}
+function draw(){const run=v[0]==="r";let rows=X.rows;
+const b=rows.findIndex(r=>r.k==="bg"),p=rows.findIndex((r,i)=>r.k==="prep"&&i>12);
+if(v==="r1")rows=rows.slice(0,p);if(v==="r2")rows=rows.slice(0,b);
+if(only!=="all")rows=rows.filter(r=>r.k==="call"&&r.s===only);
+const n=rows.filter(r=>r.k==="call").length,sum=run?[n+" 個動作",X.sum.find(s=>/claude/.test(s)),"token 還在算"]:X.sum;
+const now=run?'<li class="gap"><span></span>'+$("w",'<i class="spin"></i>'+(v==="r1"?"準備下一步":"等背景工作"))+$("d","")+$("c","")+'</li>':"";
+const last=rows.filter(r=>r.k==="call").at(-1);
+document.getElementById("out").innerHTML='<section class="run-calls"><p class="run-overview-line">'+sum.map(E).join(" · ")+'</p>'+(run||v==="v0"?"":'<p class="run-overview-line time">'+X.time.map(t=>t.join(" ")).join(" · ")+'</p>')+'<button class="run-fold">'+(open?"收起動作":"展開動作")+'</button>'+(open&&!run?'<div class="run-filter">'+[["all","全部"],["failed","失敗"],["later","後來過了"]].map(([k,t])=>'<button class="run-filter-chip" data-k="'+k+'" aria-pressed="'+(k===only)+'">'+t+'</button>').join("")+'</div>':"")+'<ol class="run-call-list">'+(open?rows.map(r=>li(r,run)).join(""):run?li(last,run):"")+(only==="all"?now:"")+'</ol></section>';
+document.querySelectorAll("[data-v]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v))}
+document.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.v){v=b.dataset.v;only="all";open=v[0]!=="r"}else if(b.dataset.k)only=b.dataset.k;else if(b.className==="run-fold")open=!open;else if(b.id==="dk"){const r=document.documentElement.dataset;r.mantineColorScheme=r.mantineColorScheme==="dark"?"light":"dark"}draw()};
+const q=new URLSearchParams(location.search);if(q.get("v")){v=q.get("v");open=v[0]!=="r"}if(q.has("open"))open=true;if(q.has("dark"))document.documentElement.dataset.mantineColorScheme="dark";draw();
+</script></body></html>
