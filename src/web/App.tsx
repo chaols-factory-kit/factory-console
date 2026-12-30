@@ -308,10 +308,12 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const [pageReady, setPageReady] = useState(false);
-  // 重讀後的清單。已完成頁照它算要讀哪些；任務頁照舊用打開時的。
+  // 重讀後的清單。已完成頁照它算要讀哪些。任務頁那一筆打開時就在清單裡的照舊用打開時的，
+  // 不因為重讀多讀；打開時沒有的（開著時才開、又關掉）只有重讀後的清單認得它。
   const baseTasks = poll.tasks ?? ready?.tasks ?? null;
-  const onTaskPage = rawRoute.page === "task" || rawRoute.page === "m-task";
-  const closed = closedToRead(rawRoute, onTaskPage ? (ready?.tasks ?? null) : baseTasks, isMobile && pageReady);
+  const taskNumber = rawRoute.page === "task" || rawRoute.page === "m-task" ? rawRoute.number : null;
+  const openedWithIt = taskNumber !== null && (ready?.tasks.some((t) => t.number === taskNumber) ?? false);
+  const closed = closedToRead(rawRoute, openedWithIt ? (ready?.tasks ?? null) : baseTasks, isMobile && pageReady);
   const { state: relations, failed: closedFailed, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
   // 已完成頁要的關聯讀完了沒。掛在隔壁窗格、還沒開始讀的時候算讀取中，不寫成 0 筆。
   const doneSettled = closedSettled && (closed.key === "done" || !(baseTasks?.some((t) => t.state === "closed") ?? false));

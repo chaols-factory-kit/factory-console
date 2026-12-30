@@ -450,8 +450,8 @@ async function mountApp(hash: string) {
 // 重讀的假 server：開著的只有 30；gone 由測試換。關聯照 ?numbers= 回，沒帶就只回開著的。
 async function mountLive(hash: string) {
   const urls: string[] = [];
-  const feed: { gone: Task[]; gaps: { key: string; reason: string }[] } = { gone: [], gaps: [] };
   const open = SAMPLE.filter((t) => t.state === "open");
+  const feed: { open: Task[]; gone: Task[]; gaps: { key: string; reason: string }[] } = { open, gone: [], gaps: [] };
   const later = task(50, { title: "離開期間做完的", closed_at: "2026-03-18T12:33:00Z" });
   const laterKid = task(51, { title: "late 子任務 1：開了又關", closed_at: "2026-03-18T12:33:00Z" });
   const parents: Record<number, number> = { ...PARENTS, 51: 50 };
@@ -468,7 +468,7 @@ async function mountLive(hash: string) {
     const json = (body: unknown): Response => new Response(JSON.stringify(body));
     if (url.pathname === "/api/load") return new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
     if (url.pathname === "/api/poll") {
-      return json({ now: NOW, tasks: open, gone: feed.gone.map((t) => ({ number: t.number, result: "closed", task: t })), gaps: feed.gaps });
+      return json({ now: NOW, tasks: feed.open, gone: feed.gone.map((t) => ({ number: t.number, result: "closed", task: t })), gaps: feed.gaps });
     }
     if (url.pathname === "/api/relations") {
       const numbers = url.searchParams.get("numbers")?.split(",").map(Number) ?? open.map((t) => t.number);
@@ -498,7 +498,15 @@ async function mountLive(hash: string) {
   await advance(20);
   const page = (): Element => host.querySelector(".m-pane[data-pane='current']") ?? host.querySelector("main")!;
   const asked = (prefix: string): string[] => urls.filter((u) => u.startsWith(prefix));
-  return { page, advance, asked, feed, later, laterKid };
+  const go = async (to: string): Promise<void> => {
+    await act(async () => {
+      window.location.hash = to;
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await advance(20);
+    await advance(20);
+  };
+  return { page, advance, asked, go, feed, later, laterKid };
 }
 
 describe("已完成頁：開著自己更新", () => {
@@ -540,6 +548,29 @@ describe("已完成頁：開著自己更新", () => {
     await app.advance(20);
     expect(counts(app.page())).toEqual(["主任務 3 筆", "子任務 3 筆"]);
     expect(app.asked("/api/poll").every((u) => u.includes("closed_since="))).toBe(true);
+  });
+
+  it.each([
+    ["電腦版", false, "#/done", "#/task/51", "#/task/50"],
+    ["手機版", true, "#/m/done", "#/m/task/51", "#/m/task/50"],
+  ])("%s打開時清單沒有、重讀後已關的那一筆：進任務頁讀得到關聯", async (_name, mobile, done, taskHash, parentHref) => {
+    phone = mobile;
+    const app = await mountLive(done);
+    app.feed.gone = [app.later, app.laterKid];
+    await app.advance(10_000);
+    await app.advance(20);
+    await app.go(taskHash);
+    expect(app.asked("/api/relations?numbers=51")).toEqual(["/api/relations?numbers=51&fresh=1"]);
+    expect(app.page().querySelector(`a[href="${parentHref}"]`)).not.toBeNull();
+  });
+
+  it("打開時清單裡開著的任務，在任務頁上關掉：關聯不因為重讀多讀", async () => {
+    const app = await mountLive("#/done");
+    await app.go("#/task/30");
+    app.feed.open = [];
+    app.feed.gone = [{ ...SAMPLE.find((t) => t.number === 30)!, state: "closed", closed_at: "2026-03-18T12:33:00Z" }];
+    for (let i = 0; i < 3; i++) await app.advance(10_000);
+    expect(app.asked("/api/relations?numbers=30")).toEqual([]);
   });
 });
 

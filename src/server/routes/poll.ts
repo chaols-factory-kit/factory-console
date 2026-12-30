@@ -6,7 +6,7 @@ import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { join } from "node:path";
 import { readTraceIndex } from "../local/traces.ts";
-import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedSwitched, stationsToAdd } from "../poll/overlay.ts";
+import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedRevealed, setSeedSwitched, stationsToAdd, type Change } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
 import { createNotifyContext } from "../notify/context.ts";
@@ -23,7 +23,7 @@ export function simulatedReader(
   source: Source,
   seedDir: string | undefined,
   query: (name: string) => string | undefined,
-): { fail: true } | { fail: false; reader: ReadSource; traces?: string; running?: Set<number>; stations?: Map<number, Station> } {
+): { fail: true } | { fail: false; reader: ReadSource; change?: Change; traces?: string; running?: Set<number>; stations?: Map<number, Station> } {
   if (source !== "seed" || !seedDir) return { fail: false, reader };
   const sim = resolveSeedScript(seedDir, query("seed-script"), query("step"));
   if (sim.fail) return { fail: true };
@@ -34,6 +34,7 @@ export function simulatedReader(
   return {
     fail: false,
     reader: out,
+    ...(sim.change === undefined ? {} : { change: sim.change }),
     ...(sim.change?.traces === undefined ? {} : { traces: sim.change.traces }),
     ...(running.size > 0 ? { running } : {}),
     ...(stations.size > 0 ? { stations } : {}),
@@ -117,6 +118,7 @@ export function registerPollRoutes(
       if (opts.source === "seed") {
         const add = sim.running ?? new Set<number>();
         setSeedSwitched(add);
+        setSeedRevealed(sim.change);
         if (add.size > 0) {
           const baseRunning = seen.runningTasks;
           seen = { ...seen, runningTasks: () => new Set([...(baseRunning?.() ?? []), ...add]) };

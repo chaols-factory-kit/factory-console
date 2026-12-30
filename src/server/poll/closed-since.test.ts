@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PollResponse } from "../../shared/model.ts";
+import type { PollResponse, TaskLoadEvent } from "../../shared/model.ts";
 import { createApp } from "../app.ts";
 import { loadDispatchTable } from "../line/table.ts";
 import { dispatchStatePath, readDispatchState } from "../local/dispatch-state.ts";
@@ -60,6 +60,23 @@ describe("/api/poll 的 closed_since（預覽）", () => {
   it.each(["", "&closed_since=abc", "&closed_since=2", "&closed_since=2026-13-99T00:00:00Z"])("沒帶或讀不懂（%s）當沒帶", async (query) => {
     const body = await poll(`?open=107${query}&${CHANGE}`);
     expect(goneNumbers(body)).toEqual([107]);
+  });
+
+  // 重讀放出來的那一筆，點進任務頁要讀得到：單筆讀取跟著最近一次重讀。
+  it("重讀放出藏著的任務之後，單筆讀取讀得到它；回到沒放出的那一次就讀不到", async () => {
+    const load = async (): Promise<TaskLoadEvent[]> => {
+      const res = await app.request("/api/tasks/9407/load", { headers: { Host: HOST } });
+      expect(res.status).toBe(200);
+      return (await res.text()).trim().split("\n").map((l) => JSON.parse(l) as TaskLoadEvent);
+    };
+    await poll(`?open=107&${CHANGE}`);
+    const found = (await load()).find((e) => e.type === "task");
+    expect(found?.type === "task" ? found.task : undefined).toMatchObject({ number: 9407, state: "closed" });
+    const history = async (): Promise<number> => (await app.request("/api/tasks/9407/history", { headers: { Host: HOST } })).status;
+    expect(await history()).toBe(200);
+    await poll("?open=107");
+    expect(await history()).toBe(404);
+    expect((await load()).map((e) => e.type)).toContain("not-found");
   });
 });
 
