@@ -26,8 +26,6 @@ const TABLE: [string, string | null, string | null][] = [
   ["#/update-log/12", "waiting", "update-log-item"],
   ["#/m/specs/demo", "spec", "line"],
   ["#/usage", "waiting", "usage"],
-  ["#/learn", "waiting", "learn"],
-  ["#/m/learn", "learn", "line"],
   ["#/outer-loop-log", "waiting", "factory-log"],
   ["#/m/outer-loop-log", "factory-log", "line"],
   ["#/outer-loop", "waiting", "outer-loop"],
@@ -59,11 +57,10 @@ describe("pageOfRoute：照畫面實際畫的那一頁", () => {
     expect(id("#/m/answer/1", true)).not.toBe(id("#/m/review/1", true));
   });
 
-  it("同一頁裡的站、執行紀錄、完整歷史、位置、課、篩選不進 id", () => {
+  it("同一頁裡的站、執行紀錄、完整歷史、位置、篩選不進 id", () => {
     const task = id("#/task/1");
     for (const hash of ["#/task/1/spec", "#/task/1/run/2", "#/task/1/history", "#/task/1?focus=x"]) expect(id(hash)).toBe(task);
     expect(id("#/m/task/1/history", true)).toBe(id("#/m/task/1", true));
-    expect(id("#/learn/gate")).toBe(id("#/learn"));
     expect(id("#/update-log?q=x")).toBe(id("#/update-log"));
   });
 });

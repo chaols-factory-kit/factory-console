@@ -6,7 +6,7 @@ import { MobileShell } from "../mobile/MobileShell.tsx";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { Shell } from "../Shell.tsx";
-import { ReadyRegistry, useIsReady, useReadyNow, useReadyWhen } from "./ReadyRegistry.tsx";
+import { ReadyRegistry, useIsReady, useReadyWhen } from "./ReadyRegistry.tsx";
 
 const info: Console = { repo: "acme/widgets", has_credential: true, source: "seed", now: "2026-01-01T00:00:00Z", started_at: "2026-01-01T00:00:00Z" };
 
@@ -41,11 +41,6 @@ function Probe(): ReactNode {
 
 function Item({ k, done }: { k: string; done: boolean }): ReactNode {
   useReadyWhen(k, done);
-  return null;
-}
-
-function Now(): ReactNode {
-  useReadyNow();
   return null;
 }
 
@@ -85,16 +80,6 @@ describe("ReadyRegistry", () => {
       <ReadyRegistry routeKey="a">
         <Item k="x" done />
         <Item k="y" done />
-        <Probe />
-      </ReadyRegistry>,
-    );
-    expect(ready()).toBe("true");
-  });
-
-  it("useReadyNow 直接完成", () => {
-    mount(
-      <ReadyRegistry routeKey="a">
-        <Now />
         <Probe />
       </ReadyRegistry>,
     );

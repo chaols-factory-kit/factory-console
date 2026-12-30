@@ -3,6 +3,7 @@
 export type Device = "desktop" | "mobile";
 
 // 順序就是 specs/page-opens/requirements.md Requirement 2 那張表的順序。
+// 比那張表少「前情知識」一種：那一頁拿掉了（specs/remove-learn-page/）。
 // desktop、mobile 是那一種裝置有沒有這一頁。
 export const PAGES = [
   { kind: "task", label: "任務頁", desktop: true, mobile: true },
@@ -15,7 +16,6 @@ export const PAGES = [
   { kind: "update-log-item", label: "更新日誌內頁", desktop: true, mobile: false },
   { kind: "spec", label: "規格頁", desktop: false, mobile: true },
   { kind: "usage", label: "用量", desktop: true, mobile: false },
-  { kind: "learn", label: "前情知識", desktop: true, mobile: true },
   { kind: "new-task", label: "新任務", desktop: false, mobile: true },
   { kind: "dispatch", label: "跑派工", desktop: false, mobile: true },
   { kind: "factory-log", label: "外迴圈紀錄", desktop: true, mobile: true },

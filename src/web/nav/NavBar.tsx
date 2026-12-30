@@ -3,13 +3,12 @@ import { useRef } from "react";
 import type { Crumb, NavKey } from "./navModel.ts";
 import { useSlideIndicator } from "./useSlideIndicator.ts";
 
-// 電腦版主導覽五格。待決定的任務在產線頁的右欄與圖上，主導覽不放。
+// 電腦版主導覽四格。待決定的任務在產線頁的右欄與圖上，主導覽不放。
 export function MainNav({ current }: { current: NavKey | null }) {
   const items: { key: NavKey; label: string; href: string }[] = [
     { key: "home", label: "產線", href: "#/" },
     { key: "done", label: "已完成", href: "#/done" },
     { key: "specs", label: "更新日誌", href: "#/update-log" },
-    { key: "learn", label: "前情知識", href: "#/learn" },
     { key: "usage", label: "用量", href: "#/usage" },
   ];
   const ref = useRef<HTMLElement>(null);

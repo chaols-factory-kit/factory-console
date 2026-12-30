@@ -13,7 +13,6 @@ const TABLE: [string, boolean, boolean][] = [
   ["更新日誌內頁", true, false],
   ["規格頁", false, true],
   ["用量", true, false],
-  ["前情知識", true, true],
   ["新任務", false, true],
   ["跑派工", false, true],
   ["外迴圈紀錄", true, true],
@@ -23,13 +22,13 @@ const TABLE: [string, boolean, boolean][] = [
 ];
 
 describe("頁的清單", () => {
-  it("17 種，名稱、順序、哪一種裝置有，都照需求那張表（工廠外迴圈照 outer-loop-page，差異頁照 scaffold-diff）", () => {
+  it("16 種，名稱、順序、哪一種裝置有，都照需求那張表（工廠外迴圈照 outer-loop-page，差異頁照 scaffold-diff，前情知識照 remove-learn-page 拿掉）", () => {
     expect(PAGES.map((p) => [p.label, p.desktop, p.mobile])).toEqual(TABLE);
   });
 
   it("種類的代號不重複，只含固定的英文字與連字號", () => {
     const kinds = PAGES.map((p) => p.kind);
-    expect(new Set(kinds).size).toBe(17);
+    expect(new Set(kinds).size).toBe(16);
     for (const k of kinds) expect(k).toMatch(/^[a-z]+(-[a-z]+)*$/);
   });
 });

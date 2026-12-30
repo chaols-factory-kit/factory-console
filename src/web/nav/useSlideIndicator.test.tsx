@@ -14,8 +14,7 @@ const BOXES: Record<string, [number, number, number, number]> = {
   產線: [4, 4, 60, 30],
   已完成: [148, 4, 70, 30],
   更新日誌: [220, 4, 90, 30],
-  前情知識: [4, 40, 90, 30], // 換行到第二行
-  用量: [96, 40, 50, 30],
+  用量: [96, 40, 50, 30], // 換行到第二行
 };
 let reads = 0;
 const proto = HTMLElement.prototype;
@@ -78,9 +77,11 @@ describe("useSlideIndicator（透過 MainNav）", () => {
     expect(ind(host)?.hasAttribute("data-instant")).toBe(true);
     await rerender(nav("done"));
     expect(ind(host)?.hasAttribute("data-instant")).toBe(false);
-    await rerender(nav("learn"));
-    expect(ind(host)?.hasAttribute("data-instant")).toBe(true);
     await rerender(nav("usage"));
+    expect(ind(host)?.hasAttribute("data-instant")).toBe(true);
+    await rerender(nav("done"));
+    expect(ind(host)?.hasAttribute("data-instant")).toBe(true);
+    await rerender(nav("specs"));
     expect(ind(host)?.hasAttribute("data-instant")).toBe(false);
   });
 
@@ -88,7 +89,7 @@ describe("useSlideIndicator（透過 MainNav）", () => {
     const host = await mount(nav("home"));
     expect(ind(host)?.getAttribute("aria-hidden")).toBe("true");
     expect(ind(host)?.closest("a")).toBeNull();
-    expect(host.querySelectorAll("a")).toHaveLength(5);
+    expect(host.querySelectorAll("a")).toHaveLength(4);
     await rerender(nav("done"));
     const cur = host.querySelectorAll('[aria-current="page"]');
     expect(cur).toHaveLength(1);

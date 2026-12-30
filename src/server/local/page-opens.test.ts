@@ -64,6 +64,13 @@ describe("readPageOpens", () => {
     expect(readPageOpens(file, NOW)).toEqual({ ok: true, from: FROM, to: TO, since: null, counts: {} });
   });
 
+  it("舊紀錄裡已拿掉的頁（learn）的行不算進任何一頁，其他頁照舊", () => {
+    const t = "2026-12-28T00:00:00Z";
+    const file = logOf(open(t, "desktop/learn"), open(t, "mobile/learn"), open(t, "desktop/task"));
+    const r = readPageOpens(file, NOW);
+    expect(r.ok && r.counts).toEqual({ task: { desktop: 1, mobile: 0 } });
+  });
+
   it("上線前形狀的行（四個欄位的開頁行）照樣算", () => {
     const file = logOf(JSON.stringify({ t: "2026-12-28T00:00:00Z", path: "/api/page-open#desktop/usage", status: 204, kind: "" }));
     const r = readPageOpens(file, NOW);

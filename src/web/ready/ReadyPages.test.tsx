@@ -26,7 +26,6 @@ vi.mock("./ReadyRegistry.tsx", async (orig) => {
       useReadyWhen(k, done);
       return null;
     },
-    useReadyNow: () => useReadyWhen("now", true),
   };
 });
 
@@ -249,13 +248,11 @@ describe("首頁（電腦與手機）", () => {
     expect(mark()).toBe("true");
   });
 
-  it("手機更多與前情知識：讀取畫面時沒有，ready 到了就有", async () => {
+  it("手機更多：讀取畫面時沒有，ready 到了就有", async () => {
     mobile = true;
     await mount("#/m/more");
     expect(mark()).toBeNull();
     await send(READY);
-    expect(mark()).toBe("true");
-    await goto("#/m/learn");
     expect(mark()).toBe("true");
   });
 });
@@ -561,14 +558,6 @@ describe("用量頁", () => {
     expect(mark()).toBeNull();
     pageOpens.release(new Response("壞了", { status: 500 }));
     await wait(30);
-    expect(mark()).toBe("true");
-  });
-});
-
-describe("前情知識", () => {
-  it("一進來就有", async () => {
-    await mount("#/learn");
-    await send(READY, RELATIONS, ...SETTLED);
     expect(mark()).toBe("true");
   });
 });

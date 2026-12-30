@@ -46,22 +46,30 @@ describe("沒打開過的頁", () => {
     );
   });
 
-  it("預覽的預設資料跟原稿寫的是同一串", () => {
+  it("預覽的預設資料：原稿那一串少掉拿掉的前情知識", () => {
     const seed = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "..", "..", "seed", "page-opens.json"), "utf8")) as {
       default: PageOpensResponse;
     };
     const v = ready(pageOpensView(seed.default));
     expect(v.conclusion).toBe("3 種頁這週沒有打開過");
-    expect(v.unopened).toBe("外迴圈紀錄（電腦、手機）、前情知識（手機）、跑派工（手機）");
+    expect(v.unopened).toBe("外迴圈紀錄（電腦、手機）、跑派工（手機）、與腳手架差異（手機）");
+  });
+
+  it("預覽的每一份初始資料都只有清單裡的頁", () => {
+    const seed = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "..", "..", "seed", "page-opens.json"), "utf8")) as Record<string, PageOpensResponse>;
+    const known = new Set<string>(PAGES.map((p) => p.kind));
+    for (const [name, r] of Object.entries(seed)) {
+      if (r.ok) expect(Object.keys(r.counts).filter((k) => !known.has(k)), name).toEqual([]);
+    }
   });
 });
 
 describe("整張表", () => {
   it("16 種全列；照兩邊和由多到少，一樣多照清單順序", () => {
-    const v = ready(pageOpensView(res({ learn: { desktop: 5, mobile: 4 }, line: { desktop: 2, mobile: 2 }, done: { desktop: 4, mobile: 0 }, task: { desktop: 1, mobile: 0 } })));
-    expect(v.rows).toHaveLength(PAGES.length);
-    expect(v.rows.slice(0, 4).map((r) => r.kind)).toEqual(["learn", "line", "done", "task"]);
-    const zero = PAGES.map((p) => p.kind).filter((k) => !["learn", "line", "done", "task"].includes(k));
+    const v = ready(pageOpensView(res({ "update-log": { desktop: 5, mobile: 4 }, line: { desktop: 2, mobile: 2 }, done: { desktop: 4, mobile: 0 }, task: { desktop: 1, mobile: 0 } })));
+    expect(v.rows).toHaveLength(16);
+    expect(v.rows.slice(0, 4).map((r) => r.kind)).toEqual(["update-log", "line", "done", "task"]);
+    const zero = PAGES.map((p) => p.kind).filter((k) => !["update-log", "line", "done", "task"].includes(k));
     expect(v.rows.slice(4).map((r) => r.kind)).toEqual(zero);
   });
 

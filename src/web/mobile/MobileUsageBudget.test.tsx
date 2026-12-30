@@ -104,7 +104,7 @@ describe("手機停在更多頁不讀用量", () => {
 
   it("從更多頁換到別的手機頁，也是 0 次", async () => {
     await mount("#/m/more");
-    await goto("#/m/learn");
+    await goto("#/m/new-task");
     await tick(60_000);
     expect(usageCalls).toHaveLength(0);
   });
@@ -120,7 +120,7 @@ describe("手機停在更多頁不讀用量", () => {
   });
 
   it("停在別的手機頁不讀", async () => {
-    await mount("#/m/learn");
+    await mount("#/m/new-task");
     await tick(60_000);
     expect(usageCalls).toHaveLength(0);
   });
@@ -135,7 +135,7 @@ describe("手機停在更多頁不讀用量", () => {
 
 describe("頭像選單開著才讀用量", () => {
   it("沒開選單，停在手機頁 60 秒內 0 次", async () => {
-    await mount("#/m/learn");
+    await mount("#/m/new-task");
     await settle();
     expect(avatar().disabled).toBe(false);
     await tick(60_000);
@@ -143,7 +143,7 @@ describe("頭像選單開著才讀用量", () => {
   });
 
   it("開選單後立刻 1 次，60 秒內不超過 7 次", async () => {
-    await mount("#/m/learn");
+    await mount("#/m/new-task");
     await settle();
     await act(async () => avatar().click());
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
@@ -155,7 +155,7 @@ describe("頭像選單開著才讀用量", () => {
   });
 
   it("關選單後 60 秒內不再增加，進行中的讀取被 abort", async () => {
-    await mount("#/m/learn");
+    await mount("#/m/new-task");
     await settle();
     await act(async () => avatar().click());
     const last = usageCalls[usageCalls.length - 1]!;

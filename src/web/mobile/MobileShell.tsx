@@ -44,7 +44,6 @@ export function tabOf(route: Route, closedTask = false): Tab | null {
     case "m-factory-log":
     case "m-scaffold-diff":
       return "specs";
-    case "m-learn":
     case "m-more":
     case "m-new-task":
     case "m-dispatch":

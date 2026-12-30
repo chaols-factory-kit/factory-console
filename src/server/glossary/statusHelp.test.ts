@@ -42,15 +42,6 @@ describe("CONTEXT.md「區塊說明 › 狀態」", () => {
     for (const a of ABBREVS) expect(terms).toContain(a);
   });
 
-  it("學習順序有「多狀態」這一課，body 不是 null，排在待決定之後", () => {
-    expect(help.lessons.length).toBe(20);
-    const lesson = help.lessons.find((l) => l.name === "多狀態");
-    expect(lesson).toBeDefined();
-    expect(lesson!.body).not.toBeNull();
-    const names = help.lessons.map((l) => l.name);
-    expect(names.indexOf("多狀態")).toBeGreaterThan(names.indexOf("待決定") - 1);
-  });
-
   it("CONTEXT.md 找不到「跑中」「多標」「表外」", () => {
     for (const w of OLD_WORDS) expect(text, w).not.toContain(w);
   });
@@ -77,7 +68,7 @@ describe("CONTEXT.md「區塊說明 › 狀態」", () => {
     const product = text.slice(text.indexOf("## 這個產品"));
     const kept = product
       .split("\n")
-      .filter((l) => !/矩陣|落在(哪一|難撤銷的)格|想了解更多：格|^\d+\. 格$/.test(l))
+      .filter((l) => !/矩陣|落在(哪一|難撤銷的)格/.test(l))
       .join("\n");
     expect(kept).not.toMatch(/(?<![規表])格/);
     expect(parseContext(text).map((e) => e.term)).toContain("格");

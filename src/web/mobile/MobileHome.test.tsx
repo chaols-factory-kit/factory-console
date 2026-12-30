@@ -81,20 +81,6 @@ async function mount(props: Partial<Parameters<typeof MobileHome>[0]> = {}): Pro
 
 const cards = (h: HTMLElement): HTMLElement[] => [...h.querySelectorAll<HTMLElement>(".m-card")];
 
-describe("手機首頁沒有前情知識的連結", () => {
-  const link = (h: HTMLElement): HTMLAnchorElement | null =>
-    [...h.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent === "前情知識") ?? null;
-
-  it("有任務、沒有任務、讀取中、讀取失敗，都沒有，也沒有連到 #/m/learn 的連結", async () => {
-    for (const props of [{}, { tasks: [] }, { tasks: null }, { failure: "壞了" }]) {
-      const host = await mount(props);
-      expect(link(host), JSON.stringify(props)).toBeNull();
-      expect(host.querySelector('a[href="#/m/learn"]'), JSON.stringify(props)).toBeNull();
-      host.remove();
-    }
-  });
-});
-
 describe("手機首頁：有畫面標籤", () => {
   it("帶 has_ui 的 spec-gate 有標籤，沒帶的沒有任何標籤；標題很長標籤仍在", async () => {
     const withUi = task(21, "規格關卡", "waiting", "2026-01-10T09:00:00Z", [{ ...gate, has_ui: true }], LONG);

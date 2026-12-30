@@ -77,14 +77,6 @@ export interface BlockHelp {
   terms: string;
   plain?: string;
   todo?: string;
-  learn?: string;
-}
-
-export interface Lesson {
-  order: number;
-  name: string;
-  // 找不到那個名詞時是 null。
-  body: string | null;
 }
 
 export interface LabelEvent {

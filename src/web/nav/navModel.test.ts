@@ -14,7 +14,7 @@ function task(number: number, box: Box | null, closed = false): Task {
 
 const HOME = { label: "產線", href: "#/" };
 
-describe("navModel：current 五格", () => {
+describe("navModel：current 四格", () => {
   const cases: [Route, string | null][] = [
     [{ page: "home" }, "home"],
     // 任務頁一律亮「產線」，在等的、找不到的都一樣。
@@ -25,9 +25,6 @@ describe("navModel：current 五格", () => {
     [{ page: "update-log" }, "specs"],
     [{ page: "update-log-item", number: 5, raw: "5" }, "specs"],
     [{ page: "spec", name: "alpha" }, "specs"],
-    [{ page: "learn", lesson: null }, "learn"],
-    [{ page: "learn", lesson: "工廠" }, "learn"],
-    [{ page: "m-learn", lesson: null }, "learn"],
     [{ page: "m-line" }, "home"],
     [{ page: "m-done" }, "done"],
     [{ page: "m-specs" }, "specs"],

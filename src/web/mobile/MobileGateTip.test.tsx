@@ -71,7 +71,6 @@ const ROUTES: Route[] = [
   { page: "m-done" },
   { page: "m-specs" },
   { page: "m-more" },
-  { page: "m-learn", lesson: null } as Route,
 ];
 
 describe("手機頁內提示", () => {

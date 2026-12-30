@@ -87,11 +87,6 @@ export function ReadyWhen({ k, done }: { k: string; done: boolean }): ReactNode 
   return null;
 }
 
-// 不讀資料的頁：登記一項並直接完成。
-export function useReadyNow(): void {
-  useReadyWhen("now", true);
-}
-
 // 外殼用。這一頁登記數 ≥ 1 且全部完成，或已閂鎖。
 export function useIsReady(): boolean {
   return useContext(ReadyContext)?.ready ?? false;

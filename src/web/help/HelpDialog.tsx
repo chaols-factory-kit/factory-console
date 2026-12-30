@@ -76,24 +76,14 @@ export function HelpDialog({ block, onClose }: { block: string; onClose: () => v
   let content: ReactNode;
   if (help === null) content = <p>這一區還沒有說明</p>;
   else if (help.plain !== undefined) content = <Body text={help.plain} />;
-  else {
-    const h = help;
-    const learnBase = mobile ? "#/m/learn/" : "#/learn/";
+  else
     content = (
       <>
-        <Section title="這一區是什麼" text={h.what} />
-        <Section title="名詞與筆數" text={h.terms} />
-        {h.todo === undefined ? null : <Section title="你該怎麼做" text={h.todo} />}
-        {h.learn === undefined ? null : (
-          <p className="help-learn">
-            <a href={`${learnBase}${encodeURIComponent(h.learn)}`} onClick={onClose}>
-              想了解更多：{h.learn}
-            </a>
-          </p>
-        )}
+        <Section title="這一區是什麼" text={help.what} />
+        <Section title="名詞與筆數" text={help.terms} />
+        {help.todo === undefined ? null : <Section title="你該怎麼做" text={help.todo} />}
       </>
     );
-  }
 
   return (
     <Modal
