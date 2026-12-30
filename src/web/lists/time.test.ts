@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { inInterval, intervalOf, presetPhrase, rangeText, toMinute, type Preset, type TimeSelection } from "./time.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { dayAt, inInterval, intervalOf, presetPhrase, rangeText, toMinute, type Preset, type TimeSelection } from "./time.ts";
 
 // vitest 設定 TZ=UTC。
 const at = (iso: string): number => Date.parse(iso);
@@ -54,6 +54,20 @@ describe("intervalOf", () => {
     const selection = pick({ [key]: { from, to: null } });
     expect(intervalOf(selection, NOW, null)).toEqual({ from, to: NOW, live: true });
     expect(intervalOf(selection, NOW + MINUTE, null)).toEqual({ from, to: NOW + MINUTE, live: true });
+  });
+});
+
+describe("dayAt：分日照本機時間", () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz;
+  });
+
+  it("換日光節約時間的那一天，昨天是 23 小時", () => {
+    process.env.TZ = "America/New_York";
+    const now = at("2026-03-09T16:00:00Z");
+    expect(dayAt(now, -1)).toBe(at("2026-03-08T05:00:00Z"));
+    expect(dayAt(now, 0)).toBe(at("2026-03-09T04:00:00Z"));
   });
 });
 
