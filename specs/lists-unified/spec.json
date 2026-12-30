@@ -1,0 +1,28 @@
+{
+  "feature_name": "lists-unified",
+  "issue": 3461,
+  "language": "zh-TW",
+  "created_at": "2026-12-30T19:39:55Z",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "updated_at": "2026-12-30T20:14:57Z",
+  "preapproved": {
+    "setting": "factory.json 的 dispatch.autopilot",
+    "at": "2026-12-30T19:49:17Z",
+    "quote": "整座工廠都開",
+    "source": "Claude Code 對話，2026-12-08，回答 autopilot 的嚴重性提醒（之前定的：「難撤銷又大範圍 => 這個繼續卡住」「都合併」）"
+  }
+}
