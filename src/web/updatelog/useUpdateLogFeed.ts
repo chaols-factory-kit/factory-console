@@ -45,7 +45,8 @@ async function readOnce(): Promise<UpdateLogResponse> {
 }
 
 // 讀 /api/update-log。回應說 refreshing 就每 2 秒再讀，最多 15 次，之後停，不無限輪詢。
-export function useUpdateLogFeed(): Feed {
+// again 換了就再讀一次；舊內容留到新的回來。
+export function useUpdateLogFeed(again = 0): Feed {
   const [feed, setFeed] = useState<Feed>({ items: null, built_at: null, refreshing: false, refresh_error: null, error: null, settled: false });
   useEffect(() => {
     let alive = true;
@@ -79,6 +80,6 @@ export function useUpdateLogFeed(): Feed {
       alive = false;
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, []);
+  }, [again]);
   return feed;
 }

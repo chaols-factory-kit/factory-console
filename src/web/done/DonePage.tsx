@@ -1,5 +1,5 @@
 import { NativeSelect, TextInput, UnstyledButton } from "@mantine/core";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
 import { HelpButton } from "../help/HelpButton.tsx";
@@ -56,9 +56,22 @@ interface Props {
   repo: string;
 }
 
+// 已關任務的編號每多一批加一（重讀帶回剛關掉的）。打開時那一批不算。
+function useNewClosed(tasks: Task[]): number {
+  const seen = useRef<Set<number> | null>(null);
+  const [times, setTimes] = useState(0);
+  useEffect(() => {
+    const before = seen.current;
+    const closed = tasks.filter((t) => t.state === "closed").map((t) => t.number);
+    if (before !== null && closed.some((n) => !before.has(n))) setTimes((v) => v + 1);
+    seen.current = new Set([...(before ?? []), ...closed]);
+  }, [tasks]);
+  return times;
+}
+
 // resetKey 換了，條件與展開回到預設。更新日誌的讀取在外面這一層，不跟著重讀。
 export function DonePage({ resetKey = 0, ...props }: Props & { resetKey?: number }): ReactNode {
-  const feed = useUpdateLogFeed();
+  const feed = useUpdateLogFeed(useNewClosed(props.tasks));
   useReadyWhen("update-log", feed.items !== null || feed.error !== null);
   return <Body key={resetKey} feed={feed} {...props} />;
 }

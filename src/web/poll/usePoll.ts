@@ -41,6 +41,19 @@ function parseRate(raw: unknown): RateInfo | null {
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+// 「讀到哪」往後推到這次收到的最晚 closed_at，最多推到回應的 now。不往回退。
+// 關閉時間在 now 之後的（預覽的初始資料、比 GitHub 慢的筆電時鐘）照它推的話，中間關掉的就要不到了。
+function readUpTo(since: string, now: string, gone: PollResponse["gone"]): string {
+  let out = since;
+  for (const g of gone ?? []) {
+    const closed = g.result === "closed" ? g.task?.closed_at : undefined;
+    if (closed === undefined) continue;
+    const at = Date.parse(closed) > Date.parse(now) ? now : closed;
+    if (Date.parse(at) > Date.parse(out)) out = at;
+  }
+  return out;
+}
+
 function parseBody(raw: unknown): PollResponse {
   const b = raw as Partial<PollResponse> | null;
   const gapsOk =
@@ -74,6 +87,8 @@ export function seedDecisionQuery(search: string): string {
 // readAtOnce 只在 effect 起頭用：為真就馬上讀，不等一個間隔。它不是 effect 的依賴，改它不會取消也不會重排排程。
 // waitFirst 為真：停掉再開始時也等一個間隔，不馬上讀（手機任務頁剛知道那一筆在佇列裡，手上的資料是新的）。
 // tasks 是 /api/load 的全部任務，合併的起點（mergePoll）。請求帶 open= 手上算開著的編號。
+// closedSince 為真（已完成頁）：多帶 closed_since=，拿回「讀到哪」之後關掉的任務。起始是打開時的 now；
+// 回應有 gone 缺口就不推，下一次再要。它從假變真而且 readAtOnce 為真：馬上讀一次。
 export function usePoll(input: {
   active: boolean;
   info: Console | null;
@@ -81,6 +96,7 @@ export function usePoll(input: {
   readAtOnce?: boolean;
   waitFirst?: boolean;
   tasks?: Task[] | null;
+  closedSince?: boolean;
 }): PollView {
   const { active, info } = input;
   const initialRef = useRef<Task[] | null>(null);
@@ -90,6 +106,12 @@ export function usePoll(input: {
   readAtOnce.current = input.readAtOnce ?? false;
   const waitFirst = useRef(false);
   waitFirst.current = input.waitFirst ?? false;
+  const wantClosed = useRef(false);
+  wantClosed.current = input.closedSince ?? false;
+  const closedMark = useRef<string | null>(null);
+  // 正在讀的那一次沒帶 closed_since，卻被要求「馬上讀」：它回來就接著讀。
+  const readNext = useRef(false);
+  const sentClosed = useRef(false);
   const search = input.search ?? globalThis.location?.search ?? "";
   const seed = info?.source === "seed";
   const intervalMs = seed ? parseSeedPollMs(search) : POLL_INTERVAL_MS;
@@ -107,7 +129,7 @@ export function usePoll(input: {
   const visible = usePageVisible();
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
-  const controls = useRef<{ pause: () => void; resume: () => void } | null>(null);
+  const controls = useRef<{ pause: () => void; resume: () => void; readNow: () => void } | null>(null);
 
   useEffect(() => {
     // 展示版：快照 15 分鐘才變，不輪詢，頁面載入時讀一次就夠。
@@ -125,12 +147,16 @@ export function usePoll(input: {
       const mine = new AbortController();
       ctl = mine;
       step.current += 1;
+      readNext.current = false;
       setReading(true);
       try {
         known.current ??= new Map((initialRef.current ?? []).map((t) => [t.number, t]));
         const seedQ = seed ? `&step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
         const failQ = seed ? seedFailQuery(search) + seedDecisionQuery(search) : "";
-        const url = `/api/poll?open=${openNumbers(known.current).join(",")}${seedQ}${failQ}`;
+        const since = wantClosed.current ? (closedMark.current ?? openedNow) : null;
+        sentClosed.current = since !== null;
+        const sinceQ = since === null ? "" : `&closed_since=${encodeURIComponent(since)}`;
+        const url = `/api/poll?open=${openNumbers(known.current).join(",")}${sinceQ}${seedQ}${failQ}`;
         const query = seedQ.slice(1);
         const res = await fetch(url, { signal: mine.signal });
         if (!res.ok) {
@@ -151,6 +177,8 @@ export function usePoll(input: {
         if (stopped) return;
         const stamp = asPollStamp(body.now);
         lastOk.current = stamp;
+        // 沒帶 closed_since 的那幾次不推：別頁收到的關掉任務，不代表更早開了又關的都拿到了。
+        if (since !== null && !body.gaps.some((g) => g.key === "gone")) closedMark.current = readUpTo(since, body.now, body.gone);
         setData({ tasks: mergePoll(body, known.current), gaps: body.gaps, now: stamp, seedQuery: query });
         setRate(body.rate ?? null);
         setStale(null);
@@ -161,7 +189,8 @@ export function usePoll(input: {
         if (ctl === mine) ctl = null;
         if (!stopped) {
           setReading(false);
-          schedule();
+          if (readNext.current && visibleRef.current) void run();
+          else schedule();
         }
       }
     };
@@ -171,6 +200,15 @@ export function usePoll(input: {
       pause: () => window.clearTimeout(timer),
       resume: () => {
         if (stopped || ctl !== null) return;
+        window.clearTimeout(timer);
+        void run();
+      },
+      readNow: () => {
+        if (stopped || !visibleRef.current) return;
+        if (ctl !== null) {
+          readNext.current = !sentClosed.current;
+          return;
+        }
         window.clearTimeout(timer);
         void run();
       },
@@ -193,6 +231,15 @@ export function usePoll(input: {
       setReading(false);
     };
   }, [active, ready, seed, script, intervalMs, openedNow]);
+
+  // 在接重讀的頁之間走進已完成頁，上面的 effect 不重跑：這裡補那一次「馬上讀」。
+  // 寫在上面的 effect 後面：它剛重跑而且已經在讀（帶了 closed_since）的話，readNow 什麼都不做。
+  const wasClosed = useRef(input.closedSince ?? false);
+  useEffect(() => {
+    const was = wasClosed.current;
+    wasClosed.current = input.closedSince ?? false;
+    if (!was && wantClosed.current && readAtOnce.current) controls.current?.readNow();
+  }, [input.closedSince]);
 
   // 切換只動計時器，不重建上面的 effect（重建會中止進行中的請求）。
   const wasVisible = useRef(visible);

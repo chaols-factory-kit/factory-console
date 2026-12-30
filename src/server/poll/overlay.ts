@@ -128,6 +128,16 @@ export function isSeedSwitched(task: number): boolean {
   return seedSwitched.has(task);
 }
 
+// 預覽用：最近一次 seed 模式的 /api/poll 放出了哪幾筆藏著的任務（reveal）。單筆讀取跟著讀得到，
+// 不然重讀帶出來的那一筆，點進任務頁會寫找不到。每次 poll 都整份取代。
+let seedRevealed: Change["issues"] = [];
+export function setSeedRevealed(change: Change | undefined): void {
+  seedRevealed = change?.issues.filter((i) => i.reveal) ?? [];
+}
+export function withSeedRevealed(reader: ReadSource): ReadSource {
+  return seedRevealed.length === 0 ? reader : applyChange(reader, { issues: seedRevealed });
+}
+
 // 照 seed 讀，再套變化：labels 取代標籤，timeline_add 接在時間線最後，reveal 把 hidden_until 的任務加回清單尾端，
 // merged_at 讓這筆任務的 PR 變已合併，closed_at 讓任務變已關。沒列到的任務不動。
 export function applyChange(reader: ReadSource, change: Change): ReadSource {

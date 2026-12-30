@@ -548,6 +548,101 @@ describe("背景分頁暫停", () => {
   });
 });
 
+describe("closedSince：讀到哪", () => {
+  const goneClosed = (number: number, closed_at: string) => ({ number, result: "closed", task: { number, title: `t${number}`, state: "closed", closed_at } });
+  const body = (gone: unknown[] = [], gaps: unknown[] = []) => ok({ now: "2026-01-01T00:00:30Z", tasks: [], gone, gaps });
+  const since = (i: number): string | null => new URL(calls[i]!.url, "http://x").searchParams.get("closed_since");
+  let show: (p: { closedSince: boolean; readAtOnce?: boolean }) => Promise<void>;
+
+  function ClosedProbe(p: { closedSince: boolean; readAtOnce?: boolean }): ReactNode {
+    view = usePoll({ active: true, info: ghInfo, search: "", tasks: [], closedSince: p.closedSince, readAtOnce: p.readAtOnce });
+    return null;
+  }
+  async function start(closedSince: boolean, readAtOnce = false): Promise<void> {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    show = async (p) => {
+      await act(async () => {
+        root!.render(<ClosedProbe {...p} />);
+      });
+    };
+    await show({ closedSince, readAtOnce });
+  }
+
+  it("起始是打開時的 now；往後推到收到的最晚 closed_at，不往回退", async () => {
+    await start(true);
+    answers.push(body([goneClosed(1, "2025-12-31T23:58:00Z")]));
+    await advance(POLL_INTERVAL_MS);
+    expect(since(0)).toBe(ghInfo.now);
+    answers.push(body([goneClosed(2, "2026-01-01T00:00:20Z"), goneClosed(3, "2026-01-01T00:00:10Z")]));
+    await advance(POLL_INTERVAL_MS);
+    expect(since(1)).toBe(ghInfo.now);
+    answers.push(body());
+    await advance(POLL_INTERVAL_MS);
+    expect(since(2)).toBe("2026-01-01T00:00:20Z");
+  });
+
+  // 預覽的初始資料有關閉時間在「現在」之後的任務。照它推的話，之後關掉的都要不到。
+  it("closed_at 比回應的 now 晚：起點只推到 now", async () => {
+    await start(true);
+    answers.push(body([goneClosed(1, "2026-01-05T00:00:00Z")]));
+    await advance(POLL_INTERVAL_MS);
+    answers.push(body());
+    await advance(POLL_INTERVAL_MS);
+    expect(since(1)).toBe("2026-01-01T00:00:30Z");
+  });
+
+  it("有 gone 缺口時起點不動，下一次再要", async () => {
+    await start(true);
+    answers.push(body([goneClosed(2, "2026-01-01T00:00:20Z")], [{ key: "gone", reason: "x" }]));
+    await advance(POLL_INTERVAL_MS);
+    answers.push(bad());
+    await advance(POLL_INTERVAL_MS);
+    answers.push(body());
+    await advance(POLL_INTERVAL_MS);
+    expect([since(0), since(1), since(2)]).toEqual([ghInfo.now, ghInfo.now, ghInfo.now]);
+  });
+
+  it("不在已完成頁不帶；那期間收到的 closed_at 不推起點", async () => {
+    await start(false);
+    answers.push(body([goneClosed(2, "2026-01-01T00:00:20Z")]));
+    await advance(POLL_INTERVAL_MS);
+    expect(since(0)).toBeNull();
+    await show({ closedSince: true });
+    answers.push(body());
+    await advance(POLL_INTERVAL_MS);
+    expect(since(1)).toBe(ghInfo.now);
+  });
+
+  it("重讀中途進來、要馬上讀：那一次回來就接著讀，不等一個間隔", async () => {
+    await start(false);
+    let release: (r: Response) => void = () => {};
+    answers.push(() => new Promise<Response>((r) => (release = r)));
+    await advance(POLL_INTERVAL_MS);
+    await show({ closedSince: true, readAtOnce: true });
+    expect(calls).toHaveLength(1);
+    answers.push(body());
+    await act(async () => {
+      release(new Response(JSON.stringify(okBody("2026-01-01T00:00:30Z", []))));
+    });
+    await advance(0);
+    expect(calls).toHaveLength(2);
+    expect(since(1)).toBe(ghInfo.now);
+  });
+
+  it("閒著的時候進來、要馬上讀：馬上讀；不要求的就等下一次", async () => {
+    await start(false);
+    await show({ closedSince: true });
+    expect(calls).toHaveLength(0);
+    await show({ closedSince: false });
+    answers.push(body());
+    await show({ closedSince: true, readAtOnce: true });
+    expect(calls).toHaveLength(1);
+    expect(since(0)).toBe(ghInfo.now);
+  });
+});
+
 describe("open 與合併", () => {
   const closedTask = (n: number): Task => ({ number: n, title: `t${n}`, state: "closed" }) as Task;
   function LoadedProbe(p: { initial: Task[] }): ReactNode {

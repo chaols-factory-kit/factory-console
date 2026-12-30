@@ -11,6 +11,7 @@ import type { Source } from "../config.ts";
 import { buildHistory, type HistoryInput, type Part } from "../history/build.ts";
 import { matchPulls } from "../line/pull.ts";
 import { readQueueInput } from "../line/queue.ts";
+import { withSeedRevealed } from "../poll/overlay.ts";
 import { listRuns } from "../runs/run-logs.ts";
 import { listSeedRuns } from "../runs/seed.ts";
 import type { ReadSource } from "../source/types.ts";
@@ -47,8 +48,10 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
   app.get("/api/tasks/:number/history", async (c) => {
     const raw = c.req.param("number");
     if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) return c.text("任務編號不合法", 400);
-    const { reader, line } = opts;
-    if (!reader || !line) return c.text("找不到", 404);
+    const { line } = opts;
+    if (!opts.reader || !line) return c.text("找不到", 404);
+    // 預覽：重讀放出來的藏著的任務，歷史也要讀得到。
+    const reader = opts.source === "seed" ? withSeedRevealed(opts.reader) : opts.reader;
     const number = Number(raw);
     c.header("Cache-Control", "no-store");
 
