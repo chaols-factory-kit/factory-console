@@ -88,8 +88,9 @@ function Row({ entry, open, onToggle }: { entry: LedgerEntry; open: boolean; onT
             {entry.items.map((item, i) => (
               <MantineList.Item key={i}>{item ?? NONE}</MantineList.Item>
             ))}
-            {entry.count > LEDGER_ITEMS_MAX && entry.count > entry.items.length ? (
-              <MantineList.Item>另有 {entry.count - LEDGER_ITEMS_MAX} 項，帳本沒有記</MantineList.Item>
+            {/* 只有舊寫法列滿 5 項時才知道帳本少記了；整格當一項時，每一項可能都在那一格裡。 */}
+            {entry.items.length === LEDGER_ITEMS_MAX && entry.count > entry.items.length ? (
+              <MantineList.Item>另有 {entry.count - entry.items.length} 項，帳本沒有記</MantineList.Item>
             ) : null}
           </MantineList>
         </div>

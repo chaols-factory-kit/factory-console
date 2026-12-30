@@ -131,6 +131,13 @@ describe("預覽的帳本 seed/factory-log.md", () => {
     expect(first.some((e) => e.count > 5 && e.items.length === 5)).toBe(true);
   });
 
+  it("有十欄的升級列：超過 5 項而每一項都列，排在前 20 筆", () => {
+    const listed = text.split("\n").flatMap((line) => /^\| \S+ \| 升級 \| 腳手架 \S+ → (\S+) \| (\d+) 項：(?:[^|]*\|){7}$/.exec(line) ?? []);
+    expect(listed.length).toBeGreaterThan(0);
+    const first = got.slice(0, 20).filter((e) => e.kind === "upgrade");
+    expect(first.some((e) => e.count > 5 && e.items.length === e.count && e.stations !== null)).toBe(true);
+  });
+
   it("四欄列、十欄列、壞列各至少一列", () => {
     expect(got.some((e) => e.kind === "raw")).toBe(true);
     // 四欄列沒有影響哪一站也沒有原話；十欄列有。

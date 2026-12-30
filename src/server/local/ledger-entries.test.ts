@@ -203,7 +203,6 @@ describe("ledgerEntries：四欄的升級列", () => {
     ["第二欄不是「升級」", row("2026-12-10", "skill", "腳手架 0000000 → bbbbbbb", "2 項：甲、乙")],
     ["第三欄不是「腳手架」開頭", row("2026-12-10", "升級", "套件 1 → 2", "2 項：甲、乙")],
     ["第四欄不是「N 項：」", row("2026-12-10", "升級", "腳手架 0000000 → bbbbbbb", "換了共用檔案")],
-    ["十欄列只有前四欄像", ten({ date: "2026-12-10", what: "2 項：甲、乙" }).replace("| skill | |", "| 升級 | 腳手架 0000000 → bbbbbbb |")],
   ])("%s：照一般列", (_name, line) => {
     expect(only(line).kind).toBe("change");
   });
@@ -224,6 +223,56 @@ describe("ledgerEntries：四欄的升級列", () => {
   it("不同版的兩列各一列", () => {
     const got = parse("## 帳", listed("bbbbbbb", "1 項：甲"), listed("ccccccc", "1 項：乙"), ten({ date: "2026-12-09", title: "另一次", upgrade: "#9" }));
     expect(got.map(label)).toEqual(["升級 乙", "升級 甲", "升級 另一次"]);
+  });
+});
+
+describe("ledgerEntries：十欄的升級列", () => {
+  // 升級程式現在照帳本的表頭寫十欄，每一項都列。
+  const listed = (version: string, what: string, title = `升級腳手架到 ${version}`, upgrade = version) =>
+    row("2026-12-29", "升級", `腳手架 00410c9 → ${version}`, what, title, "CI、實作站、派工、外迴圈", "", "共用檔案", "腳手架 #380", upgrade);
+  const only = (...lines: string[]) => {
+    const got = parse("## 帳", TEN, sep(10), ...lines);
+    expect(got).toHaveLength(1);
+    return got[0]!;
+  };
+  const seven = ["甲", "乙", "丙", "丁", "戊", "己", "庚"];
+
+  it("真的帳本那一列：列出 3 項", () => {
+    const items = ["只補產品名詞，不用記工廠帳本", "單一任務可以五關各自設停或自動", "外迴圈改完先比內容，跟你核准的那一句一樣才合併"];
+    expect(only(listed("5f1b740", `3 項：${items.join("、")}`))).toEqual({
+      kind: "upgrade",
+      id: "upgrade-5f1b740",
+      date: "2026-12-29",
+      stations: "CI、實作站、派工、外迴圈",
+      items,
+      count: 3,
+    });
+  });
+
+  it("超過 5 項而切出來等於 N：每一項都列", () => {
+    expect(only(listed("bbbbbbb", `7 項：${seven.join("、")}`))).toMatchObject({ items: seven, count: 7 });
+  });
+
+  it("切出來對不上：整格當一項", () => {
+    expect(only(listed("bbbbbbb", "7 項：甲、乙"))).toMatchObject({ kind: "upgrade", items: ["7 項：甲、乙"], count: 7 });
+  });
+
+  it("不是「N 項：」開頭的照標題", () => {
+    expect(only(listed("bbbbbbb", "共用層換成腳手架 bbbbbbb：很多東西", "升級腳手架：外迴圈可以在控制台上做"))).toMatchObject({
+      kind: "upgrade",
+      items: ["升級腳手架：外迴圈可以在控制台上做"],
+      count: 1,
+    });
+  });
+
+  it("同一版另有對話補記的列：併成一列，項目與項數照「N 項」那一列", () => {
+    const e = only(listed("bbbbbbb", "2 項：甲、乙"), ten({ date: "2026-12-30", title: "補記", stations: "驗證", upgrade: "bbbbbbb" }));
+    expect(e).toMatchObject({ date: "2026-12-30", stations: "CI、實作站、派工、外迴圈、驗證", items: ["甲", "乙"], count: 2 });
+  });
+
+  it("訊號欄認不出新版本：照「升級」欄併", () => {
+    const line = listed("bbbbbbb", "1 項：甲").replace("腳手架 00410c9 → bbbbbbb", "腳手架整版");
+    expect(only(line, ten({ date: "2026-12-29", title: "補記", upgrade: "bbbbbbb" }))).toMatchObject({ items: ["甲"], count: 1 });
   });
 });
 

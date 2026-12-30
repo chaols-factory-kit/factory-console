@@ -21,7 +21,8 @@ const listOf = (s: string | null): string[] =>
     .map((x) => x.trim())
     .filter((x) => x !== "");
 
-// 升級程式寫的四欄列：| 日期 | 升級 | 腳手架 <舊> → <新> | N 項：<標題> |。規則見 specs/scaffold-diff/design.md 6.4。
+// 升級程式寫的列，前四欄是：| 日期 | 升級 | 腳手架 <舊> → <新> | N 項：<標題> |。
+// 現在照帳本的表頭寫十欄、每一項都列；舊的寫法是四欄、最多 5 項。兩種都認。
 interface Listed {
   version: string | null; // <新>
   count: number;
@@ -30,20 +31,20 @@ interface Listed {
 
 function listedOf(r: LedgerLine): Listed | null {
   const [, layer, signal = "", what = ""] = r.cells;
-  if (r.cells.length !== 4 || layer !== "升級" || !signal.startsWith("腳手架")) return null;
+  if (layer !== "升級" || !signal.startsWith("腳手架")) return null;
   const found = /^(\d+) 項：(.*)$/.exec(what);
   if (!found) return null;
   const count = Number(found[1]);
   const split = listOf(found[2]!);
-  // 切出來的數量對不上（標題裡有「、」之類的），整格當一項。
-  const items = split.length === Math.min(count, LEDGER_ITEMS_MAX) ? split : [what];
-  return { version: /→\s*(\S+)$/.exec(signal)?.[1] ?? null, count, items };
+  // 全部列出，或舊寫法只列前 5 項。其他數量是對不上（標題裡有「、」之類的），整格當一項。
+  const items = split.length === count || split.length === Math.min(count, LEDGER_ITEMS_MAX) ? split : [what];
+  return { version: /→\s*(\S+)$/.exec(signal)?.[1] ?? cell(r, 9), count, items };
 }
 
 // 同一版可能一邊寫 7 碼、一邊寫完整的 commit。
 const versionKey = (v: string): string => (/^[0-9a-f]{7,40}$/.test(v) ? v.slice(0, 7) : v);
 
-// 併列的鍵：四欄的升級列用新版本，十欄列用「升級」欄。不是升級是 null。
+// 併列的鍵：「N 項」的升級列用新版本，其他十欄列用「升級」欄。不是升級是 null。
 function upgradeOf(r: LedgerLine): string | null {
   const listed = listedOf(r);
   if (listed) return listed.version === null ? `line-${r.line}` : versionKey(listed.version);
@@ -81,7 +82,7 @@ function changeUnit(r: Row, repo: string): Unit {
 function upgradeUnit(key: string, rows: Row[]): Unit {
   const latest = rows.reduce((a, b) => (b.date >= a.date ? b : a));
   const stations = [...new Set(rows.flatMap((r) => listOf(cell(r, 5))))];
-  // 有四欄的升級列，項目與項數照它；同一版的十欄列只貢獻日期與影響哪一站。
+  // 有「N 項」的升級列，項目與項數照它；同一版的其他列只貢獻日期與影響哪一站。
   const listed = rows.map(listedOf).findLast((l) => l !== null) ?? null;
   const items = listed ? listed.items : rows.map(titleOf);
   return {
