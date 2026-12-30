@@ -18,6 +18,7 @@ import { createPairing, pickLanAddress } from "./pairing.ts";
 import { dispatchOutcomePath, readDispatchOutcome } from "./local/dispatch-outcome.ts";
 import { dispatchWaitingPath, readDispatchWaiting } from "./local/dispatch-waiting.ts";
 import type { HaltFiles } from "./local/dispatch-halt.ts";
+import { createAddressReader, systemAddressDeps, type AddressReader } from "./local/addresses.ts";
 import { dispatchStatePath, readDispatchState } from "./local/dispatch-state.ts";
 import { createMachineSampler, type MachineSampler } from "./local/machine-sampler.ts";
 import type { MachineFiles } from "./local/machines.ts";
@@ -130,6 +131,16 @@ export function planMachineSampler(
   const sampler = create();
   sampler.start();
   return sampler;
+}
+
+// github 模式建真的位址讀取器；seed 模式不建立，預覽只回假位址。
+export function planAddressReader(
+  source: "github" | "seed",
+  localPath: string,
+  create: (configFile: string) => AddressReader = (configFile) => createAddressReader(systemAddressDeps(configFile)),
+): AddressReader | undefined {
+  if (source !== "github") return undefined;
+  return create(join(localPath, ".factory", "factory.json"));
 }
 
 // 區網模式開著才有東西。挑不到私有位址就丟錯，讓啟動失敗。
@@ -417,6 +428,7 @@ async function main(): Promise<void> {
   const lan = planLan({ lan: config.lan, pairing: config.lan_pairing, interfaces: networkInterfaces(), print: (l) => console.log(l) });
 
   const machine = planMachineSampler(config.source);
+  const addressReader = planAddressReader(config.source, config.local_path);
 
   // 方案 port 先起。起不來整個啟動失敗，這樣控制台 CSP 與 iframe 網址寫的埠一定有人在聽。
   await startPlanServer({ port: config.annotate_port, consolePort: config.port, reader });
@@ -428,6 +440,7 @@ async function main(): Promise<void> {
     annotatePort: config.annotate_port,
     ...(lan ? { lan } : {}),
     ...(machine ? { machine } : {}),
+    ...(addressReader ? { addresses: addressReader } : {}),
     ...(reader ? { reader } : {}),
     ...(scopedReader ? { scopedReader } : {}),
     ...(events ? { events } : {}),

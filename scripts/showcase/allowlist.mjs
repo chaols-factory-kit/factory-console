@@ -33,6 +33,7 @@ export const DENY_RULES = [
   { test: (p) => /^\/api\/pulls\/[^/]+\/evidence(\/|$)/.test(p), reason: "證據檔大且可能帶使用者畫面（Req 2.3）" },
   { test: (p) => /^\/api\/pulls\/[^/]+\/diff$/.test(p), reason: "diff 可能帶未合併的內容（Req 2.3）" },
   { test: (p) => p === "/api/health", reason: "沒有展示價值" },
+  { test: (p) => p === "/api/machines/addresses", reason: "機器的位址只給本機的控制台看（specs/machine-address Requirement 4 第 8、9 條）" },
 ];
 
 const bare = (path) => path.split("?")[0];
