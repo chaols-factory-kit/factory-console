@@ -4,11 +4,12 @@ import { Breadcrumb } from "../nav/NavBar.tsx";
 import type { Crumb } from "../nav/navModel.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { formatClock, formatTime } from "../time.ts";
+import { BlockedPanel, DifferentPanel } from "./ChoiceCard.tsx";
 import { OuterHistory } from "./OuterHistory.tsx";
 import styles from "./OuterLoopPage.module.css";
+import { useSent, type Sent } from "./sent.ts";
 import {
   ApplyPanel,
-  BlockedPanel,
   CausePanel,
   ClosedPanel,
   DonePanel,
@@ -21,6 +22,7 @@ import {
   WaitingPanel,
 } from "./StationPanels.tsx";
 import { Stations } from "./Stations.tsx";
+import { DecidePanel } from "./SuggestionCard.tsx";
 import { useOuterLoop } from "./useOuterLoop.ts";
 
 // 「工廠外迴圈」。由上到下：路徑、標題、六站、那一站的內容、以前改過的。
@@ -77,8 +79,6 @@ function noteOf(view: OuterView, now: string): string | null {
       const spent = since(view.started, now);
       return view.started === null || spent === null ? null : `${formatClock(view.started)} 開始，已經 ${spent}`;
     }
-    case "different":
-      return "只有這種情況才會再停下來。";
     case "done":
       return view.ended === null ? null : `${formatTime(view.ended).slice(5)} 關任務`;
     case "nothing":
@@ -90,7 +90,15 @@ function noteOf(view: OuterView, now: string): string | null {
 
 const EARLY: readonly OuterStation[] = ["找問題", "查原因", "分層級", "開任務"];
 
-function Content({ view, repo, now, mobile }: { view: OuterView; repo: string; now: string; mobile: boolean }): ReactNode {
+interface ContentProps {
+  view: OuterView;
+  repo: string;
+  now: string;
+  mobile: boolean;
+  remember: (s: Sent) => void;
+}
+
+function Content({ view, repo, now, mobile, remember }: ContentProps): ReactNode {
   const [picked, setPicked] = useState<OuterStation | null>(null);
   const selected = picked !== null && view.reached.includes(picked) ? picked : view.station;
   // 停在現在這一站（done 是還沒點任何一站）。
@@ -106,7 +114,9 @@ function Content({ view, repo, now, mobile }: { view: OuterView; repo: string; n
       if (view.phase === "done") return <DonePanel view={view} repo={repo} />;
       if (view.phase === "nothing") return <NothingPanel view={view} />;
       if (view.phase === "failed") return <FailedPanel view={view} />;
-      if (view.phase === "blocked") return <BlockedPanel view={view} />;
+      if (view.phase === "blocked") return <BlockedPanel view={view} remember={remember} />;
+      // 原稿：改的不一樣時只有選擇的卡，不畫進行的表。
+      if (view.phase === "different") return <DifferentPanel view={view} repo={repo} remember={remember} />;
       if (view.phase === "closed") return <ClosedPanel view={view} />;
     }
     switch (selected) {
@@ -120,7 +130,8 @@ function Content({ view, repo, now, mobile }: { view: OuterView; repo: string; n
         return <TaskPanel view={view} repo={repo} />;
       case "進行":
         return <ApplyPanel view={view} repo={repo} />;
-      // 決定那一站的卡片是 specs/outer-loop-page/tasks.md 第 5 項。
+      case "決定":
+        return <DecidePanel view={view} remember={remember} />;
       default:
         return null;
     }
@@ -137,7 +148,9 @@ function Content({ view, repo, now, mobile }: { view: OuterView; repo: string; n
 }
 
 export function OuterLoopPage({ repo, now, mobile = false }: { repo: string; now: string; mobile?: boolean }): ReactNode {
-  const { view, failure } = useOuterLoop();
+  const { view: read, failure } = useOuterLoop();
+  // 剛送出的併進來：標題、六站與卡片看同一份。
+  const { shown: view, remember } = useSent(read);
   useReadyWhen("outer-loop", view !== null || failure !== null);
   return (
     <div className={styles.page}>
@@ -146,7 +159,7 @@ export function OuterLoopPage({ repo, now, mobile = false }: { repo: string; now
       {failure === null ? null : <p role="alert">讀不到外迴圈：{failure}</p>}
       {view !== null ? (
         // 換了一次外迴圈，點過的那一站就不算了。
-        <Content key={view.issue ?? 0} view={view} repo={repo} now={now} mobile={mobile} />
+        <Content key={view.issue ?? 0} view={view} repo={repo} now={now} mobile={mobile} remember={remember} />
       ) : failure === null ? (
         <p className={styles.sub}>讀取中</p>
       ) : null}

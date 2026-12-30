@@ -5,6 +5,7 @@ import type { BlockView } from "../../../shared/waiting-on.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
 import { AnnotatableText } from "../../article-annotate/AnnotatableText.tsx";
 import { reviewDoc, reviewScope } from "../../article-annotate/gateDoc.ts";
+import { useHaltRounds } from "../../halt/HaltWaitStep.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { useGateSettingsContext } from "../../settings/GateSettingsContext.tsx";
@@ -140,15 +141,18 @@ export function Review({
   const running = stationRunning(task, "review");
   const empty = !asking && !running && rounds.length === 0 && task.pulls.length === 0 && task.severity.level !== "major";
   const lastNote = rounds.at(-1)?.steps.find((s) => s.title === "程式檢查結果");
-  const specs: RoundSpec[] = rounds.map((r) => ({
-    n: r.n,
-    ...(r.time === undefined ? {} : { time: r.time }),
-    steps: r.steps.map((s) => stepSpec(task, repo, share, parent, mobile, running, lastNote, view, s)),
-  }));
+  const withHalt = useHaltRounds(task, "review");
+  const specs: RoundSpec[] = withHalt(
+    rounds.map((r) => ({
+      n: r.n,
+      ...(r.time === undefined ? {} : { time: r.time }),
+      steps: r.steps.map((s) => stepSpec(task, repo, share, parent, mobile, running, lastNote, view, s)),
+    })),
+  );
   return (
     <div className="station-panel-body review-scene" data-station-panel="review">
       {advice ? <AdviceLine task={task} /> : null}
-      {empty ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
+      {empty && specs.length === 0 ? <MText data-part="station-empty">還沒有東西可看</MText> : null}
       {task.severity.level === "major" ? (
         <section data-block="read-diff" aria-label="逐行讀 diff">
           <MText fw={600}>這一筆要逐行讀 diff</MText>

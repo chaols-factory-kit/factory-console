@@ -23,6 +23,7 @@ import { FAILED_ANCHOR, TriageButtons } from "./TriageButtons.tsx";
 import { sumTokens, triageScene } from "./triageScene.ts";
 import { triageSteps, type TriageStep } from "./triageSteps.ts";
 import { WaitBody } from "./WaitBody.tsx";
+import { useHaltRounds } from "../../halt/HaltWaitStep.tsx";
 import { waitLine } from "./waitLine.ts";
 import { WaitViewContext } from "./WaitViewContext.ts";
 
@@ -267,18 +268,21 @@ export function Triage({ task, share = null, waiting = true }: { task: Task; sha
   const view = useContext(WaitViewContext);
   const rows = useMemo(() => stationRows(task, share), [task, share]);
   const { rounds } = useMemo(() => triageSteps(task, rows), [task, rows]);
-  const specs: RoundSpec[] = rounds.map((r) => ({
-    n: r.n,
-    time: r.time,
-    steps: r.steps.map((s) => {
-      // 這一輪的輪列：只有這一輪的時間範圍內的。
-      const mine = rows.filter((row) => {
-        const t = Date.parse(row.started_at ?? "");
-        return Number.isFinite(t) && t >= s.from && t < s.to;
-      });
-      return stepSpec(task, share, s.title === "執行紀錄" && s.state === "current" ? rows : mine, waiting, view, s);
-    }),
-  }));
+  const withHalt = useHaltRounds(task, "triage");
+  const specs: RoundSpec[] = withHalt(
+    rounds.map((r) => ({
+      n: r.n,
+      time: r.time,
+      steps: r.steps.map((s) => {
+        // 這一輪的輪列：只有這一輪的時間範圍內的。
+        const mine = rows.filter((row) => {
+          const t = Date.parse(row.started_at ?? "");
+          return Number.isFinite(t) && t >= s.from && t < s.to;
+        });
+        return stepSpec(task, share, s.title === "執行紀錄" && s.state === "current" ? rows : mine, waiting, view, s);
+      }),
+    })),
+  );
   const found = triageScene(task, rows.at(-1)?.result === "failure" ? { outcome: "failure" } : null);
   return (
     <div className="station-panel-body triage-scene" data-station-panel="triage" data-scene={found.scene}>

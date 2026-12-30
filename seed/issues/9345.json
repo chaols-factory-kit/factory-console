@@ -1,0 +1,12 @@
+{
+  "number": 9345,
+  "title": "demo-decide 子任務 1：沿用主任務、工人沒在跑",
+  "body": "合成資料。task-decide-mode：沒有另外設，沿用 #9346。",
+  "state": "open",
+  "labels": ["fac-ready", "fac-kind-feature", "fac-sev-normal"],
+  "created_at": "2026-12-04T10:40:00Z",
+  "relations": { "parent": 9346 },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T10:40:00Z", "actor": "seed-owner" }
+  ]
+}

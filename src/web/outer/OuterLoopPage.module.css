@@ -4,6 +4,11 @@
   margin: 0 auto;
   overflow-wrap: anywhere;
 }
+/* 電腦版的路徑由外殼畫在這一頁外面：寬螢幕時跟置中的內容左緣對齊。只有這一頁。 */
+:global(.shell-main) > nav:has(+ .page) {
+  max-width: 1440px;
+  margin: 0 auto;
+}
 /* 手機外殼把連結撐成 44px 高：麵包屑各段要置中，純文字那一段才不會貼在上緣。 */
 .page nav ol {
   align-items: center;
@@ -147,10 +152,137 @@
 .after {
   margin: 12px 0 0;
 }
-/* 工人寫的停下來原因有好幾行：換行照原樣。 */
+/* 工人寫的停下來原因照留言排版。表格寬過卡片時自己捲，不撐開整頁。 */
 .asked {
-  display: block;
-  white-space: pre-wrap;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+
+/* 建議卡與選擇卡 */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+}
+.topItem {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+.top b {
+  color: var(--mantine-color-text);
+}
+.tag {
+  padding: 0 8px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 99px;
+  color: var(--mantine-color-text);
+}
+.tag[data-tone="unsure"] {
+  border-color: transparent;
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+}
+.compare {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  max-width: 52em;
+  margin: 0 0 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.compare[data-tone="different"] {
+  grid-template-columns: 6em minmax(0, 1fr);
+}
+.compare > * {
+  padding: 9px 12px;
+}
+.compare > :nth-child(odd) {
+  padding-right: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.compare > :nth-child(n + 3) {
+  background: var(--mantine-color-green-light);
+}
+.compare[data-tone="different"] > :nth-child(n + 3) {
+  background: var(--mantine-color-yellow-light);
+}
+.facts {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 4px 8px;
+  max-width: 52em;
+  margin: 0 0 14px;
+}
+.facts dt {
+  color: var(--mantine-color-dimmed);
+}
+.facts dd {
+  margin: 0;
+}
+.details {
+  margin: 0 0 14px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+/* 手機外殼把 summary 排成 flex，展開的三角形會不見。 */
+.details summary {
+  display: list-item;
+  cursor: pointer;
+}
+:global(.m-shell) .details summary {
+  line-height: 44px;
+}
+.details div {
+  padding: 6px 0 0 16px;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.card > .buttons:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* 兩個類別：才贏得過手機外殼的 .m-shell button（靠左排）。 */
+.buttons button {
+  justify-content: center;
+  min-width: 9em;
+  min-height: 44px;
+}
+.ask {
+  width: 100%;
+}
+.hint {
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.decided {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.decided b {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--mantine-color-green-light-color);
+}
+.error {
+  margin: 0 0 10px;
+  color: var(--mantine-color-red-text);
+  font-size: 14px;
 }
 .table [role="row"] {
   display: grid;
@@ -247,6 +379,16 @@
   .card {
     padding: 14px;
   }
+  .compare {
+    grid-template-columns: 3.2em minmax(0, 1fr);
+  }
+  /* 照原稿：留著 9em，放不下的那一顆換行。原因自己一行，不跟按鈕搶寬度。 */
+  .buttons button {
+    flex: 1;
+  }
+  .hint {
+    flex-basis: 100%;
+  }
   .station .stationButton {
     padding: 4px 0;
     font-size: 12px;
@@ -273,8 +415,9 @@
     font-size: 13px;
     content: attr(data-head);
   }
+  /* 結果欄有上限：廠主選過之後那一句很長，不能把標題擠成一字一行。 */
   .rows {
-    grid-template-columns: 3.4em minmax(0, 1fr) auto;
+    grid-template-columns: 3.4em minmax(0, 1fr) fit-content(7em);
   }
   /* 原稿：手機不寫哪一站。 */
   .row .where {

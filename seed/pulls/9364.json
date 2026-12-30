@@ -1,0 +1,23 @@
+{
+  "number": 9364,
+  "title": "範例：決定模式——重大任務正在等看證據",
+  "body": "對應任務 #9351",
+  "branch": "task/9351",
+  "state": "open",
+  "head_sha": "9351abc000000000000000000000000000009351",
+  "ci": "success",
+  "reviews": [],
+  "comments": [
+    {
+      "body": "## 風險說明 — 9351abc\n\n落在哪一格：難撤銷 × 大範圍。逐行讀 diff。\n\n1. **資料格式改了。** 不看的話，舊的資料可能讀不回來。",
+      "at": "2026-12-04T09:30:00Z",
+      "actor": "seed-owner"
+    },
+    {
+      "body": "## 證據 — 9351abc\n\n合成資料。舊的資料照樣打得開，兩次操作結果一致。",
+      "at": "2026-12-04T10:30:00Z",
+      "actor": "seed-owner"
+    }
+  ],
+  "diff": "diff --git a/example/file.txt b/example/file.txt\n--- a/example/file.txt\n+++ b/example/file.txt\n@@ -1,2 +1,2 @@\n-舊的一行\n+新的一行\n 不變的一行\n"
+}

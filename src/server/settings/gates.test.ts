@@ -263,10 +263,11 @@ describe("interpretSettings：輸出", () => {
 
   it("沒有 cells 以外的預設值：改了 gates.json 的五格，輸出跟著變", () => {
     const base = JSON.parse(text("gates.json")) as { gates: { id: string; name: string }[]; presets: { gates: Record<string, string> }[] };
+    // stop-if-ui 只准在需求那一格；格改名之後它不再合法，換成 auto。
     const renamed = {
       ...base,
       gates: base.gates.map((g) => ({ ...g, id: `x-${g.id}` })),
-      presets: base.presets.map((p) => ({ ...p, gates: Object.fromEntries(Object.entries(p.gates).map(([k, v]) => [`x-${k}`, v])) })),
+      presets: base.presets.map((p) => ({ ...p, gates: Object.fromEntries(Object.entries(p.gates).map(([k, v]) => [`x-${k}`, v === "stop-if-ui" ? "auto" : v])) })),
     };
     const s = interpretSettings(ok(JSON.stringify(renamed)), factory({ poll: "cron" }));
     expect(Object.keys(s.cells)).toEqual(ids.map((id) => `x-${id}`));

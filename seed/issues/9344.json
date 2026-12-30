@@ -1,0 +1,19 @@
+{
+  "number": 9344,
+  "title": "範例：決定模式——已排進合併",
+  "body": "合成資料。task-decide-mode：PR 已經排進合併佇列，五關都改不出效果。",
+  "state": "open",
+  "labels": ["fac-evidence", "fac-kind-feature", "fac-sev-normal"],
+  "created_at": "2026-12-04T07:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T07:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T08:10:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T08:10:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T09:10:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T09:10:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-review-clean", "at": "2026-12-04T09:40:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T09:40:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T10:10:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-review-clean", "at": "2026-12-04T10:10:02Z", "actor": "seed-owner" }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：已排進合併",
+  "tasks": [9344],
+  "how": "seed 模式。電腦開 /?seed-tasks=9344&seed-factory=preset#/task/9344，手機 390×844 開 /?seed-tasks=9344&seed-factory=preset#/m/task/9344。#9344 的 PR #9361 排在合併佇列裡",
+  "from": "specs/task-decide-mode/"
+}

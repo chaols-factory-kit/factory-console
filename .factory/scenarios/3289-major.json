@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：重大等看證據",
+  "tasks": [9351],
+  "how": "seed 模式。電腦開 /?seed-tasks=9351&seed-factory=preset#/task/9351，手機 390×844 開 /?seed-tasks=9351&seed-factory=preset#/m/task/9351。#9351 是難撤銷 × 大範圍，停在看證據後合併",
+  "from": "specs/task-decide-mode/"
+}

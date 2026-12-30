@@ -1,0 +1,19 @@
+{
+  "number": 9351,
+  "title": "範例：決定模式——重大任務正在等看證據",
+  "body": "合成資料。task-decide-mode：難撤銷 × 大範圍，沒有另外設，停在看證據後合併。",
+  "state": "open",
+  "labels": ["fac-evidence", "fac-kind-feature", "fac-sev-major"],
+  "created_at": "2026-12-04T08:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T08:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T08:05:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T08:05:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T09:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T09:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-review-flagged", "at": "2026-12-04T09:30:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T09:30:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T10:30:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-review-flagged", "at": "2026-12-04T10:30:02Z", "actor": "seed-owner" }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "派工暫停：各種原因",
   "tasks": "all",
-  "how": "seed 模式，頁面網址的 # 前面加 ?seed-halt=<名稱>，例如首頁 /?seed-halt=code-changed#/、手機產線頁 /?seed-halt=code-changed#/m/line、任務頁 /?seed-halt=code-changed#/task/9718 與 /?seed-halt=code-changed#/m/task/9718。名稱：code-changed 換成新版 23 分鐘、在跑 #9702 一筆；many 換成新版、在跑很多筆；no-running 換成新版、沒有任何編號；no-since 算不出時間；usage-limit、docker-down、github-quota、github-down、network-down、max-starts、github-app、off-default-branch 各一種原因；unknown-code 不認得的代號、原因很長；silent 最後一次紀錄在 20 分鐘前；silent-yesterday 最後一次紀錄在前一天；unreadable 紀錄讀不懂；recover 先暫停、第 4 次讀取起恢復。合併額度橫幅：github-quota 加 &seed-quota=low 或 &seed-quota=out。recover 加 &seed-poll-ms=2000。不帶 seed-halt 沒有暫停。畫面的提示與任務頁的字由子任務 2、3 加上，這之前只有 /api/dispatch-halt 回得出內容",
+  "how": "seed 模式，頁面網址的 # 前面加 ?seed-halt=<名稱>，例如首頁 /?seed-halt=code-changed#/、手機產線頁 /?seed-halt=code-changed#/m/line、任務頁 /?seed-halt=code-changed#/task/9718 與 /?seed-halt=code-changed#/m/task/9718。名稱：code-changed 換成新版 23 分鐘、在跑 #9702 一筆；many 換成新版、在跑很多筆；no-running 換成新版、沒有任何編號；no-since 算不出時間；usage-limit、docker-down、github-quota、github-down、network-down、max-starts、github-app、off-default-branch 各一種原因；unknown-code 不認得的代號、原因很長；silent 最後一次紀錄在 20 分鐘前；silent-yesterday 最後一次紀錄在前一天；unreadable 紀錄讀不懂；recover 先暫停、第 4 次讀取起恢復。合併額度橫幅：github-quota 加 &seed-quota=low 或 &seed-quota=out。recover 加 &seed-poll-ms=2000。停在分辨站、工人停下來的任務：/?seed-halt=code-changed#/task/9952 與 /?seed-halt=code-changed#/m/task/9952，照沒有暫停時顯示，不寫「恢復後會接著排」。不帶 seed-halt 沒有暫停。畫面的提示與任務頁的字由子任務 2、3 加上，這之前只有 /api/dispatch-halt 回得出內容",
   "from": "specs/dispatch-paused/"
 }
