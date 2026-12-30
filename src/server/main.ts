@@ -15,7 +15,7 @@ import type { LanGuard } from "./guard.ts";
 import { monitorLogPath, RETENTION_DAYS } from "./monitor-log/record.ts";
 import { createMonitorLogWriter } from "./monitor-log/writer.ts";
 import { createPairing, pickLanAddress } from "./pairing.ts";
-import { dispatchOutcomePath, readDispatchOutcome } from "./local/dispatch-outcome.ts";
+import { dispatchOutcomePath, readDispatchOutcome, readReviewPassed } from "./local/dispatch-outcome.ts";
 import { dispatchWaitingPath, readDispatchWaiting } from "./local/dispatch-waiting.ts";
 import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { createAddressReader, systemAddressDeps, type AddressReader } from "./local/addresses.ts";
@@ -199,6 +199,10 @@ export function createLineContext(
     dispatchRecords: () => readDispatchState(statePath),
     dispatchOutcomes: () =>
       readDispatchOutcome(
+        dispatchOutcomePath({ source: config.source, local_path: config.local_path, seedDir: join(root, "seed") }),
+      ),
+    reviewPassed: () =>
+      readReviewPassed(
         dispatchOutcomePath({ source: config.source, local_path: config.local_path, seedDir: join(root, "seed") }),
       ),
     waitingRecords: () =>

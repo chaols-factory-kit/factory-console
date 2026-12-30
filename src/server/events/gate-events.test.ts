@@ -12,7 +12,6 @@ const [FIRST, SECOND] = PRESETS as [string, string];
 
 const ISSUE = "GET /repos/{owner}/{repo}/issues/{issue_number}";
 const LABELS = "POST /repos/{owner}/{repo}/issues/{issue_number}/labels";
-const UNLABEL = "DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}";
 const CREATE = "POST /repos/{owner}/{repo}/issues";
 
 type Handler = (params: Record<string, unknown>) => unknown;
@@ -40,75 +39,7 @@ function setup(handlers: Record<string, Handler>, gatesOk = true) {
 
 const issue = (state: string, labels: string[]) => () => ({ state, labels: labels.map((name) => ({ name })) });
 
-describe("setGateLabel", () => {
-  it("換模式：先貼新、再撕舊，任務同時只帶一個", async () => {
-    const f = setup({ [ISSUE]: issue("open", [FIRST, "fac-ready"]), [LABELS]: () => [], [UNLABEL]: () => [] });
-    const r = await writer.setGateLabel(f.ctx, { issue: 4, seen: [FIRST], add: SECOND });
-    expect(r).toEqual({ ok: true });
-    expect(f.writes().map((c) => c.route)).toEqual([LABELS, UNLABEL]);
-    expect(f.writes()[0]?.params).toMatchObject({ labels: [SECOND] });
-    expect(f.writes()[1]?.params).toMatchObject({ name: FIRST });
-  });
-
-  it("本來沒有模式標籤：只貼不撕", async () => {
-    const f = setup({ [ISSUE]: issue("open", ["fac-ready"]), [LABELS]: () => [], [UNLABEL]: () => [] });
-    expect((await writer.setGateLabel(f.ctx, { issue: 4, seen: [], add: FIRST })).ok).toBe(true);
-    expect(f.writes().map((c) => c.route)).toEqual([LABELS]);
-  });
-
-  it("照預設（add 是 null）：只撕，不貼", async () => {
-    const f = setup({ [ISSUE]: issue("open", [FIRST]), [LABELS]: () => [], [UNLABEL]: () => [] });
-    expect((await writer.setGateLabel(f.ctx, { issue: 4, seen: [FIRST], add: null })).ok).toBe(true);
-    expect(f.writes().map((c) => c.route)).toEqual([UNLABEL]);
-  });
-
-  it("已經是那一個：不重貼不撕", async () => {
-    const f = setup({ [ISSUE]: issue("open", [FIRST]) });
-    expect((await writer.setGateLabel(f.ctx, { issue: 4, seen: [FIRST], add: FIRST })).ok).toBe(true);
-    expect(f.writes()).toEqual([]);
-  });
-
-  it("已關掉的任務拒絕，什麼都不送", async () => {
-    const f = setup({ [ISSUE]: issue("closed", [FIRST]) });
-    const r = await writer.setGateLabel(f.ctx, { issue: 4, seen: [FIRST], add: SECOND });
-    expect(r.ok).toBe(false);
-    expect(f.writes()).toEqual([]);
-  });
-
-  it("不在 gates.json 的標籤拒絕，不送", async () => {
-    const f = setup({ [ISSUE]: issue("open", []) });
-    expect((await writer.setGateLabel(f.ctx, { issue: 4, seen: [], add: "fac-ready" })).ok).toBe(false);
-    expect((await writer.setGateLabel(f.ctx, { issue: 4, seen: ["fac-ready"], add: null })).ok).toBe(false);
-    expect(f.writes()).toEqual([]);
-  });
-
-  it("畫面看到的跟現在的不同：不送", async () => {
-    const f = setup({ [ISSUE]: issue("open", [SECOND]) });
-    const r = await writer.setGateLabel(f.ctx, { issue: 4, seen: [FIRST], add: null });
-    expect(r).toMatchObject({ ok: false });
-    expect(f.writes()).toEqual([]);
-  });
-
-  it("撕舊的失敗：回半途失敗的訊息", async () => {
-    const f = setup({
-      [ISSUE]: issue("open", [FIRST]),
-      [LABELS]: () => [],
-      [UNLABEL]: () => {
-        throw Object.assign(new Error("boom"), { status: 500 });
-      },
-    });
-    const r = await writer.setGateLabel(f.ctx, { issue: 4, seen: [FIRST], add: SECOND });
-    expect(r).toMatchObject({ ok: false });
-    expect((r as { error: string }).error).toContain("兩個狀態標籤");
-  });
-
-  it("讀不到 gates.json：不送", async () => {
-    const f = setup({ [ISSUE]: issue("open", []) }, false);
-    expect((await writer.setGateLabel(f.ctx, { issue: 4, seen: [], add: FIRST })).ok).toBe(false);
-    expect(f.calls).toEqual([]);
-  });
-});
-
+// setGateLabels 的測試在 gate-save.test.ts。
 describe("markReviewed", () => {
   it("只貼 reviewed_label，不撕任何標籤", async () => {
     const f = setup({ [ISSUE]: issue("open", ["fac-review-flagged"]), [LABELS]: () => [] });

@@ -85,7 +85,7 @@ describe("writer 的介面", () => {
         "createUpgradeRequest",
         "createSkipRequest",
         "confirmUpgrade",
-        "setGateLabel",
+        "setGateLabels",
         "submitReview",
         "swapKindLabel",
         "swapStatusLabel",

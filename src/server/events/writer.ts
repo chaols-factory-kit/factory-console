@@ -4,7 +4,7 @@
 // 十五個是加了 addRerunLabel（rerun-all-stations 第 1 塊，取代 removeStatusLabel）。
 // 十四個是加了 setTaskBody（triage-middle-states 第 2 塊，「開始」改內文）。stripParkedLine 只處理字串，不送事件。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
-// 再加 setGateLabel 與 markReviewed（factory-settings 第 3 塊），
+// 再加 setGateLabels 與 markReviewed（factory-settings 第 3 塊；task-decide-mode 子任務 4 改成一次寫多張），
 // 再加 closeTask（wont-do-box 第 1 塊），
 // 再加 commitFeedback（plan-annotate 第 3 塊，一個 commit 放標註用的圖），
 // 再加 commitEvidenceMarks（media-annotate 第 2 塊，證據標示圖放進 feedback/<任務編號> 分支）。
@@ -15,9 +15,10 @@ import { UPGRADE_CONFIRM_LABEL, UPGRADE_LABEL, UPGRADE_SKIP_LABEL } from "../../
 import { matchPulls, toPullRequest } from "../line/pull.ts";
 import type { EventContext } from "./context.ts";
 import { locateSpecBranch } from "../source/spec-branch.ts";
+import { gateSettingLabels, parseGateLabel, planWrite } from "../../shared/gate-labels.ts";
 import { isValue, parseGatesFile } from "../settings/gates.ts";
 import { readSettings } from "../settings/read.ts";
-import { failure,HALF_DONE, IN_QUEUE, KIND_LABELS, STALE, STATUS_LABELS, swapLabel, type SwapArgs } from "./labels.ts";
+import { failure, IN_QUEUE, KIND_LABELS, STALE, STATUS_LABELS, swapLabel, type SwapArgs } from "./labels.ts";
 import { patch, type MachineSlots } from "./factoryJson.ts";
 
 type Data = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -73,33 +74,37 @@ export async function createTask(
   }
 }
 
-// 8. 換單一任務的模式標籤。add 是 null 是「照預設」，只撕。任務同時只帶一個模式標籤。
-// 先貼新、再撕舊；第二步失敗任務會同時帶兩個，訊息同 swapLabel。已關掉的任務拒絕。
-export async function setGateLabel(
-  ctx: EventContext,
-  a: { issue: number; seen: string[]; add: string | null },
-): Promise<EventResult> {
+const CHANGED_BY_OTHERS = "別人先改了";
+const HALF_WRITTEN = "只改了一半";
+
+// 8. 換單一任務的關卡設定標籤（模式或逐關）。add 是寫完該帶的那幾張，空的是「照預設」。
+// 要貼的一次貼上，舊的照 planWrite 的順序一張一張撕：途中沒有一格比改之前與改之後兩者都鬆。
+// seen 是畫面看到的關卡設定標籤，跟 GitHub 現在的不同就不送。已關掉的任務拒絕。
+export async function setGateLabels(ctx: EventContext, a: { issue: number; seen: string[]; add: string[] }): Promise<EventResult> {
   try {
-    const known = await gateLabels(ctx);
-    if (!known.ok) return known;
-    if (a.add !== null && !known.presets.includes(a.add)) return { ok: false, error: `不認得的標籤：${a.add}` };
-    const stray = a.seen.find((l) => !known.presets.includes(l));
+    const s = await readSettings(ctx.reader);
+    if (s.presets.length === 0) return { ok: false, error: `讀不到 gates.json，不送。${s.error ?? ""}`.trim() };
+    const isSetting = (l: string): boolean => gateSettingLabels([l], s).length > 0;
+    const badAdd = a.add.find((l) => !isSetting(l) || parseGateLabel(l, s) === "bad");
+    const stray = badAdd ?? a.seen.find((l) => !isSetting(l));
     if (stray !== undefined) return { ok: false, error: `不認得的標籤：${stray}` };
 
     const now = await issueNow(ctx, a.issue);
     if (now.state !== "open") return { ok: false, error: `任務 #${a.issue} 已經關掉，不改模式` };
-    const onNow = now.labels.filter((l) => known.presets.includes(l));
-    if ([...onNow].sort().join("\n") !== [...a.seen].sort().join("\n")) return { ok: false, error: STALE };
+    const onNow = gateSettingLabels(now.labels, s);
+    if ([...onNow].sort().join("\n") !== [...a.seen].sort().join("\n")) return { ok: false, error: CHANGED_BY_OTHERS };
 
-    if (a.add !== null && !onNow.includes(a.add)) {
-      await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", { issue_number: a.issue, labels: [a.add] });
+    const plan = planWrite(onNow, a.add, s);
+    if (plan.add.length > 0) {
+      await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", { issue_number: a.issue, labels: plan.add });
     }
-    for (const old of onNow.filter((l) => l !== a.add)) {
+    for (const [i, name] of plan.remove.entries()) {
       try {
-        await ctx.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}", { issue_number: a.issue, name: old });
+        await ctx.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}", { issue_number: a.issue, name });
       } catch (e) {
         const f = failure(e) as Extract<EventResult, { ok: false }>;
-        return a.add === null ? f : { ...f, error: `${HALF_DONE}。${f.error}` };
+        // 什麼都還沒改到的是一般失敗。
+        return plan.add.length === 0 && i === 0 ? f : { ...f, error: `${HALF_WRITTEN}。${f.error}` };
       }
     }
     return { ok: true };

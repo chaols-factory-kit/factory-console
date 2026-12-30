@@ -836,6 +836,60 @@ export interface GateSettings {
   saveable: boolean;
 }
 
+// 任務頁的關卡狀態（specs/task-decide-mode/design.md 6「狀態與儲存」）。
+export type GateState = "open" | "waiting" | "passed" | "preapproved" | "round-passed" | "queued" | "no-spec";
+
+export interface GateSpecFacts {
+  // spec.json 的 approvals 原樣。缺的那一道當作沒產出、沒核准。
+  approvals: Partial<Record<"requirements" | "design" | "tasks", { generated: boolean; approved: boolean }>>;
+  preapproved: boolean;
+  hold: boolean;
+  has_ui: boolean;
+}
+
+export interface GateFacts {
+  number: number;
+  state: "open" | "closed";
+  // 狀態標籤；待補充、待裁決時是上一個狀態。不是剛好一個就是 null。
+  status: string | null;
+  gate_labels: string[];
+  major: boolean;
+  running: false | { station: Station } | "unreadable";
+  queue: "queued" | "no" | "unreadable";
+  pull: "none" | "open" | "merged";
+  spec: "none" | "unreadable" | GateSpecFacts;
+  review_passed: boolean;
+  nothing_to_see: boolean;
+}
+
+export type GateChild = GateFacts & { title: string };
+
+export type GateStateResponse =
+  | { ok: false; reason: string }
+  | {
+      ok: true;
+      settings: GateSettings;
+      task: GateFacts;
+      parent: { number: number; gate_labels: string[] } | null | "unreadable";
+      // 開著、PR 沒合併的子任務。
+      children: GateChild[] | "unreadable";
+    };
+
+export interface AffectedChild {
+  number: number;
+  title: string;
+  running: boolean;
+  waiting: boolean;
+}
+
+export interface GateJudgement {
+  dirty: boolean;
+  canSave: boolean;
+  tip: string | null;
+  warn: boolean;
+  confirm: null | { released: string[]; merge: boolean; proceed: boolean; children: AffectedChild[]; ack: string };
+}
+
 // 一筆任務實際生效的五格與來源。
 export interface EffectiveGates {
   cells: Record<string, GateCell>;

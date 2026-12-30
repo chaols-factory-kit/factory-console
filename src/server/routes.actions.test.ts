@@ -168,28 +168,7 @@ describe("POST /api/tasks（開任務）", () => {
 });
 
 describe("POST /api/tasks/:number/gate 與 /reviewed", () => {
-  it("換模式：先貼新的、再撕舊的，只作用在路徑上那一筆", async () => {
-    const t = make();
-    const r = await t.post("/api/tasks/402/gate", { seen: ["fac-gate-pm"], add: "fac-gate-general" });
-    expect(r.json.ok).toBe(true);
-    expect(t.writes().map((c) => c.route)).toEqual([LABELS_ROUTE, REMOVE_ROUTE]);
-    expect(t.writes().every((c) => c.params.issue_number === 402)).toBe(true);
-  });
-
-  it("add 是 null：照預設，只撕", async () => {
-    const t = make();
-    expect((await t.post("/api/tasks/402/gate", { seen: ["fac-gate-pm"], add: null })).json.ok).toBe(true);
-    expect(t.writes().map((c) => c.route)).toEqual([REMOVE_ROUTE]);
-  });
-
-  it("缺 seen、缺 add、add 不是字串：被拒，寫入次數是 0", async () => {
-    const t = make();
-    for (const body of [{ add: "fac-gate-pm" }, { seen: [] }, { seen: [], add: 3 }, { seen: [], add: "fac-ready" }]) {
-      expect((await t.post("/api/tasks/402/gate", body)).json.ok).toBe(false);
-    }
-    expect(t.writes()).toHaveLength(0);
-  });
-
+  // /gate 的行為在 routes/gate-save.test.ts。
   it("看過了：只貼 fac-gate-reviewed，不動狀態標籤", async () => {
     const t = make();
     expect((await t.post("/api/tasks/401/reviewed", {})).json.ok).toBe(true);
@@ -210,7 +189,7 @@ describe("POST /api/tasks/:number/gate 與 /reviewed", () => {
   it("任務編號不合法：被拒", async () => {
     const t = make();
     expect((await t.post("/api/tasks/abc/reviewed", {})).json.ok).toBe(false);
-    expect((await t.post("/api/tasks/abc/gate", { seen: [], add: null })).json.ok).toBe(false);
+    expect((await t.post("/api/tasks/abc/gate", { seen: [], cells: null, ack: null })).json.ok).toBe(false);
     expect(t.writes()).toHaveLength(0);
   });
 });

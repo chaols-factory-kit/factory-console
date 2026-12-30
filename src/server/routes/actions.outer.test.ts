@@ -18,8 +18,9 @@ const table = loadDispatchTable(ROOT);
 const GATES = JSON.stringify({
   rerun_label: "fac-gate-rerun",
   reviewed_label: "fac-gate-reviewed",
-  gates: [{ id: "spec", name: "需求" }],
-  presets: [{ id: "pm", label: "fac-gate-pm", name: "PM", gates: { spec: "stop" } }],
+  // 關卡代號要是真的那幾個之一：/gate 用它算每一關的狀態。
+  gates: [{ id: "verify", name: "驗證" }],
+  presets: [{ id: "pm", label: "fac-gate-pm", name: "PM", gates: { verify: "stop" } }],
   always_stop: [],
 });
 
@@ -79,7 +80,7 @@ const ACTIONS: [string, string, string[], unknown, string, WaitingRecord | null]
   ["換狀態", "status", NEEDS_DECISION, { to: "fac-triage", seen: NEEDS_DECISION }, "內文", null],
   ["重跑", "rerun", ["fac-ready"], { seen: ["fac-ready"] }, "內文", FAILED],
   ["關閉", "close", ["fac-wont-do"], { seen: ["fac-wont-do"] }, "內文", null],
-  ["改模式", "gate", NEEDS_DECISION, { seen: [], add: "fac-gate-pm" }, "內文", null],
+  ["改模式", "gate", NEEDS_DECISION, { seen: [], cells: { verify: "stop" }, ack: null }, "內文", null],
   ["開始（換狀態）", "start", NEEDS_DECISION, { seen: NEEDS_DECISION }, "先放著，等廠主說開始。\n\n內文", null],
   ["退回上一個標籤（換狀態）", "step-back", NEEDS_DECISION, { from: "fac-needs-decision", to: "fac-triage" }, "內文", null],
   ["送回分辨（換狀態）", "retriage", ["fac-wont-do"], { seen: ["fac-wont-do"] }, "內文", null],
