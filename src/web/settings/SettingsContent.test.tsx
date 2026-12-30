@@ -154,17 +154,71 @@ describe("SettingsContent", () => {
     expect(text()).not.toContain("請填工人數");
   });
 
-  it("工人數清成空白：寫原因「請填工人數，1 到 32 的整數」，不開放儲存", async () => {
+  it("工人數清成空白：寫原因「請填工人數，2 到 33 的整數」，不開放儲存", async () => {
     await render(settings());
     await typeParallel("");
-    expect(text()).toContain("請填工人數，1 到 32 的整數");
+    expect(text()).toContain("請填工人數，2 到 33 的整數");
     expect(saveBtn().disabled).toBe(true);
-    await typeParallel("0");
-    expect(text()).toContain("要在 1 到 32 之間");
+    await typeParallel("1");
+    expect(text()).toContain("要在 2 到 33 之間");
     expect(saveBtn().disabled).toBe(true);
   });
 
-  it("數字框：1 到 32", async () => {
+  it("數字框寫總數：原值 4 寫 5；改成 4 儲存送 3；重讀原值 3 寫 4", async () => {
+    const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(settings({ parallel: 4 }))
+      .mockResolvedValue(settings({ parallel: 3, factory_sha: "sha2" }));
+    await render(settings(), save, load);
+    const input = q('input[aria-label="工人數"]') as HTMLInputElement;
+    expect(input.value).toBe("5");
+    await typeParallel("4");
+    await click(saveBtn());
+    expect(save).toHaveBeenCalledWith({ parallel: 3, sha: "sha1" });
+    expect(input.value).toBe("4");
+    expect(findBtn("還原")).toBeUndefined();
+  });
+
+  it.each([
+    ["2", 1],
+    ["33", 32],
+  ])("填 %s 可以存，送 %i", async (typed, sent) => {
+    const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
+    await render(settings({ parallel: 4 }), save);
+    await typeParallel(typed);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await click(saveBtn());
+    expect(save).toHaveBeenCalledWith({ parallel: sent, sha: "sha1" });
+  });
+
+  it("沒有輔機：圖示在「工人數」右邊、不在 label 裡；說明跟著數字框，不合格寫已存的總數", async () => {
+    await render(settings({ parallel: 4 }));
+    const icon = q('button[aria-label="主機工人數的說明"]');
+    const label = q('label[for="settings-parallel-input"]');
+    expect(icon.closest("label")).toBeNull();
+    expect(label.textContent).toBe("工人數");
+    expect(label.nextElementSibling).toBe(icon);
+    const tip = async (): Promise<string> => {
+      await click(icon);
+      await act(async () => new Promise((r) => setTimeout(r, 200)));
+      return q('[role="tooltip"]').textContent ?? "";
+    };
+    expect(await tip()).toContain("5 個裡固定留 1 個");
+    await typeParallel("4");
+    expect(await tip()).toContain("4 個裡固定留 1 個給分辨、上線、監控，其他 3 個");
+    await typeParallel("34");
+    expect(await tip()).toContain("5 個裡固定留 1 個");
+  });
+
+  it("沒有原值：數字框空著，說明不寫數字", async () => {
+    await render(settings({ parallel: null }));
+    await click(q('button[aria-label="主機工人數的說明"]'));
+    await act(async () => new Promise((r) => setTimeout(r, 200)));
+    expect(q('[role="tooltip"]').textContent).toBe("固定留 1 個給分辨、上線、監控，其他給規格、實作、審查、驗證。");
+  });
+
+  it("數字框：2 到 33", async () => {
     await render(settings());
     const input = q('input[aria-label="工人數"]') as HTMLInputElement;
     const press = async (dir: "up" | "down"): Promise<void> => {
@@ -177,12 +231,12 @@ describe("SettingsContent", () => {
     await typeParallel("5");
     await press("up");
     expect(input.value).toBe("6");
-    await typeParallel("32");
+    await typeParallel("33");
     await press("up");
-    expect(input.value).toBe("32");
-    await typeParallel("1");
+    expect(input.value).toBe("33");
+    await typeParallel("2");
     await press("down");
-    expect(input.value).toBe("1");
+    expect(input.value).toBe("2");
   });
 
   it("拿掉的字不在頁面上；標題是「決定模式」，沒有副標與說明，沒有暫停區", async () => {
@@ -395,7 +449,7 @@ describe("SettingsContent", () => {
     expect(after(findBtn("儲存")!, q(".settings-title"))).toBe(true);
     expect(q(".settings-zone-parallel .settings-save").previousElementSibling).toBe(q(".settings-parallel-row"));
     await click(findBtn("還原")!);
-    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("3");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("4");
     expect(findBtn("儲存")).toBeUndefined();
   });
 
@@ -420,13 +474,13 @@ describe("SettingsContent", () => {
 
   it("工人數的儲存只送 parallel 與 sha，不跳對話框，成功只換工人數草稿", async () => {
     const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
-    const load = vi.fn().mockResolvedValueOnce(settings()).mockResolvedValue(settings({ parallel: 5, factory_sha: "sha2" }));
+    const load = vi.fn().mockResolvedValueOnce(settings()).mockResolvedValue(settings({ parallel: 4, factory_sha: "sha2" }));
     await render(settings(), save, load);
     await typeParallel("5");
     await click(cell("verify", "自動"));
     await click(saveBtnIn("parallel"));
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(save).toHaveBeenCalledWith({ parallel: 5, sha: "sha1" });
+    expect(save).toHaveBeenCalledWith({ parallel: 4, sha: "sha1" });
     expect(Object.keys(save.mock.calls[0]![0] as object)).not.toContain("cells");
     expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("5");
     expect(zone("parallel").querySelector(".settings-save-actions")).toBeNull();
@@ -458,7 +512,7 @@ describe("SettingsContent", () => {
     let release: (r: EventResult) => void = () => {};
     const save = () => new Promise<EventResult>((res) => (release = res));
     await render(settings(), save);
-    await typeParallel("4");
+    await typeParallel("5");
     await click(cell("review", "自動"));
     await click(saveBtnIn("parallel"));
     expect(saveBtnIn("gates").disabled).toBe(true);
@@ -469,9 +523,9 @@ describe("SettingsContent", () => {
     const load = vi.fn().mockResolvedValueOnce(settings()).mockResolvedValue(settings({ parallel: 9, factory_sha: "sha2" }));
     await render(settings(), async () => ({ ok: false, error: "別人先改了 factory.json，請重新整理後再存" }), load);
     await click(cell("review", "自動"));
-    await typeParallel("4");
+    await typeParallel("5");
     await click(saveBtnIn("parallel"));
-    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("9");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("10");
     expect(isStop("review")).toBe(false);
     expect(zone("gates").textContent).toContain("決定模式有改動，還沒存");
   });
@@ -480,7 +534,7 @@ describe("SettingsContent", () => {
     let release: (r: EventResult) => void = () => {};
     const save = () => new Promise<EventResult>((res) => (release = res));
     await render(settings(), save);
-    await typeParallel("4");
+    await typeParallel("5");
     await click(saveBtn());
     expect(text()).toContain("已送出");
     await act(async () => release({ ok: true }));
@@ -508,11 +562,11 @@ describe("SettingsContent", () => {
 
   it("工人數量非法時欄位旁有原因且灰掉", async () => {
     await render(settings());
-    await typeParallel("33");
-    expect(text()).toContain("要在 1 到 32 之間");
+    await typeParallel("34");
+    expect(text()).toContain("要在 2 到 33 之間");
     expect(saveBtn().disabled).toBe(true);
     await typeParallel("2.5");
-    expect(text()).toContain("要是 1 到 32 的整數");
+    expect(text()).toContain("要是 2 到 33 的整數");
     expect(saveBtn().disabled).toBe(true);
   });
 
@@ -542,7 +596,7 @@ describe("SettingsContent", () => {
 
   it("失敗顯示原文，不顯示成功", async () => {
     await render(settings(), async () => ({ ok: false, error: "沒有憑證，按鈕不會送出" }));
-    await typeParallel("4");
+    await typeParallel("5");
     await click(saveBtn());
     // 失敗在右上角的卡裡（測試用 WithFeed 攤開）
     expect(text()).toContain("送出失敗：沒有憑證，按鈕不會送出");
@@ -552,10 +606,10 @@ describe("SettingsContent", () => {
   it("「別人先改了」時重讀並顯示最新的", async () => {
     const load = vi.fn().mockResolvedValueOnce(settings()).mockResolvedValue(settings({ parallel: 9, factory_sha: "sha2" }));
     await render(settings(), async () => ({ ok: false, error: "別人先改了 factory.json，請重新整理後再存" }), load);
-    await typeParallel("4");
+    await typeParallel("5");
     await click(saveBtn());
     expect(load).toHaveBeenCalledTimes(2);
-    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("9");
+    expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("10");
     expect(text()).toContain("別人先改了");
   });
 
@@ -569,7 +623,7 @@ describe("SettingsContent", () => {
 
     it("畫出工人數、模式、各站開關，值等於快照；模式標選取", async () => {
       await render(settings({ gates: named(), cells: { ...all("stop"), review: "auto" }, parallel: 4 }));
-      expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("4");
+      expect((q('input[aria-label="工人數"]') as HTMLInputElement).value).toBe("5");
       expect(document.querySelectorAll(".settings-presets input[type=radio]")).toHaveLength(PRESETS.length);
       expect(document.querySelectorAll("[role=switch]")).toHaveLength(4);
       expect(sw("review").checked).toBe(true);

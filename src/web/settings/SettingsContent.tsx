@@ -6,6 +6,7 @@ import type { EventResult, GateCell, GateSettings, LoadKey } from "../../shared/
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { usePageLoad } from "../load/usePageLoad.ts";
 import { releasedGates } from "../../shared/effective.ts";
+import { RESERVED_WORKERS, totalWorkers } from "../../shared/machines.ts";
 import { sendAction } from "../api.ts";
 import { MachineName } from "../machines/MachineName.tsx";
 import { addressText, useAddresses } from "../machines/useAddresses.ts";
@@ -13,6 +14,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
 import { DecideModeFields } from "./DecideModeFields.tsx";
 import { LoosenDialog } from "./LoosenDialog.tsx";
+import { WorkerTotalTip } from "./WorkerTotalTip.tsx";
 
 const STALE_MARK = "別人先改了";
 
@@ -40,14 +42,22 @@ export async function fetchSettings(): Promise<GateSettings> {
   return (await res.json()) as GateSettings;
 }
 
-export function parseParallel(text: string): { value: number | null; reason: string | null } {
+type Range = { min: number; max: number };
+// 輔機的位子數；主機填的是總數，多算固定留下的那一個（specs/worker-total）。
+const HELPER_RANGE: Range = { min: 1, max: 32 };
+const MAIN_RANGE: Range = { min: HELPER_RANGE.min + RESERVED_WORKERS, max: HELPER_RANGE.max + RESERVED_WORKERS };
+
+export function parseParallel(text: string, { min, max }: Range = HELPER_RANGE): { value: number | null; reason: string | null } {
   const t = text.trim();
-  if (t === "") return { value: null, reason: "請填工人數，1 到 32 的整數" };
-  if (!/^\d+$/.test(t)) return { value: null, reason: "要是 1 到 32 的整數" };
+  if (t === "") return { value: null, reason: `請填工人數，${min} 到 ${max} 的整數` };
+  if (!/^\d+$/.test(t)) return { value: null, reason: `要是 ${min} 到 ${max} 的整數` };
   const n = Number(t);
-  if (n < 1 || n > 32) return { value: null, reason: "要在 1 到 32 之間" };
+  if (n < min || n > max) return { value: null, reason: `要在 ${min} 到 ${max} 之間` };
   return { value: n, reason: null };
 }
+
+// 主機數字框的字：dispatch.parallel 換成總數。沒有原值就空著。
+const totalText = (parallel: number | null): string => String(totalWorkers(parallel) ?? "");
 
 type Save = (body: unknown) => Promise<EventResult>;
 
@@ -151,7 +161,7 @@ export function SettingsContent(props: {
         setSettings(s);
         setLoadError(null);
         if (zone === "all" || zone === "cells") setCells({ ...s.cells });
-        if (zone === "all" || zone === "parallel") setParallelText(s.parallel === null ? "" : String(s.parallel));
+        if (zone === "all" || zone === "parallel") setParallelText(totalText(s.parallel));
         const index = zone === "all" ? null : helperIndex(zone);
         if (zone === "all") setHelperTexts({});
         else if (index !== null) setHelperTexts(({ [index]: _saved, ...rest }) => rest);
@@ -179,7 +189,7 @@ export function SettingsContent(props: {
     setSettings(s);
     setLoadError(null);
     setCells({ ...s.cells });
-    setParallelText(s.parallel === null ? "" : String(s.parallel));
+    setParallelText(totalText(s.parallel));
     setHelperTexts({});
   }, [page.body]);
 
@@ -196,8 +206,8 @@ export function SettingsContent(props: {
   }
 
   const gates = settings.gates;
-  const parallel = parseParallel(parallelText);
-  const original = settings.parallel === null ? "" : String(settings.parallel);
+  const parallel = parseParallel(parallelText, MAIN_RANGE);
+  const original = totalText(settings.parallel);
   const parallelDirty = parallelText.trim() !== original;
   const cellsDirty = gates.some((g) => cells[g.id] !== settings.cells[g.id]);
   const parallelReasonShown = parallelText.trim() !== "" || settings.parallel !== null ? parallel.reason : null;
@@ -224,7 +234,8 @@ export function SettingsContent(props: {
     const index = helperIndex(zone);
     if (zone === "parallel") {
       if (parallel.value === null) return;
-      body = { parallel: parallel.value, sha: settings.factory_sha };
+      // 寫進 factory.json 的是原值，不含固定留下的那一個。
+      body = { parallel: parallel.value - RESERVED_WORKERS, sha: settings.factory_sha };
       label = "儲存同時做幾筆";
     } else if (index !== null) {
       const value = parseParallel(helperTexts[index] ?? "").value;
@@ -303,8 +314,12 @@ export function SettingsContent(props: {
     zone: Zone;
     // 數字框的無障礙名稱。
     label: string;
-    // 左邊畫的東西；沒給就寫 label。
-    shown?: ReactNode;
+    // 左邊寫的名稱與下一行的位址。
+    name: string;
+    address?: string | undefined;
+    // 名稱右邊的圖示。有它時 <label> 只包名稱：圖示放在裡面，點它會把焦點帶到數字框。
+    tip?: ReactNode;
+    range: Range;
     text: string;
     dirty: boolean;
     value: number | null;
@@ -315,7 +330,15 @@ export function SettingsContent(props: {
   }): ReactNode => (
     <div key={row.zone} className={row.zone === "parallel" ? "settings-zone-parallel" : "settings-zone-helper"} data-workers>
       <div className="settings-row settings-parallel-row">
-        <label htmlFor={`settings-${row.zone}-input`} className="settings-row-label">{row.shown ?? row.label}</label>
+        {row.tip === undefined ? (
+          <label htmlFor={`settings-${row.zone}-input`} className="settings-row-label">
+            <MachineName label={row.name} address={row.address} />
+          </label>
+        ) : (
+          <span className="settings-row-label">
+            <MachineName label={<label htmlFor={`settings-${row.zone}-input`}>{row.name}</label>} address={row.address} after={row.tip} />
+          </span>
+        )}
         <span className="settings-parallel-field">
           {row.reason !== null ? <span className="settings-error" role="alert">{row.reason}</span> : null}
           {row.parked === true && !row.dirty ? <span className="settings-parked">不派工</span> : null}
@@ -325,8 +348,8 @@ export function SettingsContent(props: {
             classNames={{ input: "settings-parallel-input" }}
             aria-label={row.label}
             aria-invalid={row.reason !== null}
-            min={row.parked === true ? 0 : 1}
-            max={32}
+            min={row.parked === true ? 0 : row.range.min}
+            max={row.range.max}
             w={72}
             value={row.text}
             readOnly={SHOWCASE}
@@ -355,7 +378,10 @@ export function SettingsContent(props: {
       {workerRow({
         zone: "parallel",
         label: helpers.length === 0 ? "工人數" : "主機的工人數",
-        shown: helpers.length === 0 ? undefined : <MachineName label="主機" address={addressText(addresses, "main")} />,
+        name: helpers.length === 0 ? "工人數" : "主機",
+        address: helpers.length === 0 ? undefined : addressText(addresses, "main"),
+        tip: <WorkerTotalTip total={parallel.value ?? totalWorkers(settings.parallel)} />,
+        range: MAIN_RANGE,
         text: parallelText,
         dirty: parallelDirty,
         value: parallel.value,
@@ -370,7 +396,9 @@ export function SettingsContent(props: {
         return workerRow({
           zone: `helper-${i}`,
           label: `${h.label}的工人數`,
-          shown: <MachineName label={h.label} address={addressText(addresses, `h${i}`)} />,
+          name: h.label,
+          address: addressText(addresses, `h${i}`),
+          range: HELPER_RANGE,
           text,
           dirty,
           value: parsed.value,

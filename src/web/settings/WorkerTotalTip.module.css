@@ -1,0 +1,16 @@
+/* 主機工人數的 info 圖示（原稿 docs/design/worker-total/mock.html 的 .i）。高 20px：不撐高名稱那一行。 */
+.btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--mantine-color-dimmed);
+}
+
+.btn:hover,
+.btn:focus-visible,
+.btn[data-open] {
+  color: var(--mantine-color-text);
+}
