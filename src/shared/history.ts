@@ -14,7 +14,7 @@ export interface HistoryPart {
   at: string;
   text: string;
   ref: HistoryRef;
-  // 留言全文，已轉成一般文字。跟那一行的句子一樣就不帶。
+  // 留言全文：Markdown 原文，已去掉站名註記。跟那一行的句子一樣就不帶。
   body?: string;
 }
 

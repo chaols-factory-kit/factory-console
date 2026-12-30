@@ -72,6 +72,21 @@ describe("手機版文章裡的連結", () => {
     expect(style.minHeight).not.toBe("44px");
   });
 
+  // 任務抽屜不在外殼裡，手機歷史頁靠 data-history-mobile 拿到 44px；展開的全文一樣不撐高。
+  it.each([
+    ["句子裡的任務連結", 'p a[href="#/task/2902"]'],
+    ["表格裡的連結", 'td a[href="#/task/202"]'],
+  ])("手機版任務抽屜的歷史：%s 接在字裡，不撐高", async (_name, selector) => {
+    const host = document.createElement("div");
+    host.setAttribute("data-history-mobile", "true");
+    document.body.append(host);
+    const root = createTestRoot(host);
+    await act(async () => root.render(<Text taskLinks>{MD}</Text>));
+    const style = getComputedStyle(host.querySelector<HTMLElement>(selector)!);
+    expect(style.display).toBe("inline");
+    expect(style.minHeight).not.toBe("44px");
+  });
+
   it("文章以外的連結照舊好按，高 44px", async () => {
     const host = await renderInShell();
     const style = getComputedStyle(host.querySelector<HTMLElement>("a.outside")!);

@@ -11,7 +11,7 @@ import type { DispatchTable } from "../line/table.ts";
 import type { PullCommit, PullInfo, TimelineEvent } from "../source/types.ts";
 import type { CiRunWithJobs } from "./cache.ts";
 import { ciRows } from "./ci.ts";
-import { plainComment } from "./comment.ts";
+import { commentBody } from "./comment.ts";
 import { labelName, replaceCodes } from "./names.ts";
 import { githubRef, type RawRecord } from "./raw.ts";
 import { commentSentence, flat, oneLine } from "./sentence.ts";
@@ -158,7 +158,7 @@ function statusRows(
         text: commentSentence(e.body),
         ref: githubRef(links.comment(e.id)),
         cause,
-        body: plainComment(e.body),
+        body: commentBody(e.body),
         ...(mine && BLOCKED.test(first) ? { extra: true as const } : {}),
       });
     } else if (e.type === "cross-referenced") {
@@ -246,7 +246,7 @@ function decisionRows(groups: { decision: Decision; comments: RawComment[] }[], 
         text: j === 0 ? `${decisionText(d)}${gate}${tail}` : commentSentence(c.body),
         ref: githubRef(hrefOf(c)),
         cause: `decision:${i}`,
-        body: plainComment(c.body),
+        body: commentBody(c.body),
         // 「規格」篩得到併進決定的那幾列。
         ...(d.station === "spec" ? { also: ["spec" as const] } : {}),
         ...(d.who === "owner" ? { answered: true as const } : {}),
@@ -279,7 +279,7 @@ function dispatchRows(task: Task, timeline: TimelineEvent[], account: string | n
       text: `派工停手：${replaceCodes(reason ?? "autopilot 沒有合併這一筆")}`,
       ref: stop ? githubRef(links.comment(stop.id)) : ref,
       cause: statusCause(at),
-      ...(stop ? { body: plainComment(stop.body) } : {}),
+      ...(stop ? { body: commentBody(stop.body) } : {}),
     });
   }
   return rows;

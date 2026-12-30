@@ -9,7 +9,7 @@ export interface RawRecord {
   ref: HistoryRef;
   cause: string;
   run?: number;
-  // 留言全文（plainComment 過的）。有它就是留言那一筆。
+  // 留言全文：Markdown 原文，已去掉站名註記。有它就是留言那一筆。
   body?: string;
   // 平常不列。一行裡每一筆都是，整行才是。
   extra?: true;
