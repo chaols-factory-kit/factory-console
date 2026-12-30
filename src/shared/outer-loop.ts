@@ -152,6 +152,54 @@ export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
 
 export type OuterLoopResponse = { ok: true; view: OuterView } | { ok: false; reason: string };
 
+// 頁首 icon 要的那幾個字。規則見 specs/outer-loop-entry/design.md 第 6 節 A。
+export type OuterTone = "queue" | "station" | "wait" | "error";
+export interface OuterBadge {
+  tone: OuterTone;
+  // 角標：數字、"!" 或沒有。
+  mark: string | null;
+  // 說明字，含「外迴圈：」開頭。
+  text: string;
+}
+// ok: false 是讀不到。ran 是跑過沒有；badge 是 null 就是不畫 icon。
+export type OuterStatus = { ok: true; ran: boolean; badge: OuterBadge | null } | { ok: false };
+
+const badge = (tone: OuterTone, text: string, mark: string | null = null): OuterBadge => ({ tone, mark, text: `外迴圈：${text}` });
+const WORKING = "都決定完了，工人正在改";
+
+function badgeOf(view: OuterView): OuterBadge | null {
+  switch (view.phase) {
+    case "never":
+    case "done":
+    case "nothing":
+    case "closed":
+      return null;
+    case "waiting":
+      return badge("queue", "已經送出，等派工");
+    case "finding":
+      return badge("station", "正在找問題、查原因、分層級");
+    case "deciding":
+      return view.count > 0 ? badge("wait", `還有 ${view.count} 個建議等你決定`, String(view.count)) : badge("station", WORKING);
+    case "applying":
+    case "merging":
+      return badge("station", WORKING);
+    case "different":
+    case "blocked": {
+      // 「選完了」跟 outerWaiting 同一個判法。
+      const picked = view.phase === "different" && view.different.length > 0 && view.different.every((k) => view.picks[k] !== undefined);
+      if (view.choice !== null || picked) return badge("station", "已經送出你的選擇，等派工");
+      return badge("wait", view.phase === "different" ? "工人改的跟建議不一樣，等你看" : "工人停下來了，等你看", "!");
+    }
+    case "failed":
+      // station 對過六站的名單；狀態檔的 stopped_at 不直接放進回應。
+      return badge("error", `停在「${view.station ?? "—"}」`, "!");
+  }
+}
+
+export function outerStatus(view: OuterView): OuterStatus {
+  return { ok: true, ran: view.phase !== "never", badge: badgeOf(view) };
+}
+
 // GET /api/outer-loop/sources?issue=&problem=&from=&take=：一個問題的來源，點開才查。
 export interface ResolvedSource {
   task: number | null;

@@ -2,22 +2,22 @@
 
 順序：1 → 2 → 3。介面、判斷表與檔案清單見 `design.md`。畫面照原稿 `docs/design/outer-loop-entry/`，效力是必須遵循。先讀它的 `README.md`。
 
-- [ ] 1. 外迴圈狀況
+- [x] 1. 外迴圈狀況
   - _Depends: none_
-- [ ] 1.1 從畫面資料算出 icon 的狀況
+- [x] 1.1 從畫面資料算出 icon 的狀況
   - `src/shared/outer-loop.ts` 加型別 `OuterStatus` 與純函式 `outerStatus`，照 `design.md` 第 6 節 A 的判斷表
   - 說明字照 `requirements.md` Requirement 4 底下那張表
   - 可觀察完成狀態：`outerStatus` 的表格測試通過。每一種 `phase` 各一列，另有：建議等廠主決定 2 個時角標是 `2`；`deciding` 而沒有等決定的建議是藍色；`different` 與 `blocked` 選完與沒選完各一列；失敗的站名認不得時說明字寫「—」；`never` 的 `ran` 是 `false`，其他是 `true`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 3.10, 5.3_
   - _Boundary: 外迴圈狀況_
-- [ ] 1.2 讀狀況的共用程式
+- [x] 1.2 讀狀況的共用程式
   - 新增 `src/server/outer/status.ts`：`createOuterStatus` 與 `outerViewOf`，照 `design.md` 第 6 節 A
   - `src/server/routes/outer.ts` 改用同一支 `outerViewOf`，回應不變
   - 狀態檔照舊走 `src/server/outer/state.ts` 讀
   - 可觀察完成狀態：測試看得到：同一時間兩次 `shared.listOpenTasks()` 只讀一次；1 秒內再叫回複本，超過就重讀；讀失敗不記住；清單丟例外與狀態檔壞掉時 `status()` 各回 `{ ok: false }`，不丟例外；剛啟動、清單裡還沒有的那一筆算得到灰色。`/api/outer-loop` 既有的測試不改而通過
   - _Requirements: 3.8, 3.10, 3.12, 3.13_
   - _Boundary: 外迴圈狀況_
-- [ ] 1.3 通知那一支帶上狀況
+- [x] 1.3 通知那一支帶上狀況
   - `src/shared/notify-watch.ts` 加選填欄位 `outer` 與型別 `OuterOnlyResponse`
   - `src/server/routes/notify-watch.ts`：回應帶 `outer`，認 `?only=outer`。背景重讀任務改用 `shared`，跟 `status()` 同時發
   - `src/server/app.ts`：`createStartedOuter` 提前建，傳給通知那一支與外迴圈路由

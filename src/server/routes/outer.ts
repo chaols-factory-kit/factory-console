@@ -1,12 +1,13 @@
 import { join } from "node:path";
 import type { Hono } from "hono";
-import { buildOuterView, OUTER_LABEL, parseOuterState, type OuterLoopResponse, type OuterSourcesResponse, type OuterTaskRef, type OuterView } from "../../shared/outer-loop.ts";
+import { OUTER_LABEL, parseOuterState, type OuterLoopResponse, type OuterSourcesResponse, type OuterTaskRef, type OuterView } from "../../shared/outer-loop.ts";
 import type { Source } from "../config.ts";
 import { maskSecrets } from "../docker/mask.ts";
 import { createTypicalCache, type TypicalStats } from "../local/typical-cache.ts";
 import { resolveSources, type SourceRounds } from "../outer/sources.ts";
 import type { StartedOuter } from "../outer/started.ts";
-import { readOuterState, readOuterStates } from "../outer/state.ts";
+import { readOuterState } from "../outer/state.ts";
+import { outerViewOf } from "../outer/status.ts";
 import { readStoredRound, ROUND_LIMITS } from "../runs/round-at.ts";
 import { defaultReadTail, runNames, runsIn, type ReadTail } from "../runs/run-logs.ts";
 import { readSeedRound } from "../runs/run-record-seed.ts";
@@ -103,9 +104,7 @@ export function registerOuterRoutes(app: Hono, opts: OuterRouteOptions): void {
     } catch (e) {
       return failed(e instanceof Error ? e.message : String(e));
     }
-    const files = opts.dir === undefined ? { ok: true as const, states: [] } : readOuterStates(opts.dir);
-    if (!files.ok) return files;
-    const built = buildOuterView({ open, states: files.states });
+    const built = outerViewOf(open, opts.dir);
     if (!built.ok) return built;
     const { view } = built;
     // 先拿原本的分支名去找，找完才遮。
