@@ -42,6 +42,8 @@ import { registerQuotaRoutes } from "./routes/quota.ts";
 import type { QuotaTracker } from "./source/quota.ts";
 import { registerStandingRoutes } from "./routes/standing.ts";
 import { registerMachineRoutes } from "./routes/machines.ts";
+import { registerAddressRoutes } from "./routes/addresses.ts";
+import type { AddressReader } from "./local/addresses.ts";
 import type { MachineSampler } from "./local/machine-sampler.ts";
 import type { MachineFiles } from "./local/machines.ts";
 import type { TypicalStats } from "./local/typical-cache.ts";
@@ -94,6 +96,8 @@ export interface AppOptions {
   standing?: { runningFile: string; traceDir: string; configFile?: string };
   // 每一台機器的狀況要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當成單台。
   machineFiles?: MachineFiles;
+  // 每一台機器位址的讀取器。由 main.ts 在 github 模式注入；沒給就沒有位址可回。
+  addresses?: AddressReader;
   // 派工暫停要讀的三個檔案。由 main.ts 注入（seed 模式指到 seed/）；沒給就當沒有暫停。
   haltFiles?: HaltFiles;
   // 各站平常的快取實例。main.ts 注入，startServer 起好後預熱它；沒給就由路由自己建，不預熱。
@@ -324,6 +328,12 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.machineFiles ? { files: opts.machineFiles } : {}),
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(visible ? { visibleTasks: visible } : {}),
+  });
+  // 每一台機器的位址：唯讀。回應只有 IPv4 或 null；預覽只讀 seed/addresses/。
+  registerAddressRoutes(app, {
+    source: opts.source,
+    ...(opts.addresses ? { addresses: opts.addresses } : {}),
+    ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
   });
   // 派工暫停：只讀主機上的三個檔案，不依賴 reader，不打 GitHub。
   registerDispatchHaltRoutes(app, {

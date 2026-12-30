@@ -1577,6 +1577,26 @@ describe("seed-verify", () => {
       }));
   }
 
+  // machine-address 1.3：預覽的假位址。
+  const addressCases = [
+    ["少一份", (dir) => drop(dir, "addresses/long.json"), "seed/addresses/long.json 讀不到或不是合法的 JSON"],
+    ["少一台", (dir) => edit(dir, "addresses/default.json", ({ addresses: { h1: _h1, ...rest } }) => ({ addresses: rest })), "seed/addresses/default.json 的 addresses 要有 main、h0、h1"],
+    ["default 有讀不到的", (dir) => edit(dir, "addresses/default.json", (d) => ({ addresses: { ...d.addresses, h1: null } })), "seed/addresses/default.json：每一台都要有位址"],
+    ["fail 的第一台輔機有位址", (dir) => put(dir, "addresses/fail.json", read(dir, "addresses/default.json")), "seed/addresses/fail.json：只有 h0 是 null"],
+    ["fail-main 的主機有位址", (dir) => put(dir, "addresses/fail-main.json", read(dir, "addresses/default.json")), "seed/addresses/fail-main.json：只有 main 是 null"],
+    ["long 不是最長的位址", (dir) => put(dir, "addresses/long.json", read(dir, "addresses/default.json")), "seed/addresses/long.json：全部要是 255.255.255.255"],
+    ["不是假位址", (dir) => edit(dir, "addresses/default.json", (d) => ({ addresses: { ...d.addresses, h0: "192.168.1.7" } })), "seed/addresses/default.json：只能用文件保留位址"],
+  ];
+  for (const [name, mutate, message] of addressCases) {
+    it(`machine-address：假位址${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(message);
+      }));
+  }
+
   // page-opens 2.3：預覽的開頁次數。
   const opens = (fn) => (dir) => edit(dir, "page-opens.json", (d) => (fn(d), d));
   const pageOpensCases = [

@@ -20,6 +20,12 @@ export interface MachinesResponse {
   tasks: { task: number; machine: string }[]; // 只列在輔機跑的
 }
 
+// GET /api/machines/addresses（specs/machine-address design 第 6 節 B1）。
+// 值只有 IPv4 或 null（讀不到）。沒有錯誤訊息欄：ssh 的錯誤訊息帶帳號與機器名稱。
+export interface AddressesResponse {
+  addresses: Record<string, string | null>; // 鍵同 MachineRow.key
+}
+
 // A、B…Z、AA、AB…
 function letters(index: number): string {
   const head = index >= 26 ? letters(Math.floor(index / 26) - 1) : "";
