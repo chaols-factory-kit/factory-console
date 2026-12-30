@@ -255,13 +255,13 @@ describe("手機任務頁：收合區塊與子任務、決定", () => {
 });
 
 describe("手機任務頁：只讀", () => {
-  it("button 只有頂端狀態那一行、步驟、決定；沒有 form、textarea、input；不 import 動作紀錄與 log", async () => {
+  it("button 只有頂端狀態那一行與決定模式、步驟、決定；沒有 form、textarea、input；不 import 動作紀錄與 log", async () => {
     const task = mk(5, { decisions: [{ station: "verify", at: "2026-01-02T03:04:05Z", what: "問", result: "合併了", who: "owner" }] });
     const host = await render(<MobileTask {...props({ task })} />);
     expect(host.querySelector("form, textarea, input, select")).toBeNull();
-    // 展開的那一站是電腦版同一個元件，裡面的說明按鈕不算；其餘的 button 只有狀態那一行、步驟、決定。
+    // 展開的那一站是電腦版同一個元件，裡面的說明按鈕不算；其餘的 button 只有狀態那一行、決定模式、步驟、決定。
     const parts = new Set([...host.querySelectorAll("button")].filter((b) => b.closest(".m-step-content") === null).map((b) => b.getAttribute("data-part")));
-    expect([...parts].sort()).toEqual(["decision", "status", "step"]);
+    expect([...parts].sort()).toEqual(["decision", "gate-mode", "status", "step"]);
     const src = readFileSync("src/web/mobile/MobileTask.tsx", "utf8");
     for (const name of ["StationTabs", "Ask", "ActionDock", "ContainerLog"]) expect(src, name).not.toMatch(new RegExp(`import[^\\n]*\\b${name}\\b`));
   });

@@ -401,7 +401,7 @@
   right: 0;
   z-index: 300;
   box-sizing: border-box;
-  width: 400px;
+  width: var(--settings-popover-width);
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 80px);
   display: flex;
@@ -1237,6 +1237,8 @@
 /* 產品產線圖的顏色。六個變數，亮暗各一組。
    亮是預設，暗在 Mantine 設在根元素上的屬性底下。 */
 :root {
+  /* 任務頁的決定模式視窗跟設定選單一樣寬，兩邊讀同一個值。 */
+  --settings-popover-width: 400px;
   --line-visited: #267a35;
   --line-current: #1971c2;
   --line-unvisited: #e9ecef;

@@ -16,13 +16,15 @@ import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { AdviceLine } from "../task/AdviceLine.tsx";
 import { CrumbTitle } from "../task/CrumbTitle.tsx";
 import { Moved } from "../task/Moved.tsx";
+import { useGateMode } from "../task/gate-mode/useGateMode.tsx";
 import { CI_NAME, PR_STATE_NAME, shownPull } from "../task/pullFacts.ts";
 import { kindText, resolve, useSpecRefs, type SpecRef } from "./MobileHome.tsx";
 import { MobileStuckNote } from "./MobileStuckNote.tsx";
 
 const mobileHref = (n: number): string => `#/m/task/${n}`;
 
-// 手機任務頁頂端（specs/mobile-task-page-subtract 的 A）。只讀：唯一的 button 是狀態那一行，按了只換展開哪一站。
+// 手機任務頁頂端（specs/mobile-task-page-subtract 的 A）。不送任何東西：狀態那一行按了只換展開哪一站，
+// 「決定模式」按了只展開看的視窗。
 // 標題是別人寫的字，一律當文字節點放。
 
 function KindRow({ task }: { task: Task }): ReactNode {
@@ -140,6 +142,7 @@ export function MobileTaskHead({
   const pull = shownPull(task);
   // 規格關卡要對規格清單；頁面沒給清單（手機分支進頁不讀）就在這一格掛上時才讀一次。
   const needsSpecs = specs.length === 0 && task.line.waiting_items.some((i) => i.kind === "spec-gate");
+  const gateMode = useGateMode({ task, tasks, relation, relations, layout: "inline" });
   return (
     <header className="m-task-head" data-part="task-head" aria-label="頂端">
       <h2 className="m-task-title">
@@ -183,12 +186,17 @@ export function MobileTaskHead({
           <span className="chip">{HANDLING_NAME[handling]}</span>
           {stopped === null ? null : <span className="chip">{stoppedKindName(stopped)}</span>}
         </dd>
+        <dt data-row="gate-mode">決定模式</dt>
+        <dd data-row="gate-mode" data-gate-mode>
+          {gateMode.value}
+        </dd>
         <PullRows task={task} repo={repo} />
         <dt>被擋住</dt>
         <dd>
           <BlockedByRow relation={relation} />
         </dd>
       </dl>
+      {gateMode.panel}
       {pull === undefined ? null : <MobileStuckNote task={task} pull={pull} />}
     </header>
   );

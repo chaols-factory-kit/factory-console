@@ -19,6 +19,7 @@ import { SeverityTag } from "./tags/SeverityTag.tsx";
 import { kindTag } from "./tags/tagTable.ts";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
+import { useGateMode } from "./gate-mode/useGateMode.tsx";
 import { CI_NAME, PR_STATE_NAME, shownPull } from "./pullFacts.ts";
 import { TagHelp } from "./TagHelp.tsx";
 import type { TagHelpKey } from "./tagHelp.ts";
@@ -95,6 +96,20 @@ function FactRow({ rowKey, label, children }: { rowKey: string; label: string; c
   );
 }
 
+// 「決定模式」那一列：值與來源字在同一格，視窗浮在這一列下面。
+function GateModeRow(props: Omit<Parameters<typeof useGateMode>[0], "layout">): ReactNode {
+  const { value, panel } = useGateMode({ ...props, layout: "popover" });
+  return (
+    <div className="info-row" data-row="gate-mode">
+      <dt className="info-muted">決定模式</dt>
+      <dd data-gate-mode>
+        {value}
+      </dd>
+      {panel}
+    </div>
+  );
+}
+
 function Block({ name, title, children }: { name: string; title: string; children: ReactNode }): ReactNode {
   return (
     <section data-info={name} aria-label={title}>
@@ -158,6 +173,7 @@ export function InfoRail({
             {help("who", [HANDLING_NAME[handling]], <Tag>{HANDLING_NAME[handling]}</Tag>)}
             {stopped === null ? null : <Tag>{stoppedKindName(stopped)}</Tag>}
           </FactRow>
+          <GateModeRow task={task} tasks={tasks} relation={relation} relations={relations} />
           <FactRow rowKey="pr" label="PR">
             {pull === undefined ? (
               <span className="info-none">還沒有</span>
