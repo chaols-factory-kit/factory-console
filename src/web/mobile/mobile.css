@@ -1102,13 +1102,15 @@ button.m-status-card {
 /* PR、CI、commit 三列（specs/pr-row）：PR 編號與 commit 可點範圍 44px。 */
 .m-task-facts [data-row="pr"],
 .m-task-facts [data-row="sha"],
-.m-task-facts [data-row="who"] {
+.m-task-facts [data-row="who"],
+.m-task-facts [data-row="gate-mode"] {
   align-self: center;
 }
 
-/* 「誰處理」的值與停下來的原因（specs/mobile-task-info）跟 PR 那一列同一種排法。 */
+/* 「誰處理」的值與停下來的原因（specs/mobile-task-info）、「決定模式」的值與來源，跟 PR 那一列同一種排法。 */
 .m-task-facts dd[data-row="pr"],
-.m-task-facts dd[data-row="who"] {
+.m-task-facts dd[data-row="who"],
+.m-task-facts dd[data-row="gate-mode"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -327,7 +327,8 @@ describe("步驟列", () => {
 
   it("被選著的按鈕 aria-current 並加粗；按鈕沒有 aria-expanded", async () => {
     const host = await render(<MobileTask {...props(onImplement(5))} />);
-    expect(host.querySelector("[aria-expanded]")).toBeNull();
+    // 整頁唯一會展開東西的是頂端的「決定模式」。
+    expect([...host.querySelectorAll("[aria-expanded]")].map((e) => e.getAttribute("data-part"))).toEqual(["gate-mode"]);
     const css = readFileSync("src/web/mobile/mobile.css", "utf8");
     expect(css).toMatch(/\.m-step-btn\[aria-current="true"\] \.line-tab-label\s*\{[^}]*font-weight:\s*700/);
   });

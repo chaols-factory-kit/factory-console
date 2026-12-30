@@ -1,0 +1,94 @@
+/* 任務頁的決定模式。原稿：docs/design/task-decide-mode/mock.html。顏色用 Mantine 變數，淺色深色自己跟。 */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.trigger[data-layout="inline"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sourceText {
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+/* 電腦版：浮在那一列下面，跟設定選單一樣寬，往左蓋到一點中間欄。 */
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  width: var(--settings-popover-width);
+  max-width: calc(100vw - 32px);
+  padding: 4px 12px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  overflow-wrap: normal;
+}
+/* 窄視窗的右欄是抽屜：超出它的部分會被切掉，改成跟那一列一樣寬。 */
+@container (max-width: 900px) {
+  .popover {
+    width: 100%;
+  }
+}
+.inline {
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+.source {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.tip {
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--mantine-color-default-hover);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tip[data-warn] {
+  background: var(--mantine-color-orange-light);
+  color: var(--mantine-color-orange-light-color);
+}
+.waiting {
+  color: var(--mantine-color-anchor);
+  font-weight: 600;
+}
+/* 過了的關卡整列變淡。 */
+.popover :global([data-gate]:has([data-gate-state])),
+.inline :global([data-gate]:has([data-gate-state])) {
+  color: var(--mantine-color-dimmed);
+}
+/* 這一步只能看，控制項是停用的。值要讀得到：Mantine 停用時只換底色不換字色，
+   打開的開關會變成淺灰底白字，分段按鈕的字也淡到看不清。照原稿的實色畫。 */
+.popover :global(.settings-switch input:disabled:checked + .settings-switch-track),
+.inline :global(.settings-switch input:disabled:checked + .settings-switch-track) {
+  --switch-bg: var(--switch-color);
+}
+.popover :global(.mantine-SegmentedControl-label[data-disabled]),
+.inline :global(.mantine-SegmentedControl-label[data-disabled]) {
+  color: var(--mantine-color-text);
+}
+/* 手機：能點的地方高 44px 以上。 */
+.inline :global(.mantine-SegmentedControl-label) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.inline :global([data-gate]) {
+  min-height: 44px;
+}
+.inline :global(.help-button) {
+  min-width: 44px;
+  min-height: 44px;
+}

@@ -117,11 +117,11 @@ describe("手機任務頁頂端", () => {
     expect(head(host).textContent).toContain(long);
   });
 
-  it("五行小字清單：沒有值的四行各寫各的", async () => {
+  it("六行小字清單：沒有值的四行各寫各的", async () => {
     const task = mk(5, { severity: { level: null, labels: [], conflict: false } });
     const host = await render(<MobileTask {...props({ task })} />);
     const facts = head(host).querySelector("dl")!;
-    expect(facts.querySelectorAll("dt")).toHaveLength(5);
+    expect(facts.querySelectorAll("dt")).toHaveLength(6);
     const t = facts.textContent!;
     expect(t).toContain("還沒分級");
     expect(t).toContain("還沒分類");
@@ -153,7 +153,7 @@ describe("手機任務頁頂端", () => {
 
     it("有 PR：三列在原本 PR 那一列的位置，其他列照舊", async () => {
       const dl = await show([pr(12)]);
-      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "PR", "CI", "commit", "被擋住"]);
+      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "決定模式", "PR", "CI", "commit", "被擋住"]);
       for (const row of ["pr", "ci", "sha"]) expect(dl.querySelector(`dt[data-row="${row}"]`)).not.toBeNull();
       expect(cell(dl, "pr")!.textContent).toBe("#12開著");
       expect(chips(dl, "pr")).toEqual(["開著"]);
@@ -213,7 +213,7 @@ describe("手機任務頁頂端", () => {
     it("沒有 PR：PR 列寫「還沒有 PR」，沒有 CI 與 commit 兩列", async () => {
       const dl = await show([]);
       expect(cell(dl, "pr")!.textContent).toBe("還沒有 PR");
-      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "PR", "被擋住"]);
+      expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "決定模式", "PR", "被擋住"]);
     });
 
     it("mobile.css：「看 diff」、PR 與 commit 連結高 44px", () => {
@@ -326,21 +326,24 @@ describe("手機任務頁頂端", () => {
   it("讀不到而退回舊資料才有提示，平常沒有；提醒裡沒有會送出的按鈕", async () => {
     const cached = await render(<MobileTask {...props({ task: mk(5, { cached_at: "2026-01-10T09:10:00Z" }) })} />);
     expect(head(cached).textContent).toContain("GitHub 讀不到，這是 20 分鐘前的資料");
-    expect(head(cached).querySelectorAll("button")).toHaveLength(1);
+    expect([...head(cached).querySelectorAll("button")].map((b) => b.getAttribute("data-part"))).toEqual(["status", "gate-mode"]);
     const fresh = await render(<MobileTask {...props()} />);
     expect(head(fresh).textContent).not.toContain("分鐘前");
   });
 
-  it("頂端只有狀態那一行是 button，而且不送出任何東西", async () => {
+  it("頂端的 button 只有狀態那一行與決定模式，而且不送出任何東西", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const host = await render(<MobileTask {...props()} />);
     const buttons = [...head(host).querySelectorAll("button")];
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0]!.getAttribute("type")).toBe("button");
+    expect(buttons.map((b) => b.getAttribute("data-part"))).toEqual(["status", "gate-mode"]);
+    expect(buttons.map((b) => b.getAttribute("type"))).toEqual(["button", "button"]);
     const before = fetchMock.mock.calls.length;
     await act(async () => buttons[0]!.click());
     expect(fetchMock.mock.calls.length).toBe(before);
+    // 決定模式只讀一次關卡狀態：GET，沒有帶任何內容。
+    await act(async () => buttons[1]!.click());
+    expect(fetchMock.mock.calls.slice(before)).toEqual([["/api/tasks/5/gate-state"]]);
   });
 
   it("請求預算：開著的任務進頁只讀 1 次歷史", async () => {
