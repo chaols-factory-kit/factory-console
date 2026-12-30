@@ -64,15 +64,15 @@ describe("MobilePageOpens", () => {
     expect(el.querySelector("h2")!.textContent).toBe("每一頁被打開幾次");
     expect(page(el).getAttribute("aria-labelledby")).toBe(el.querySelector("h2")!.id);
     const all = text(el);
-    const at = ["每一頁被打開幾次", "過去 7 天", "14 種頁這週沒有打開過", "任務頁", PAGE_OPENS_NOTE].map((s) => all.indexOf(s));
+    const at = ["每一頁被打開幾次", "過去 7 天", "15 種頁這週沒有打開過", "任務頁", PAGE_OPENS_NOTE].map((s) => all.indexOf(s));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
-  it("表直接攤開 16 列：沒有長條、沒有收起鈕、沒有另列沒打開過的頁名", async () => {
+  it("表直接攤開 17 列：沒有長條、沒有收起鈕、沒有另列沒打開過的頁名", async () => {
     const { el } = await mount(resp(SOME));
     expect([...el.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["頁", "電腦", "手機"]);
-    expect(rows(el)).toHaveLength(16);
+    expect(rows(el)).toHaveLength(17);
     expect(rows(el)[0]).toEqual(["任務頁", "203", "97"]);
     expect(rows(el)[2]).toEqual(["前情知識", "2", "0"]);
     expect(el.querySelector(`.${css.bar}`)).toBeNull();
@@ -104,7 +104,7 @@ describe("MobilePageOpens", () => {
   it("紀錄不滿 7 天：原本的內容，加一行從什麼時候開始記", async () => {
     const since = "2026-12-27T01:20:00Z";
     const { el } = await mount(resp(SOME, since));
-    expect(rows(el)).toHaveLength(16);
+    expect(rows(el)).toHaveLength(17);
     expect(text(el)).toContain(`${fullTime(since)} 開始記，還不滿 7 天`);
   });
 

@@ -1,0 +1,170 @@
+/* 與腳手架差異頁。尺寸照 docs/design/factory-outer-loop/mock.html。顏色只用主題變數。 */
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+/* 電腦版的路徑由外殼畫在這一頁外面：寬螢幕時跟置中的內容左緣對齊。 */
+:global(.shell-main) > nav:has(+ .page) {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+/* 手機外殼把連結撐成 44px 高：麵包屑各段要置中，純文字那一段才不會貼在上緣。 */
+.page nav ol {
+  align-items: center;
+}
+.title {
+  margin: 2px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.sub {
+  margin: 0 0 14px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.note {
+  margin: 0 0 14px;
+}
+.card {
+  margin: 0 0 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+}
+.empty {
+  padding: 26px 20px;
+}
+.emptyTitle {
+  font-size: 18px;
+}
+.empty .sub {
+  margin-top: 4px;
+}
+.heading {
+  margin: 6px 0 8px;
+  font-size: 20px;
+  line-height: 1.45;
+}
+/* 按鈕是 Mantine 的 UnstyledButton，多一層選擇器才蓋得過它的預設。 */
+.card .row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  padding: 11px 0;
+  border-top: 1px solid var(--mantine-color-default-border);
+  font: inherit;
+  text-align: left;
+}
+.mark {
+  color: var(--mantine-color-dimmed);
+}
+.row[aria-expanded="true"] .mark {
+  width: 10px;
+  transform: rotate(90deg);
+}
+.head {
+  min-width: 0;
+}
+.name {
+  display: block;
+  font-weight: 500;
+}
+.row[aria-expanded="true"] .name,
+.released .name {
+  font-weight: 700;
+}
+.stations {
+  color: var(--mantine-color-dimmed);
+  font-size: 13px;
+}
+.tag {
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 99px;
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.detail {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0 0 14px 22px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--mantine-color-default-hover);
+}
+.detail dt {
+  color: var(--mantine-color-dimmed);
+}
+.detail dd {
+  margin: 0;
+}
+.missing {
+  grid-column: 1 / -1;
+  color: var(--mantine-color-dimmed);
+}
+.checks {
+  --list-lh: 1.9;
+  margin: 8px 0;
+}
+.checkMark {
+  display: inline-block;
+  width: 20px;
+}
+.reasons {
+  margin: 0 0 4px;
+  padding-left: 20px;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+/* 兩個類別：才贏得過手機外殼的 .m-shell button（靠左排）。 */
+.buttons button,
+.buttons a {
+  justify-content: center;
+  min-width: 9em;
+  min-height: 44px;
+  font-size: 16px;
+}
+.dialog {
+  overflow-wrap: anywhere;
+}
+.lead {
+  margin: 0 0 12px;
+}
+.released {
+  padding-top: 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.gates {
+  margin: 2px 0 8px;
+}
+.released .detail {
+  margin-left: 0;
+}
+@media (max-width: 700px) {
+  .card {
+    padding: 14px;
+  }
+  /* 改前、改後上下排。 */
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-left: 0;
+  }
+  .detail dd {
+    margin-bottom: 8px;
+  }
+  .buttons button,
+  .buttons a {
+    flex: 1;
+  }
+}

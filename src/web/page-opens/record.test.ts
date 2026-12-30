@@ -32,6 +32,8 @@ const TABLE: [string, string | null, string | null][] = [
   ["#/m/outer-loop-log", "factory-log", "line"],
   ["#/outer-loop", "waiting", "outer-loop"],
   ["#/m/outer-loop", "outer-loop", "line"],
+  ["#/scaffold-diff", "waiting", "scaffold-diff"],
+  ["#/m/scaffold-diff", "scaffold-diff", "line"],
   ["#/m/more", "more", "line"],
   ["#/m/new-task", "new-task", "line"],
   ["#/m/dispatch", "dispatch", "line"],

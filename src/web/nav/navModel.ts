@@ -56,6 +56,10 @@ export function navModel(route: Route, _tasks: readonly unknown[] = []): NavView
     // 手機的麵包屑由頁面自己畫。
     case "m-factory-log":
       return { current: "specs", crumbs: [] };
+    case "scaffold-diff":
+      return { current: "specs", crumbs: [HOME, OUTER_LOOP, { label: "與腳手架差異", href: null }] };
+    case "m-scaffold-diff":
+      return { current: "specs", crumbs: [] };
     case "outer-loop":
       return { current: "home", crumbs: [HOME, { label: "工廠外迴圈", href: null }] };
     case "m-outer-loop":
