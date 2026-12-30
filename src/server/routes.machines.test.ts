@@ -46,10 +46,10 @@ const brief = (r: MachinesResponse) => r.machines.map((m) => [m.label, m.state, 
 const EMPTY = { machines: [], tasks: [] };
 
 describe("GET /api/machines：預覽情境", () => {
-  it("two：主機 4 筆、輔機 2 筆，各 4 個位子，輔機含 #2393", async () => {
+  it("two：主機 4 筆、輔機 2 筆，主機上限 5、輔機 4，輔機含 #2393", async () => {
     const r = await scenario("two");
     expect(brief(r)).toEqual([
-      ["主機", "ok", 4, 4],
+      ["主機", "ok", 4, 5],
       ["輔機", "ok", 2, 4],
     ]);
     expect(r.tasks).toHaveLength(2);
@@ -65,7 +65,7 @@ describe("GET /api/machines：預覽情境", () => {
 
   it("three：三台都正常", async () => {
     expect(brief(await scenario("three"))).toEqual([
-      ["主機", "ok", 4, 4],
+      ["主機", "ok", 4, 5],
       ["輔機 A", "ok", 1, 4],
       ["輔機 B", "ok", 1, 4],
     ]);
@@ -77,14 +77,14 @@ describe("GET /api/machines：預覽情境", () => {
 
   it("loading：輔機還沒問到第一次，主機 4 筆、輔機 0 筆", async () => {
     expect(brief(await scenario("loading", FOUR))).toEqual([
-      ["主機", "ok", 4, 4],
+      ["主機", "ok", 4, 5],
       ["輔機", "loading", 0, 4],
     ]);
   });
 
   it("unreadable：狀況檔是壞的", async () => {
     expect(brief(await scenario("unreadable"))).toEqual([
-      ["主機", "ok", 4, 4],
+      ["主機", "ok", 4, 5],
       ["輔機", "unreadable", 2, 4],
     ]);
   });
@@ -96,9 +96,19 @@ describe("GET /api/machines：預覽情境", () => {
 
   it("parked：位子 0，主機 4 筆、輔機 0 筆", async () => {
     expect(brief(await scenario("parked", FOUR))).toEqual([
-      ["主機", "ok", 4, 4],
+      ["主機", "ok", 4, 5],
       ["輔機", "ok", 0, 0],
     ]);
+  });
+
+  it("full：主機跑 5、上限 5，輔機跑 1、上限 1", async () => {
+    const r = await scenario("full");
+    expect(brief(r)).toEqual([
+      ["主機", "ok", 5, 5],
+      ["輔機", "ok", 1, 1],
+    ]);
+    expect(r.tasks).toEqual([{ task: 2393, machine: "h0" }]);
+    expect(JSON.stringify(r)).not.toContain("zz-");
   });
 
   it("每一個情境的回應都沒有替身的機器名稱、ssh、reason", async () => {
@@ -162,7 +172,7 @@ describe("GET /api/machines：github 模式", () => {
 
   it("讀本機的三個檔案", async () => {
     expect(brief(await get("", github()))).toEqual([
-      ["主機", "ok", 0, 2],
+      ["主機", "ok", 0, 3],
       ["輔機", "ok", 0, 3],
     ]);
   });

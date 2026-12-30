@@ -119,9 +119,10 @@ describe("進行中大卡", () => {
     expect(css).toMatch(/\.lost\s*\{[^}]*color:\s*var\(--card-red\)/);
   });
 
-  it("CONTEXT.md 的「進行中」說明多了上限那一句", () => {
+  it("CONTEXT.md 的「進行中」說明寫上限是各台加總，沒有不占位子那半句", () => {
     const context = readFileSync(join(import.meta.dirname, "..", "..", "..", "CONTEXT.md"), "utf8");
     const section = /#### 進行中\n([\s\S]*?)\n#### /.exec(context)![1]!;
-    expect(section).toContain("有輔機時，上限是各台位子數加總；主機另有一個不占位子的工人，所以筆數可能超過上限。");
+    expect(section).toContain("有輔機時，上限是各台位子數加總。");
+    expect(section).not.toContain("不占位子");
   });
 });

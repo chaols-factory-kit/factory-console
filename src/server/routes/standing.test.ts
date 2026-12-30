@@ -201,14 +201,16 @@ describe("快取", () => {
 });
 
 describe("standingDirs（main.ts 注入的路徑）", () => {
-  it("seed 模式讀 seed/dispatch-running.json 與 seed/traces，不碰 .factory", () => {
-    const d = standingDirs({ source: "seed", local_path: "/factory" }, "/console");
+  it("seed 模式讀 seed/ 底下的 dispatch-running.json、traces、factory.json，不碰 .factory", () => {
+    // 假的工廠路徑不叫 /factory：seed/factory.json 本身就含那幾個字。
+    const d = standingDirs({ source: "seed", local_path: "/zz-local" }, "/console");
     expect(d).toEqual({
       runningFile: join("/console", "seed", "dispatch-running.json"),
       traceDir: join("/console", "seed", "traces"),
+      configFile: join("/console", "seed", "factory.json"),
     });
     expect(JSON.stringify(d)).not.toContain(".factory");
-    expect(JSON.stringify(d)).not.toContain("/factory");
+    expect(JSON.stringify(d)).not.toContain("/zz-local");
   });
   it("github 模式讀 local_path 底下 .factory 的 dispatch-running.json 與 traces", () => {
     expect(standingDirs({ source: "github", local_path: "/factory" }, "/console")).toEqual({

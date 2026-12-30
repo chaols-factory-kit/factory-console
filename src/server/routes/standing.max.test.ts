@@ -50,8 +50,13 @@ describe("/api/standing/runs 的 max（#641）", () => {
     }
   });
 
-  it("github 模式讀工廠的 factory.json；seed 模式不讀", () => {
+  it("github 模式讀工廠的 factory.json；seed 模式讀 seed/factory.json", () => {
     expect(standingDirs({ source: "github", local_path: "/x" }, "/r").configFile).toBe("/x/.factory/factory.json");
-    expect(standingDirs({ source: "seed", local_path: "/x" }, "/r").configFile).toBeUndefined();
+    expect(standingDirs({ source: "seed", local_path: "/x" }, "/r").configFile).toBe("/r/seed/factory.json");
+  });
+
+  it("預覽沒有輔機時也寫得出上限：seed 的 parallel 4 回 5（specs/worker-total）", async () => {
+    const seed = standingDirs({ source: "seed", local_path: "/x" }, join(import.meta.dirname, "..", "..", ".."));
+    expect((await get(seed.configFile)).max).toBe(5);
   });
 });

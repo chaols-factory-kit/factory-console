@@ -2,22 +2,23 @@
 
 順序：第 1 項先做，第 2 項等它。
 
-- [ ] 1. 上限用總數
+- [x] 1. 上限用總數
   - _Depends: none_
-- [ ] 1.1 三個讀取介面回總數
+- [x] 1.1 三個讀取介面回總數
   - 在 `src/shared/machines.ts` 加 `RESERVED_WORKERS` 與 `totalWorkers`。
   - `/api/usage` 的 `workers.limit` 與 `/api/machines` 主機的 `slots` 回總數；`/api/standing/runs` 改用同一個函式。
   - 更新 `model.ts` 與 `machines.ts` 的註解，跟著改會紅的測試。
   - 可觀察完成狀態：測試看得到，原值 4 時三個介面都回 5，輔機的 `slots` 不變，沒有原值或不是正整數時回 `null`；主機 5 加輔機 1 的首頁上限是 6；`.factory/factory.json` 沒有改。
   - _Requirements: 1.3, 1.4, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 6.1_
   - _Boundary: 上限用總數_
-- [ ] 1.2 首頁「進行中」的問號說明
+  - _偏離原計畫：設計寫 `/api/standing/runs` 的值不變，但預覽模式沒有把工廠宣告交給它，沒有輔機時首頁寫不出上限，證據要的「上限 5」看不到。改成預覽模式讀 `seed/factory.json`（`src/server/main.ts`），跟著改兩條寫著「seed 模式不讀」的測試。github 模式不變_
+- [x] 1.2 首頁「進行中」的問號說明
   - `CONTEXT.md` 只改「這個產品」的「進行中」那一條，最後一句改成「有輔機時，上限是各台位子數加總。」
   - 跟著改 `blockHelpParse.test.ts` 與 `StatusCard.machines.test.tsx`。
   - 可觀察完成狀態：測試看得到「進行中」的說明是新的那一句，「不占位子」那半句不在了。
   - _Requirements: 5.3_
   - _Boundary: 上限用總數_
-- [ ] 1.3 預覽情境
+- [x] 1.3 預覽情境
   - 新增 `seed/machines/full.json`，`scripts/seed-verify.mjs` 的情境清單加 `full`。
   - 在 `.factory/scenarios/` 登記情境：`3338-worker-total.json`，名稱「工人總數：主機 5 個在跑」，`how` 照 design 第 6 節 B1。
   - 可觀察完成狀態：測試看得到，帶 `seed-tasks=121,122,812,2393,9702,9704&seed-machines=full` 時主機跑 5、上限 5，輔機跑 1、上限 1；`npm run seed:verify` 通過。

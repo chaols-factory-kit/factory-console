@@ -150,10 +150,10 @@ describe("GET /api/usage 每塊獨立", () => {
 });
 
 describe("workers.limit", () => {
-  it("parallel 是 4 → 回 4，不是 5", async () => {
+  it("parallel 是 4 → 回總數 5", async () => {
     put("factory.json", { dispatch: { parallel: 4 } });
     const { body } = await get(appOf(opts()));
-    expect(body.workers.limit).toBe(4);
+    expect(body.workers.limit).toBe(5);
   });
 
   it.each([[0], [-1], [2.5], ["4"], [null]])("parallel 是 %j → null", async (v) => {
@@ -168,7 +168,7 @@ describe("workers.limit", () => {
     expect((await get(appOf(opts()))).body.workers.limit).toBeNull();
   });
 
-  it("/api/standing/runs 的 max 照舊是 parallel + 1", async () => {
+  it("/api/standing/runs 的 max 跟 workers.limit 是同一個總數", async () => {
     put("factory.json", { dispatch: { parallel: 4 } });
     const app = createApp({
       port: PORT,
@@ -279,7 +279,7 @@ describe("seed 情境", () => {
 
   it("no-workers：runs 空", async () => {
     const { body } = await seedGet("?seed-usage=no-workers");
-    expect(body.workers).toMatchObject({ ok: true, runs: [], limit: 4 });
+    expect(body.workers).toMatchObject({ ok: true, runs: [], limit: 5 });
   });
 
   it("many-workers：換成 many_workers 的 12 筆", async () => {

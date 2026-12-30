@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { totalWorkers } from "../../shared/machines.ts";
 import type { StandingRuns } from "../../shared/model.ts";
 import { readJsonCached } from "../local/fs-cache.ts";
 import { readRuns } from "../local/runs.ts";
@@ -14,13 +15,11 @@ export interface StandingRouteOptions {
   visibleTasks?: ReadonlySet<number>;
 }
 
-// 同時最多幾個工人：dispatch.parallel 加主 checkout 的 1（照 dispatch.py 的 max_workers）。
-// 不是正整數、檔案不在、壞掉，都是 null。
+// 同時最多幾個工人：主機的總數。不是正整數、檔案不在、壞掉，都是 null。
 function readMax(path: string | undefined): number | null {
   if (path === undefined) return null;
   try {
-    const parallel = readJsonCached<{ dispatch?: { parallel?: unknown } } | null>(path)?.dispatch?.parallel;
-    return typeof parallel === "number" && Number.isSafeInteger(parallel) && parallel >= 1 ? parallel + 1 : null;
+    return totalWorkers(readJsonCached<{ dispatch?: { parallel?: unknown } } | null>(path)?.dispatch?.parallel);
   } catch {
     return null;
   }
