@@ -13,7 +13,7 @@ import { settings, stubMatchMedia } from "../settings/gateTestKit.tsx";
 import { ActionDock } from "../task/ActionDock.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
-import { clearQueuedLocal } from "./queuedLocal.ts";
+import { clearQueuedLocal, useQueuedLocal } from "./queuedLocal.ts";
 import { clearSentDecisions, closeBar, OK_GIVE_UP_MS, reconcile } from "./sentDecision.ts";
 
 beforeAll(() => {
@@ -475,18 +475,24 @@ describe("手機：成功超過 120 秒沒有新資料，同一頁放開", () =>
     expect(section(m.host, 9).querySelector('[aria-label="確認合併"]')).toBeNull();
   });
 
-  it("驗證：送進合併佇列的那一顆不放開，退回照電腦版放開", async () => {
+  it("驗證：送進合併佇列後寫「合併中」；一直沒讀到在佇列裡，按鈕回來", async () => {
+    // App 那一層的本機記號：畫面拿到的 task 過 useQueuedLocal。
+    function Shown({ server }: { server: Task }): ReactNode {
+      const [shown] = useQueuedLocal([server]);
+      return mVerify(shown!);
+    }
     const reply = stubPost();
-    const m = await mount(mVerify, VERIFY);
+    const m = await mount((t) => <Shown server={t} />, VERIFY);
     await mergeNine(m.host);
     await reply(true, { queued: true, position: 1 });
     await stayAWhile();
-    await toSixty();
-    expect(byText(m.host, "退回到 fac-ready")!.disabled, "60 秒").toBe(true);
+    expect(status(m.host)).toContain("合併中，第 1 位");
+    expect(byText(section(m.host, 9), "合併 PR")).toBeUndefined();
+    expect(byText(m.host, "確定合併")).toBeUndefined();
+    expect(byText(m.host, "退回到 fac-ready")).toBeUndefined();
 
-    await pastGiveUp();
-    expect(mergeButton(m.host, 9).disabled).toBe(true);
-    expect(status(m.host)).toContain("已送進合併佇列，第 1 位");
+    await toSixty();
+    expect(mergeButton(m.host, 9).disabled).toBe(false);
     expect(byText(m.host, "確定合併")).toBeUndefined();
     expect(byText(m.host, "退回到 fac-ready")!.disabled).toBe(false);
   });

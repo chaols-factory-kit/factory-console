@@ -91,6 +91,12 @@ describe("seed 模式的 seed-action", () => {
     expect(t.calls).toHaveLength(0);
   });
 
+  it("enqueued：合併回「進了佇列第 1 位」，不送任何事件", async () => {
+    const t = make("seed", true);
+    expect((await t.post("/api/pulls/9824/merge", "?seed-action=enqueued", {})).json).toEqual({ ok: true, queued: true, position: 1 });
+    expect(t.calls).toHaveLength(0);
+  });
+
   it("跑派工也吃：ok 不啟動派工，fail 回失敗", async () => {
     const t = make("seed", false);
     expect((await t.post("/api/dispatch/run", "?seed-action=ok", {})).json).toEqual({ ok: true });

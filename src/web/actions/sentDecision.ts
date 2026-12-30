@@ -241,6 +241,12 @@ export function settleButton(actionKey: string, ok: boolean, now: number = Date.
   commitLocks(next);
 }
 
+// 這一筆已經成功的按鈕鎖放掉：送進合併佇列之後，被移出才按得下去（specs/merging-line）。還在送的不動。
+export function releaseButtons(task: number): void {
+  const next = new Map([...locks].filter(([, l]) => l.task !== task || l.phase !== "ok"));
+  if (next.size !== locks.size) commitLocks(next);
+}
+
 const isMergeKey = (key: string): boolean => /:merge:\d+$/.test(key);
 
 // 還算不算數：框與起始時間跟按下時一樣，而且成功沒超過 120 秒。

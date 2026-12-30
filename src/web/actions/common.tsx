@@ -6,6 +6,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import type { ActionButtonState } from "../feedback/ActionButton.tsx";
 import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { useSendFeed, type SendMeta } from "../feedback/SendFeed.tsx";
+import { markBlocked } from "../merging/blocked.ts";
 import { beginDecision, lockButton, settleButton, settleDecision, useButtonLock, type Signature } from "./sentDecision.ts";
 import { useRowLock } from "../feedback/useRowLock.ts";
 
@@ -92,6 +93,11 @@ export function useSend(
       const r = await (transport ?? sendAction)(path, body);
       if (!r.ok) {
         fail(r.error);
+        // 已經在合併佇列裡所以沒送：畫面是舊的，記下來並馬上重讀，不等輪詢。
+        if (r.in_queue === true && m.task !== null) {
+          markBlocked(m.task);
+          void refresh(m.task, { now: true });
+        }
         return;
       }
       if (decided !== null) {

@@ -256,7 +256,7 @@ export function createApp(opts: AppOptions): Hono {
   // 一筆任務的關卡狀態：唯讀。在不在跑照派工的清單判。
   registerGateStateRoutes(app, { reader: opts.reader, line, source: opts.source, runningFile: opts.standing?.runningFile });
   registerLoadRoutes(app, { reader: opts.reader, line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
-  registerTaskLoadRoutes(app, { reader: opts.reader, line, source: opts.source });
+  registerTaskLoadRoutes(app, { reader: opts.reader, line, source: opts.source, now: () => (opts.now ? opts.now() : new Date().toISOString()) });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });
   registerSpecsLoadRoutes(app, {
     reader: opts.reader,

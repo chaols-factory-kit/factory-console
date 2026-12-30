@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { isQueueChecking } from "../../shared/handling.ts";
 import type { PullRequest, Task } from "../../shared/model.ts";
 import { QueueCheckNote } from "./QueueCheckNote.tsx";
@@ -7,6 +7,8 @@ import { useRefreshTask } from "../feedback/RefreshTask.tsx";
 import { verifyDocs, verifyScope } from "../article-annotate/gateDoc.ts";
 import { approveBlock } from "../article-annotate/submit.ts";
 import { useAnnotationSubmit } from "../article-annotate/useAnnotationSubmit.ts";
+import { clearBlocked } from "../merging/blocked.ts";
+import { MergingLine } from "../merging/MergingLine.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { signatureOf } from "./sentDecision.ts";
 import { useSend } from "./common.tsx";
@@ -26,9 +28,6 @@ export function mergeBlockers(task: Task, pull: PullRequest): string[] {
   return out;
 }
 
-export const queuedText = (position: number | null): string =>
-  position === null ? "已送進合併佇列" : `已送進合併佇列，第 ${position} 位`;
-
 // withNote 為假：標註擋合併的那一行字不畫在這裡，由呼叫端放在按鈕列上面（ReturnBar 貼底那排只放按鈕）。
 export function Merge({
   task,
@@ -41,17 +40,14 @@ export function Merge({
   onDone?: () => void;
   withNote?: boolean;
 }): ReactNode {
-  const [queued, setQueued] = useState<{ position: number | null } | null>(null);
   const refresh = useRefreshTask();
   const key = `${task.number}:merge:${pull.number}`;
   const { stateOf, send } = useSend(
     async (r) => {
-      // 送進佇列：還沒合併，畫面不用換，停用到輪詢換掉。
+      // 送進佇列：本機先記下，畫面馬上換成「合併中」，再重讀這一筆。
       if (r?.ok === true && r.queued === true) {
-        const position = typeof r.position === "number" ? r.position : null;
-        markQueuedLocal(pull.number, position);
-        setQueued({ position });
-        return;
+        clearBlocked(task.number);
+        markQueuedLocal(pull.number, typeof r.position === "number" ? r.position : null, task.number);
       }
       await (onDone ?? (() => refresh(task.number)))();
     },
@@ -70,7 +66,10 @@ export function Merge({
   const annBlock = approveBlock(ann.count, "合併");
   // 合併佇列還沒讀到：不知道是不是已經在排隊，先不能按。
   const checking = isQueueChecking(task);
-  if (SHOWCASE || !canMerge(pull)) return null;
+  if (SHOWCASE) return null;
+  // 排在合併佇列裡的沒有能按的：按鈕原本的位置寫「合併中」。沒有證據的 PR 也一樣。
+  if (pull.state === "open" && pull.queue != null) return <MergingLine task={task} pull={pull} />;
+  if (!canMerge(pull)) return null;
   const blockers = mergeBlockers(task, pull);
   if (blockers.length > 0) {
     return (
@@ -79,7 +78,7 @@ export function Merge({
       </div>
     );
   }
-  // 送出後按鈕鎖住到回應回來；送進佇列成功就停用到畫面換掉，不能同一個 PR 再按第二次。
+  // 送出後按鈕鎖住到回應回來；成功後按鈕鎖留著，不能同一個 PR 再按第二次。
   return (
     <div className="merge">
       {pull.ci === "none" ? <p className="no-ci">沒有 CI</p> : null}
@@ -90,12 +89,11 @@ export function Merge({
         doneLabel={`已送出合併 PR #${pull.number}`}
         actionKey={key}
         state={stateOf()}
-        disabled={queued !== null || annBlock !== null || checking}
+        disabled={annBlock !== null || checking}
         onClick={() => void send(`/api/pulls/${pull.number}/merge`, { headSha: pull.head_sha })}
       />
       {withNote && task.queue_check !== undefined ? <QueueCheckNote check={task.queue_check} /> : null}
       {withNote && annBlock !== null ? <p role="status" className="merge-annotated">{annBlock}</p> : null}
-      {queued !== null ? <p role="status" className="merge-queued">{queuedText(queued.position)}</p> : null}
     </div>
   );
 }

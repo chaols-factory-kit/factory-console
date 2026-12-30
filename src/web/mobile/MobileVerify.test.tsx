@@ -150,7 +150,9 @@ describe("MobileVerify", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]![0]).toBe("/api/pulls/11/merge");
     expect(JSON.parse((sent[0]![1] as RequestInit).body as string)).toEqual({ headSha: "sha11" });
-    expect(host.textContent).toContain("已送進合併佇列，第 2 位");
+    // 送進佇列的不寫「已合併」；「合併中」那一行等畫面拿到的 task 帶 queue（下面那一段記號）
+    expect(host.textContent).not.toContain("已合併");
+    expect(button(host, "確定合併")).toBeUndefined();
     expect(button(host, "合併 PR")!.disabled).toBe(true);
     expect(reload).not.toHaveBeenCalled();
     // 跟桌面同一段：記下「已進佇列」，輪詢回來之前畫面先讀得到

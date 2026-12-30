@@ -5,7 +5,7 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { Merge } from "./Merge.tsx";
-import { applyQueuedLocal, clearQueuedLocal } from "./queuedLocal.ts";
+import { applyQueuedLocal, clearQueuedLocal, useQueuedLocal } from "./queuedLocal.ts";
 import { clearSentDecisions } from "./sentDecision.ts";
 
 const pull = { number: 203, state: "open", evidence_valid: true, ci: "success", head_sha: "abc", queue: null } as unknown as PullRequest;
@@ -34,6 +34,13 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+// App 那一層的本機記號：畫面拿到的 task 過 useQueuedLocal。
+const SERVER = [task];
+function Shown({ onDone }: { onDone: () => void }) {
+  const [shown] = useQueuedLocal(SERVER);
+  return <Merge task={shown!} pull={shown!.pulls[0]!} onDone={onDone} />;
+}
+
 async function mount(reply: () => Promise<Response>, onDone = vi.fn()) {
   const fetchMock = vi.fn(reply);
   vi.stubGlobal("fetch", fetchMock);
@@ -42,7 +49,7 @@ async function mount(reply: () => Promise<Response>, onDone = vi.fn()) {
   await act(async () => {
     createTestRoot(host).render(
       <TestShell>
-        <Merge task={task} pull={pull} onDone={onDone} />
+        <Shown onDone={onDone} />
       </TestShell>,
     );
   });
@@ -52,19 +59,19 @@ async function mount(reply: () => Promise<Response>, onDone = vi.fn()) {
 const json = (body: unknown): (() => Promise<Response>) => async () => new Response(JSON.stringify(body), { status: 200 });
 
 describe("合併按鈕的回饋", () => {
-  it("成功有位置：寫「已送進合併佇列，第 N 位」，不重讀頁面", async () => {
+  it("成功有位置：按鈕換成「合併中，第 N 位」，並交給 onDone 重讀", async () => {
     const m = await mount(json({ ok: true, queued: true, position: 3 }));
     await act(async () => m.button().click());
-    expect(m.host.textContent).toContain("已送進合併佇列，第 3 位");
-    expect(m.onDone).not.toHaveBeenCalled();
+    expect(m.host.textContent).toContain("合併中，第 3 位");
+    expect(m.host.querySelector("button")).toBeNull();
+    expect(m.onDone).toHaveBeenCalledTimes(1);
     expect(m.fetchMock).toHaveBeenCalledTimes(1);
-    expect(m.button().disabled).toBe(true);
   });
 
-  it("成功沒有位置：只寫「已送進合併佇列」，不寫位置", async () => {
+  it("成功沒有位置：只寫「合併中」，不寫位置", async () => {
     const m = await mount(json({ ok: true, queued: true }));
     await act(async () => m.button().click());
-    expect(m.host.textContent).toContain("已送進合併佇列");
+    expect(m.host.textContent).toContain("合併中");
     expect(m.host.textContent).not.toMatch(/第 \d+ 位/);
   });
 
@@ -72,7 +79,7 @@ describe("合併按鈕的回饋", () => {
     const m = await mount(json({ ok: false, error: "Pull request is not mergeable 原文" }));
     await act(async () => m.button().click());
     expect(m.host.textContent).toContain("Pull request is not mergeable 原文");
-    expect(m.host.textContent).not.toContain("已送進合併佇列");
+    expect(m.host.textContent).not.toContain("合併中");
     expect(m.button().disabled).toBe(false);
   });
 

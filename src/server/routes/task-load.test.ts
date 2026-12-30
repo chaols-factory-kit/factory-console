@@ -436,6 +436,27 @@ describe("預覽情境", () => {
     expect(at.at(-1)!).toBeLessThan(500);
   });
 
+  const queueOf = async (query: string, source: "seed" | "github" = "seed") => {
+    const { evs } = await load(make(createSeedSource(join(ROOT, "seed")), source), 9132, query);
+    const last = evs.at(-1) as Extract<TaskLoadEvent, { type: "task" }>;
+    return last.task.pulls.map((p) => p.queue ?? null);
+  };
+
+  it("seed-action=queued：這一筆開著的 PR 排在佇列第 1 位，排進去是現在減 5 分鐘", async () => {
+    expect(await queueOf("?seed-action=queued")).toMatchObject([
+      { position: 1, state: "QUEUED", enqueued_at: "2026-01-31T23:55:00.000Z", typical: { min: 6, max: 9 } },
+    ]);
+  });
+
+  it("沒帶 seed-action=queued：PR 沒有 queue", async () => {
+    expect(await queueOf("")).toEqual([null]);
+    expect(await queueOf("?seed-action=ok")).toEqual([null]);
+  });
+
+  it("GitHub 模式不看 seed-action", async () => {
+    expect(await queueOf("?seed-action=queued", "github")).toEqual([null]);
+  });
+
   it("超出範圍的毫秒數被夾住，不合法的當作沒有", async () => {
     expect(SEED_TASK_SLOW_MAX_MS).toBe(5000);
     expect(seedSlowMs("99999")).toBe(5000);
