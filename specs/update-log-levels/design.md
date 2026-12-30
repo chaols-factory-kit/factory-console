@@ -27,7 +27,7 @@
 | LevelChart | 分格與統計、圖本身、左上那一句、時間軸、顏色、手機版面 | Full Block |
 | ChartActions | 格子的說明、鍵盤、點格子、「回到…」 | Full Block |
 
-順序：SeedData 與 LevelFilter 可以並行。LevelChart 等 SeedData。ChartActions 等 LevelFilter 與 LevelChart。
+順序：SeedData 先做。LevelFilter 與 LevelChart 都等 SeedData，兩者可以並行。ChartActions 等 LevelFilter 與 LevelChart。
 
 ## 4. Architecture
 
