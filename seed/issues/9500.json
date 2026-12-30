@@ -1,0 +1,19 @@
+{
+  "number": 9500,
+  "title": "範例：更新日誌 S1",
+  "body": "合成資料。update-log-levels：重大，最近 24 小時內上線。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature",
+    "fac-sev-major"
+  ],
+  "created_at": "2026-12-01T09:00:00Z",
+  "closed_at": "2026-12-03T14:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-12-03T14:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

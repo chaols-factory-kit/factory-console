@@ -1,15 +1,15 @@
 # 實作任務 — update-log-levels
 
-- [ ] 1. SeedData
+- [x] 1. SeedData
   - _Depends: none_
-- [ ] 1.1 補更新日誌的初始資料
+- [x] 1.1 補更新日誌的初始資料
   - 照 design 6.1 那張表新增 `seed/issues/95xx.json` 與 `seed/specs/ulog-s*/`（`spec.json`、`update.json`）。舊的初始資料不改
   - `scripts/seed-verify.mjs` 加那張表的五項檢查，數字從 `seed/` 算
   - 因為筆數變了而紅的測試一起改
   - 可觀察完成狀態：`npm run seed:verify` 過；拿掉任何一項要的資料它就紅
   - _Requirements: 1.2, 1.10, 3.5, 5.3_
   - _Boundary: SeedData_
-- [ ] 1.2 登記情境
+- [x] 1.2 登記情境
   - 在 `.factory/scenarios/` 登記情境：`3467-level-chart.json`，內容照 design 6.1
   - 可觀察完成狀態：照情境的 `how` 開 `#/update-log`，清單上看得到重大與重要的標示與新增的則
   - 驗證站證據：情境「更新日誌：等級圖」。電腦版與手機寬 390 的更新日誌清單，看得到新增的則與重大、重要標示

@@ -62,7 +62,7 @@ describe("GET /api/specs", () => {
     expect(res.status).toBe(200);
     const { specs } = (await res.json()) as { specs: { name: string; phase: string }[] };
     // 後面那幾個 ulog-* 是更新日誌的預覽初始資料（全部 phase 是 done）。
-    const ulog = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "b1", "b2", "b3", "b4", "c1", "d1", "g1", "g2", "g3", "g4", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"].map((s) => `ulog-${s}`);
+    const ulog = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "b1", "b2", "b3", "b4", "c1", "d1", "g1", "g2", "g3", "g4", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"].map((s) => `ulog-${s}`);
     // stage-* 是 spec-stage-label 的預覽初始資料（規格框的需求、設計、拆任務）。
     // split-* 是 task-split-order 的預覽初始資料（拆單與分批圖）。
     // decide-* 與 demo-decide 是 task-decide-mode 的預覽初始資料。
