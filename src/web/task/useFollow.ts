@@ -18,8 +18,8 @@ export interface FollowInput {
   history?: boolean;
   // 網址帶位置（定位畫面）：也不算跟隨中。
   at?: RunAt;
-  // 正在進行的站。
-  current: StationKey;
+  // 正在進行的站。主任務拆完在等子任務時是「子任務」。
+  current: StationKey | "subtasks";
   // 這一頁有輸入框有字。
   filled: boolean;
   settled: boolean;
@@ -31,9 +31,9 @@ export interface FollowInput {
 
 export interface Follow {
   following: boolean;
-  shown: StationKey;
+  shown: StationKey | "subtasks";
   mode: FollowMode;
-  newsStation: StationKey | null;
+  newsStation: StationKey | "subtasks" | null;
   follow: () => void;
   pause: (key: StepKey) => void;
 }
@@ -43,8 +43,8 @@ export function useFollow(input: FollowInput): Follow {
   const following = station === null && run === undefined && input.history !== true && input.at === undefined;
 
   const [, setTick] = useState(0);
-  const shownRef = useRef<StationKey>(current);
-  const anchorRef = useRef<StationKey | null>(null);
+  const shownRef = useRef(current);
+  const anchorRef = useRef<FollowInput["current"] | null>(null);
 
   // 跟隨中而且沒字：跟上 current。有字就沿用上一次記下的。
   if (following && !filled) shownRef.current = current;

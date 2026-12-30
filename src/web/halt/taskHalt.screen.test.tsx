@@ -253,6 +253,27 @@ describe("手機任務頁：待派工的任務", () => {
   });
 });
 
+// #3335 讓等子任務的主任務預設開「子任務」。子任務都關了在等收尾的，派工暫停的字仍照現在的站寫。
+describe("子任務都關了、在等收尾的主任務", () => {
+  const task: Task = { ...PARENT, place: { ...PARENT.place!, spec_blocks: 0 } };
+  const kids = relationOf(loaded, PARENT.number);
+  const numbers = kids?.status === "ok" ? kids.children : [];
+  const all = tasks.map((t): Task => (numbers.includes(t.number) ? { ...t, state: "closed", pulls: [] } : t));
+
+  it("電腦版：開「子任務」，左欄的規格寫派工暫停中", async () => {
+    const { host } = await mount("desktop", task, USAGE, loaded, true, { all });
+    expect(host.querySelector("[data-task-station]")?.getAttribute("data-task-station")).toBe("subtasks");
+    expect(railNote(host, "spec")).toBe("派工暫停中");
+  });
+
+  it("手機版：開「子任務」，頂端那一行與步驟列寫派工暫停中", async () => {
+    const { host } = await mount("mobile", task, USAGE, loaded, true, { all });
+    expect(host.querySelector('.m-stepper [data-step="subtasks"] button')?.getAttribute("aria-current")).toBe("true");
+    expect(mobileNote(host, "spec")).toBe("派工暫停中");
+    expect(text(host, ".m-task-status")).toContain("派工暫停中");
+  });
+});
+
 describe("排隊等寫規格、規格還沒有的任務", () => {
   // 1302：待派工在規格站，還沒有任何規格檔。改動前中欄沒有「待派工」那一步。
   const task = seeded(1302);

@@ -367,6 +367,120 @@ describe("網址", () => {
   });
 });
 
+describe("主任務的子任務在進行：開「子任務」", () => {
+  const gate = { generated: true, approved: true };
+  const splitSpec = {
+    phase: "loaded",
+    feature: {
+      name: "demo",
+      issue: null,
+      files: {},
+      spec_json: { sha: "s", content: JSON.stringify({ phase: "implementing", approvals: { requirements: gate, design: gate, tasks: gate } }) },
+    },
+  } as never;
+
+  // 一筆走過分辨、規格的主任務與一筆子任務。place 預設是拆完、派工沒在跑它。
+  function setup(place: object = {}, kidOver: Partial<Task> = {}): { list: Task[]; parent: Task; kid: Task; extra: Partial<Parameters<typeof TaskPage>[0]> } {
+    const parent = walking("規格", ["分辨", "規格"]);
+    parent.status_labels = ["fac-needs-spec"];
+    parent.place = { ...parent.place!, state: "queued", awaiting_children: true, ...place };
+    const kid = { ...walking("實作", ["分辨", "實作"]), number: parent.number + 1000, ...kidOver };
+    const ok = { status: "ok", parent: null, children: [], blocked_by: [], blocked_by_unlisted: [], blocks: [], mentioned_by: [] };
+    const relations = {
+      phase: "loaded",
+      status: "ok",
+      relations: { [parent.number]: { ...ok, children: [kid.number] }, [kid.number]: { ...ok, parent: parent.number } },
+    } as never;
+    return { list: [parent, kid], parent, kid, extra: { relations, spec: splitSpec } };
+  }
+  const selectedStep = (host: HTMLElement): string[] => allTabs(host).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.dataset.step!);
+  const subtaskList = (host: HTMLElement): Element | null => host.querySelector('[data-block="subtask-list"]');
+  const notSplit = (parent: Task): Task => ({ ...parent, place: { ...parent.place!, awaiting_children: false, state: "running" } });
+
+  it.each([
+    ["子任務在跑", {}],
+    ["子任務全部待派工", { place: { box: "實作", state: "queued", since: null } }],
+    ["子任務都關了、主任務還沒收尾", { state: "closed", place: null }],
+  ])("%s：左欄選中子任務，中間是子任務清單", async (_name, kidOver) => {
+    const { list, parent, extra } = setup({}, kidOver as Partial<Task>);
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}`, extra);
+    expect(selectedStep(host)).toEqual(["subtasks"]);
+    expect(subtaskList(host)).not.toBeNull();
+    expect(followBtn(host)?.textContent).toBe("跟隨中");
+    expect(window.location.hash).toBe(`#/task/${parent.number}`);
+  });
+
+  it("主任務自己在等廠主決定：照舊開那一站", async () => {
+    const { list, parent, extra } = setup({ box: "待裁決", state: "waiting", stopped_from: "規格", awaiting_children: false });
+    parent.status_labels = ["fac-needs-decision"];
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}`, extra);
+    expect(selected(host)).toEqual(["spec"]);
+  });
+
+  it.each([
+    ["規格站正在跑", { state: "running" }],
+    ["規格框在等廠主", { state: "waiting" }],
+  ])("%s：照舊開規格", async (_name, place) => {
+    const { list, parent, extra } = setup(place);
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}`, extra);
+    expect(selected(host)).toEqual(["spec"]);
+  });
+
+  it.each([
+    ["工人失敗", "worker-failed"],
+    ["工人停了", "worker-stopped"],
+    ["記成往前了、標籤沒變", "advanced-stuck"],
+  ])("子任務都關了、主任務的%s：照舊開規格", async (_name, code) => {
+    const { list, parent, extra } = setup({}, { state: "closed", place: null });
+    parent.waiting_note = { code, human: true, reason: "要人出手" };
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}`, extra);
+    expect(selected(host)).toEqual(["spec"]);
+    expect(subtaskList(host)).toBeNull();
+  });
+
+  it("派工只是在等子任務：照樣開子任務", async () => {
+    const { list, parent, extra } = setup();
+    parent.waiting_note = { code: "children", human: false, reason: "不派工。在等子任務" };
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}`, extra);
+    expect(selectedStep(host)).toEqual(["subtasks"]);
+  });
+
+  it("頁面開著時子任務開出來了：跟隨中自動換到子任務", async () => {
+    const { list, parent, kid, extra } = setup();
+    const { host, render } = await mount(parent.number, [notSplit(parent), kid], `#/task/${parent.number}`, extra);
+    expect(selected(host)).toEqual(["spec"]);
+    await render(parent.number, list);
+    expect(selectedStep(host)).toEqual(["subtasks"]);
+    expect(followBtn(host)?.textContent).toBe("跟隨中");
+  });
+
+  it("廠主自己點了別的步驟：不跳走；按跟隨回到子任務", async () => {
+    const { list, parent, kid, extra } = setup();
+    const { host, render } = await mount(parent.number, [notSplit(parent), kid], `#/task/${parent.number}`, extra);
+    await click(host, "triage");
+    await render(parent.number, list);
+    expect(selectedStep(host)).toEqual(["triage"]);
+    expect(followBtn(host)?.textContent).toContain("有新進度：子任務");
+    await act(async () => followBtn(host)!.click());
+    expect(selectedStep(host)).toEqual(["subtasks"]);
+  });
+
+  it("在子任務上點需求：開需求，不被帶回子任務", async () => {
+    const { list, parent, extra } = setup();
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}`, extra);
+    await click(host, "spec");
+    expect(selectedStep(host)).toEqual(["spec-requirements"]);
+    expect(window.location.hash).toBe(`#/task/${parent.number}/spec/requirements`);
+  });
+
+  it("網址指定某一份規格：照舊開那一份", async () => {
+    const { list, parent, extra } = setup();
+    const { host } = await mount(parent.number, list, `#/task/${parent.number}/spec/design`, extra);
+    expect(selectedStep(host)).toEqual(["spec-design"]);
+    expect(window.location.hash).toBe(`#/task/${parent.number}/spec/design`);
+  });
+});
+
 describe("header 與外框", () => {
   it("header 只有編號、標題、GitHub 連結；看的就是現在的站時沒有按鈕與狀態；沒有「你當初要什麼」", async () => {
     const t = walking("實作", ["分辨", "實作"]);

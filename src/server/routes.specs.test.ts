@@ -67,7 +67,7 @@ describe("GET /api/specs", () => {
     // split-* 是 task-split-order 的預覽初始資料（拆單與分批圖）。
     // decide-* 與 demo-decide 是 task-decide-mode 的預覽初始資料。
     // decide-proxy 是 right-column-2 的預覽初始資料（#9980 規格中欄的「代你核准了」）。
-    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "decide-closed", "decide-preapproved", "decide-proxy", "decide-queued", "decide-running", "decide-waiting", "demo-decide", "drawer-children","drawer-merging", "drawer-spawning", "gamma","image-demo", "in-pr-demo","parent-demo", "plan-demo", "queued-step-demo", "refresh-demo", "split-open", "split-plain", "split-single", "split-unreadable", "split-wait", "stage-design", "stage-long", "stage-req", "stage-tasks", "stepper-auto", "stepper-demo", "stepper-returned", "title-demo", "toc-demo", ...ulog]);
+    expect(specs.map((s) => s.name)).toEqual(["alpha", "beta", "decide-closed", "decide-preapproved", "decide-proxy", "decide-queued", "decide-running", "decide-waiting", "demo-decide", "drawer-children","drawer-merging", "drawer-spawning", "gamma","image-demo", "in-pr-demo","parent-demo", "parent-failed", "plan-demo", "queued-step-demo", "refresh-demo", "split-open", "split-plain", "split-single", "split-unreadable", "split-wait", "stage-design", "stage-long", "stage-req", "stage-tasks", "stepper-auto", "stepper-demo", "stepper-returned", "title-demo", "toc-demo", ...ulog]);
   });
 
   it("沒有讀取來源回 404", async () => {

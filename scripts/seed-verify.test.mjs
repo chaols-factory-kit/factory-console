@@ -322,7 +322,8 @@ describe("seed-verify", () => {
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
     // #9884 是 station-drawer-card 補的：已關的子單，主單 #9883 還開著。
     // #9911–#9913 是 task-split-order 補的：已上線的子任務，主任務 #9910 還開著。
-    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9884, 9911, 9912, 9913,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
+    // #9996 是 #3335 補的：已關的子單，主單 #9995 還開著。
+    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9884, 9911, 9912, 9913, 9996,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
   ];
   for (const [name, numbers] of historyCases) {
     it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
@@ -477,9 +478,11 @@ describe("seed-verify", () => {
   const ADDED_DRAWER = [9880, 9881, 9882, 9883, 9884, 9885, 9886, 9887, 9888, 9889];
   // task-split-order 補的五組任務：兩筆停在拆任務那一道、三筆主任務與它們的子任務、#9916 要等的 #9917。
   const ADDED_SPLIT = [9901, 9902, 9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917, 9920, 9921, 9922, 9930, 9931];
+  // #9995、#9996 是 #3335 補的：主任務（規格框、工人失敗）與它已關的子任務。
+  const ADDED_PARENT_FAILED = [9995, 9996];
   // #9340–#9353 是 task-decide-mode 補的：規格框、實作框、停在驗證關卡、已關，與一筆主任務加四筆子任務。
   const ADDED_DECIDE_MODE = Array.from({ length: 14 }, (_, k) => 9340 + k);
-  const ADDED_SUBTASK = [...ADDED_DECIDE_MODE, ...ADDED_DRAWER,501, 1201, 9120, 9130, 9131, ...ADDED_SPLIT, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  const ADDED_SUBTASK = [...ADDED_PARENT_FAILED, ...ADDED_DECIDE_MODE, ...ADDED_DRAWER,501, 1201, 9120, 9130, 9131, ...ADDED_SPLIT, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -505,7 +508,7 @@ describe("seed-verify", () => {
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       // #1301–#1305 是 spec-stage-label 補的，也在規格框。#9130、#9131 是 task-stepper-2 補的：規格已核准，不在關卡上。
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_DRAWER.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !ADDED_SPLIT.includes(i.number) && !ADDED_DECIDE_MODE.includes(i.number) &&!(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_DRAWER.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !ADDED_SPLIT.includes(i.number) && !ADDED_PARENT_FAILED.includes(i.number) && !ADDED_DECIDE_MODE.includes(i.number) &&!(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],

@@ -11,7 +11,7 @@ export function FollowButton({
   onFollow,
 }: {
   mode: FollowMode;
-  newsStation: StationKey | null;
+  newsStation: StationKey | "subtasks" | null;
   onFollow: () => void;
 }): ReactNode {
   if (mode === "none") return null;
