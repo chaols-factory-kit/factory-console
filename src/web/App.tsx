@@ -28,6 +28,7 @@ import { RowLockProvider } from "./feedback/useRowLock.ts";
 import { parseSeedSpeed } from "../shared/poll.ts";
 import { loadGaps, loadGapsSettled, pollGaps } from "./load/gaps.ts";
 import { useClock } from "./poll/clock.ts";
+import { toMinute } from "./lists/time.ts";
 import { usePoll } from "./poll/usePoll.ts";
 import { quotaFromRate } from "./quota/fromRate.ts";
 import { useQuotaState } from "./quota/useQuota.ts";
@@ -350,6 +351,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const queuePending = ready !== null && !poll.polled && (queueState === "wait" || queueState === "run");
   const speed = ready?.info.source === "seed" ? parseSeedSpeed(window.location.search) : 1;
   const clockNow = useClock(poll.lastOk, polling && !SHOWCASE, speed);
+  // 已完成頁的「現在」只到分鐘：同一分鐘內清單與圖不重算。第一次重讀回來之前 clockNow 是空的。
+  const doneNow = toMinute(clockNow || (poll.lastOk ?? ready?.info.now ?? ""));
   // 「外迴圈」不接整座工廠的重讀，「已經多久」從打開時 server 給的現在往下走。
   const outerNow = useClock(ready?.info.now ?? null, rawRoute.page === "outer-loop" || rawRoute.page === "m-outer-loop", speed);
   // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁，任務頁有在佇列的也算），展示版不畫。
@@ -556,7 +559,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
                 failure={mobileFailure(load)}
                 relations={relations}
                 settled={doneSettled}
-                now={poll.lastOk ?? ready?.info.now ?? ""}
+                now={doneNow}
                 resetKey={doneVisit}
               />
             </>
@@ -789,7 +792,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
     return (
       <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
         <ReadyWhen k="closed" done={closedSettled} />
-        <DonePage tasks={pageTasks} relations={relations} settled={doneSettled} now={poll.lastOk ?? state.info.now} repo={state.info.repo} />
+        <DonePage tasks={pageTasks} relations={relations} settled={doneSettled} now={doneNow} repo={state.info.repo} />
       </Shell>
     );
   }

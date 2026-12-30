@@ -1,24 +1,10 @@
-/* 已完成頁。版面照 docs/design/done-page/mock.html，顏色走 Mantine 變數，亮暗自動跟。 */
+/* 已完成頁。版面照 docs/design/done-page/mock.html，顏色走 Mantine 變數，亮暗自動跟。
+   搜尋、篩選、時段與換頁的樣式在 ../lists/lists.module.css。 */
 .page {
   max-width: 1240px;
   margin: 0 auto;
 }
 
-/* 一列條件 */
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.search {
-  flex: 0 1 320px;
-  min-width: 0;
-}
-.bar .field {
-  height: 36px;
-  min-height: 36px;
-}
 .control {
   height: 36px;
   padding: 0 12px;
@@ -29,25 +15,10 @@
   text-align: center;
   white-space: nowrap;
 }
-.control[aria-pressed="true"],
 .count[aria-pressed="true"] {
   position: relative;
   border-color: var(--mantine-color-anchor);
   background: var(--mantine-color-blue-light);
-}
-.ranges {
-  display: flex;
-  margin-left: auto;
-}
-.ranges .range {
-  margin-left: -1px;
-  border-radius: 0;
-}
-.ranges .range:first-child {
-  border-radius: 8px 0 0 8px;
-}
-.ranges .range:last-child {
-  border-radius: 0 8px 8px 0;
 }
 
 .card {
@@ -201,17 +172,8 @@
   text-align: center;
   color: var(--mantine-color-dimmed);
 }
-.pager {
-  display: flex;
-  justify-content: center;
-}
-
-.page h1 {
-  font-size: 26px;
-}
 
 /* 手機版的通用規則 `.m-shell button` 把按鈕改成 flex、高 44px。這裡用兩個 class 蓋回來。 */
-.bar .control,
 .top .back2 {
   justify-content: center;
 }
@@ -224,8 +186,7 @@
   display: grid;
   min-height: 0;
 }
-.empty .control,
-.pager .control {
+.empty .control {
   display: inline-block;
 }
 /* `.m-shell a` 把每個連結撐成 44px 高的區塊 */
@@ -240,43 +201,10 @@
   background: var(--mantine-color-dark-6);
 }
 
-@media (min-width: 1240px) {
-  .search {
-    flex: 1 1 200px;
-  }
-}
-
-/* 手機：條件排成幾列，清單一筆分兩行，標題在前。 */
+/* 手機：清單一筆分兩行，標題在前。 */
 @media (max-width: 700px) {
-  .search {
-    flex: 1 0 100%;
-  }
-  .bar .field {
-    height: 44px;
-    min-height: 44px;
-  }
-  .select {
-    flex: 1 1 40%;
-  }
   .control {
     height: 44px;
-  }
-  .toggle {
-    flex: 1 1 40%;
-  }
-  .ranges {
-    display: grid;
-    flex: 1 0 100%;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin-left: 0;
-  }
-  .ranges .range,
-  .ranges .range:first-child,
-  .ranges .range:last-child {
-    margin: 0;
-    padding: 0;
-    border-radius: 8px;
   }
   .chart {
     padding: 14px 12px 10px;

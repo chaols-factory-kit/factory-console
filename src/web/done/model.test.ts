@@ -1,14 +1,21 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Relations } from "../../shared/model.ts";
 import type { SeverityLevel } from "../../shared/severity.ts";
+import type { Preset, TimeSelection } from "../lists/time.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
-import { buildView, intervalOf, spanText, toDoneTasks, type DoneSource, type DoneTask, type DoneView, type Query, type Range, type SourceTask } from "./model.ts";
+import { buildView, spanText, toDoneTasks, type DoneSource, type DoneTask, type DoneView, type Query, type SourceTask } from "./model.ts";
 
 const ms = (iso: string) => Date.parse(iso);
 // 星期三。vitest 設定 TZ=UTC。
 const NOW = ms("2026-03-18T12:34:00Z");
 const H = 3_600_000;
-const RANGES: Range[] = ["1h", "3h", "8h", "today", "yesterday", "7d", "30d", "all"];
+const PRESETS: Preset[] = ["1h", "3h", "8h", "24h", "48h", "7d", "30d", "all"];
+
+const time = (o: Partial<TimeSelection> = {}): TimeSelection => ({ preset: "24h", custom: null, zoom: null, ...o });
+const preset = (p: Preset): TimeSelection => time({ preset: p });
+// 昨天整天，固定的一段。
+const YESTERDAY = { from: ms("2026-03-17T00:00:00Z"), to: ms("2026-03-18T00:00:00Z") };
+const TIMES: TimeSelection[] = [...PRESETS.map(preset), time({ custom: YESTERDAY }), time({ zoom: { from: ms("2026-03-18T10:00:00Z"), to: null } })];
 
 const task = (number: number, o: Partial<SourceTask> = {}): SourceTask => ({
   number,
@@ -38,14 +45,12 @@ const okFor = (tasks: SourceTask[], parents: Record<number, number> = {}, extra:
 });
 
 const query = (o: Partial<Query> = {}): Query => ({
-  range: "today",
-  zoom: null,
+  time: time(),
   mode: "main",
   text: "",
-  kind: null,
-  severity: null,
-  backOnly: false,
-  wontOnly: false,
+  kinds: [],
+  levels: [],
+  results: [],
   ...o,
 });
 
@@ -180,56 +185,28 @@ describe("toDoneTasks", () => {
   });
 });
 
-describe("intervalOf", () => {
-  const earliest = ms("2025-12-31T23:00:00Z");
-  const of = (range: Range, now = NOW) => intervalOf(range, null, now, earliest);
-  const iv = (from: string, to: number = NOW, live = true) => ({ from: ms(from), to, live });
-
-  it("八個時段的起訖", () => {
-    expect(of("1h")).toEqual(iv("2026-03-18T11:34:00Z"));
-    expect(of("3h")).toEqual(iv("2026-03-18T09:34:00Z"));
-    expect(of("8h")).toEqual(iv("2026-03-18T04:34:00Z"));
-    expect(of("today")).toEqual(iv("2026-03-18T00:00:00Z"));
-    expect(of("yesterday")).toEqual(iv("2026-03-17T00:00:00Z", ms("2026-03-18T00:00:00Z"), false));
-    expect(of("7d")).toEqual(iv("2026-03-12T00:00:00Z"));
-    expect(of("30d")).toEqual(iv("2026-02-17T00:00:00Z"));
-    expect(of("all")).toEqual(iv("2025-12-31T00:00:00Z"));
+describe("buildView：時段", () => {
+  it("全部從最早一筆已關任務那天的 0:00 起算", () => {
+    expect(buildView(sample(), query({ time: preset("all") }), NOW, 32).interval).toEqual({ from: ms("2026-03-01T00:00:00Z"), to: NOW, live: true });
   });
 
-  it("跨日：剛過午夜", () => {
-    const now = ms("2026-03-01T00:20:00Z");
-    expect(of("1h", now).from).toBe(ms("2026-02-28T23:20:00Z"));
-    expect(of("today", now).from).toBe(ms("2026-03-01T00:00:00Z"));
-    expect(of("yesterday", now)).toEqual(iv("2026-02-28T00:00:00Z", ms("2026-03-01T00:00:00Z"), false));
+  it("自訂的一段：清單、數字、長條都照那一段", () => {
+    const v = buildView(sample(), query({ mode: "sub", time: time({ custom: YESTERDAY }) }), NOW, 32);
+    expect(v.interval).toEqual({ ...YESTERDAY, live: false });
+    expect(numbers(v)).toEqual([12]);
+    expect(v.counts).toEqual({ main: 0, sub: 1 });
+    expect(v.buckets.reduce((n, b) => n + b.count, 0)).toBe(1);
   });
 
-  it("沒有任何已關任務時，全部從今天 0:00 起", () => {
-    expect(intervalOf("all", null, NOW, null).from).toBe(ms("2026-03-18T00:00:00Z"));
-  });
-
-  it("縮小的範圍蓋過時段；右端到現在的才沒有上限", () => {
-    const past = { from: ms("2026-03-18T01:00:00Z"), to: ms("2026-03-18T02:00:00Z") };
-    expect(intervalOf("today", past, NOW, earliest)).toEqual({ ...past, live: false });
-    const toNow = { from: ms("2026-03-18T12:00:00Z"), to: NOW };
-    expect(intervalOf("today", toNow, NOW, earliest)).toEqual({ ...toNow, live: true });
-  });
-
-  describe("分日照本機時間", () => {
-    const tz = process.env.TZ;
-    afterEach(() => {
-      process.env.TZ = tz;
-    });
-    it("換日光節約時間的那一天，昨天是 23 小時", () => {
-      process.env.TZ = "America/New_York";
-      const y = intervalOf("yesterday", null, ms("2026-03-09T16:00:00Z"), null);
-      expect(y.from).toBe(ms("2026-03-08T05:00:00Z"));
-      expect(y.to).toBe(ms("2026-03-09T04:00:00Z"));
-    });
+  it("拖出來的一段蓋過自訂", () => {
+    const zoom = { from: ms("2026-03-18T10:00:00Z"), to: ms("2026-03-18T11:00:00Z") };
+    const v = buildView(sample(), query({ mode: "sub", time: time({ custom: YESTERDAY, zoom }) }), NOW, 32);
+    expect(numbers(v)).toEqual([11]);
   });
 });
 
 describe("buildView：清單與數字", () => {
-  it("預設今天、主任務：由新到舊，兩個數字不算不做的", () => {
+  it("預設 24 小時、主任務：由新到舊，兩個數字不算不做的", () => {
     const v = buildView(sample(), query(), NOW, 32);
     expect(numbers(v)).toEqual([20, 10]);
     expect(v.counts).toEqual({ main: 2, sub: 2 });
@@ -248,8 +225,8 @@ describe("buildView：清單與數字", () => {
       task(3, { closed_at: "2026-03-18T12:34:05Z" }),
     ];
     const s = sourceOf(tasks);
-    expect(numbers(buildView(s, query({ range: "yesterday" }), NOW, 32))).toEqual([1]);
-    expect(numbers(buildView(s, query(), NOW, 32))).toEqual([3, 2]);
+    expect(numbers(buildView(s, query({ time: time({ custom: YESTERDAY }) }), NOW, 32))).toEqual([1]);
+    expect(numbers(buildView(s, query({ time: time({ custom: { from: YESTERDAY.to, to: null } }) }), NOW, 32))).toEqual([3, 2]);
   });
 
   it("同一個時間關的，編號大的在前", () => {
@@ -257,28 +234,27 @@ describe("buildView：清單與數字", () => {
   });
 
   it("allTime：同條件不限時段，含不做的", () => {
-    expect(buildView(sample(), query({ range: "1h" }), NOW, 32).allTime).toBe(3);
-    expect(buildView(sample(), query({ range: "1h", mode: "sub" }), NOW, 32).allTime).toBe(4);
-    expect(buildView(sample(), query({ kind: "fac-kind-bug" }), NOW, 32).allTime).toBe(1);
+    expect(buildView(sample(), query({ time: preset("1h") }), NOW, 32).allTime).toBe(3);
+    expect(buildView(sample(), query({ time: preset("1h"), mode: "sub" }), NOW, 32).allTime).toBe(4);
+    expect(buildView(sample(), query({ kinds: ["fac-kind-bug"] }), NOW, 32).allTime).toBe(1);
   });
 
   it("每一種條件組合下，清單筆數等於選中的數字加上不做的筆數，長條加起來等於清單", () => {
     const s = sample();
     let seen = 0;
-    for (const range of RANGES)
+    for (const when of TIMES)
       for (const mode of ["main", "sub"] as const)
         for (const text of ["", "export", "#11"])
-          for (const kind of [null, "fac-kind-feature", "fac-kind-copy"])
-            for (const severity of [null, "major", "normal"] as const)
-              for (const backOnly of [false, true])
-                for (const wontOnly of [false, true]) {
-                  const v = buildView(s, query({ range, mode, text, kind, severity, backOnly, wontOnly }), NOW, 32);
-                  const wont = v.rows.filter((r) => r.wontDo).length;
-                  expect(v.rows.length).toBe(v.counts[mode] + wont);
-                  expect(v.buckets.reduce((n, b) => n + b.count, 0)).toBe(v.rows.length);
-                  expect(v.buckets.reduce((n, b) => n + b.wontDo, 0)).toBe(wont);
-                  seen += v.rows.length;
-                }
+          for (const kinds of [[], ["fac-kind-feature"], ["fac-kind-copy", "fac-kind-bug"]])
+            for (const levels of [[], ["major"], ["major", "normal"]] as SeverityLevel[][])
+              for (const results of [[], ["back"], ["wont"], ["back", "wont"]] as Query["results"][]) {
+                const v = buildView(s, query({ time: when, mode, text, kinds, levels, results }), NOW, 32);
+                const wont = v.rows.filter((r) => r.wontDo).length;
+                expect(v.rows.length).toBe(v.counts[mode] + wont);
+                expect(v.buckets.reduce((n, b) => n + b.count, 0)).toBe(v.rows.length);
+                expect(v.buckets.reduce((n, b) => n + b.wontDo, 0)).toBe(wont);
+                seen += v.rows.length;
+              }
     expect(seen).toBeGreaterThan(0);
   });
 
@@ -296,8 +272,8 @@ describe("buildView：清單與數字", () => {
 
   it("沒有任何已關任務：兩個數字是 0、清單與長條是空的、不丟錯", () => {
     for (const s of [sourceOf([]), sourceOf([task(1, { state: "open" })])])
-      for (const range of RANGES) {
-        const v = buildView(s, query({ range }), NOW, 32);
+      for (const when of TIMES) {
+        const v = buildView(s, query({ time: when }), NOW, 32);
         expect(v).toMatchObject({ counts: { main: 0, sub: 0 }, rows: [], allTime: 0 });
         expect(v.buckets.every((b) => b.count === 0 && b.wontDo === 0)).toBe(true);
       }
@@ -305,7 +281,7 @@ describe("buildView：清單與數字", () => {
 });
 
 describe("buildView：搜尋與篩選", () => {
-  const view = (o: Partial<Query>) => buildView(sample(), query({ range: "all", ...o }), NOW, 32);
+  const view = (o: Partial<Query>) => buildView(sample(), query({ time: preset("all"), ...o }), NOW, 32);
 
   it("命中子任務：主任務清單列它的主任務", () => {
     expect(numbers(view({ text: "資料層" }))).toEqual([10]);
@@ -327,27 +303,38 @@ describe("buildView：搜尋與篩選", () => {
   });
 
   it("類型比對自己的，子任務沒有類型的用主任務的", () => {
-    expect(numbers(view({ kind: "fac-kind-feature", mode: "sub" }))).toEqual([13, 11]);
-    expect(numbers(view({ kind: "fac-kind-copy", mode: "sub" }))).toEqual([12]);
-    expect(numbers(view({ kind: "fac-kind-copy" }))).toEqual([]);
+    expect(numbers(view({ kinds: ["fac-kind-feature"], mode: "sub" }))).toEqual([13, 11]);
+    expect(numbers(view({ kinds: ["fac-kind-copy"], mode: "sub" }))).toEqual([12]);
+    expect(numbers(view({ kinds: ["fac-kind-copy"] }))).toEqual([]);
   });
 
   it("等級比對自己的", () => {
-    expect(numbers(view({ severity: "major" }))).toEqual([10]);
-    expect(numbers(view({ severity: "major", mode: "sub" }))).toEqual([]);
+    expect(numbers(view({ levels: ["major"] }))).toEqual([10]);
+    expect(numbers(view({ levels: ["major"], mode: "sub" }))).toEqual([]);
   });
 
   it("退回過：主任務含子任務的次數", () => {
-    const v = view({ backOnly: true });
+    const v = view({ results: ["back"] });
     expect(numbers(v)).toEqual([10]);
     expect(v.rows[0]?.back).toBe(2);
-    expect(numbers(view({ backOnly: true, mode: "sub" }))).toEqual([11]);
+    expect(numbers(view({ results: ["back"], mode: "sub" }))).toEqual([11]);
   });
 
   it("不做：只留不做的，兩個數字是 0", () => {
-    const v = view({ wontOnly: true });
+    const v = view({ results: ["wont"] });
     expect(numbers(v)).toEqual([21]);
     expect(v.counts).toEqual({ main: 0, sub: 0 });
+  });
+
+  it("同一組勾兩個，符合一個就列", () => {
+    expect(numbers(view({ kinds: ["fac-kind-feature", "fac-kind-bug"] }))).toEqual([20, 10]);
+    expect(numbers(view({ levels: ["major", "normal"], mode: "sub" }))).toEqual([12]);
+    expect(numbers(view({ results: ["back", "wont"] }))).toEqual([10, 21]);
+  });
+
+  it("兩組以上有勾，每一組都要符合", () => {
+    expect(numbers(view({ kinds: ["fac-kind-feature", "fac-kind-bug"], results: ["back"] }))).toEqual([10]);
+    expect(numbers(view({ kinds: ["fac-kind-bug"], levels: ["major"] }))).toEqual([]);
   });
 });
 
@@ -359,8 +346,8 @@ describe("buildView：長條", () => {
   const DAY = 24 * H;
 
   it.each([32, 16])("每個時段的根數不超過 %i，頭尾相接，總和等於清單筆數", (max) => {
-    for (const range of RANGES) {
-      const v = buildView(spread, query({ range }), NOW, max);
+    for (const when of TIMES) {
+      const v = buildView(spread, query({ time: when }), NOW, max);
       expect(v.buckets.length).toBeGreaterThan(0);
       expect(v.buckets.length).toBeLessThanOrEqual(max);
       expect(v.buckets[0]?.from).toBe(v.interval.from);
@@ -372,14 +359,14 @@ describe("buildView：長條", () => {
 
   it.each([
     ["1h", 32, 13, 5 * 60_000],
-    ["today", 32, 26, 30 * 60_000],
-    ["today", 16, 13, H],
-    ["yesterday", 32, 24, H],
-    ["7d", 32, 27, 6 * H],
-    ["7d", 16, 14, 12 * H],
-    ["30d", 32, 30, DAY],
-  ] as const)("%s 最多 %i 根：%i 根", (range, max, length, step) => {
-    const v = buildView(spread, query({ range }), NOW, max);
+    ["24h", 32, 25, H],
+    ["24h", 16, 13, 2 * H],
+    ["48h", 32, 25, 2 * H],
+    ["7d", 32, 29, 6 * H],
+    ["7d", 16, 15, 12 * H],
+    ["30d", 32, 31, DAY],
+  ] as const)("%s 最多 %i 根：%i 根", (p, max, length, step) => {
+    const v = buildView(spread, query({ time: preset(p) }), NOW, max);
     expect(v.buckets).toHaveLength(length);
     expect(v.buckets[1]!.to - v.buckets[1]!.from).toBe(step);
     // 對齊本機 0:00
@@ -387,13 +374,13 @@ describe("buildView：長條", () => {
   });
 
   it("7 天一根從星期一起算", () => {
-    const v = buildView(spread, query({ range: "30d" }), NOW, 16);
+    const v = buildView(spread, query({ time: preset("30d") }), NOW, 16);
     expect(v.buckets[1]!.to - v.buckets[1]!.from).toBe(7 * DAY);
     expect(new Date(v.buckets[1]!.from).getDay()).toBe(1);
   });
 
   it("超過 224 天：改用 14 天", () => {
-    const v = buildView(spread, query({ range: "all" }), NOW, 32);
+    const v = buildView(spread, query({ time: preset("all") }), NOW, 32);
     expect(v.interval.to - v.interval.from).toBeGreaterThan(224 * DAY);
     expect(v.buckets[1]!.to - v.buckets[1]!.from).toBe(14 * DAY);
     expect(new Date(v.buckets[1]!.from).getDay()).toBe(1);

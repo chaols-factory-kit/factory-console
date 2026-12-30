@@ -2,9 +2,10 @@ import type { PullRequest, Task } from "../../shared/model.ts";
 import { listable } from "../../shared/outer-loop.ts";
 import type { SeverityLevel, SeverityView } from "../../shared/severity.ts";
 import { splitBlockTitle } from "../../shared/subtask.ts";
+import { dateText, dayAt, inInterval, intervalOf, type Interval, type TimeSelection } from "../lists/time.ts";
 import { relationOf, type RelationsState } from "../relations/useRelations.ts";
 
-// 已完成頁的資料與計算。規則見 specs/done-page/design.md 第 6 節 B1。
+// 已完成頁的資料與計算。規則見 specs/done-page/design.md 第 6 節 B1，時段與條件照 specs/lists-unified/design.md。
 // 全部是純函式：不讀時鐘、不讀狀態、不呼叫網路。時間一律是毫秒，分日用瀏覽器的本機時間。
 
 export type SourceTask = Pick<Task, "number" | "title" | "state" | "kind_labels" | "severity" | "closed_at" | "wont_do"> & {
@@ -35,27 +36,18 @@ export type DoneSource =
   | { status: "ok"; tasks: DoneTask[] }
   | { status: "degraded"; tasks: DoneTask[]; reason: "unreadable" | "no-credential"; detail: string | null };
 
-export type Range = "1h" | "3h" | "8h" | "today" | "yesterday" | "7d" | "30d" | "all";
 export type Mode = "main" | "sub";
-export type Zoom = { from: number; to: number };
+// 「結果」下拉的兩個選項：退回過、不做
+export type Result = "back" | "wont";
 
 export interface Query {
-  range: Range;
-  zoom: Zoom | null;
+  time: TimeSelection;
   mode: Mode;
   text: string;
-  // 類型標籤，null 是全部
-  kind: string | null;
-  severity: SeverityLevel | null;
-  backOnly: boolean;
-  wontOnly: boolean;
-}
-
-// 左閉右開。live：右端是「現在」，沒有上限。
-export interface Interval {
-  from: number;
-  to: number;
-  live: boolean;
+  // 三個下拉：同一個裡符合一個就算，空的是不篩；下拉跟下拉之間都要符合。
+  kinds: string[];
+  levels: SeverityLevel[];
+  results: Result[];
 }
 
 export interface Bucket {
@@ -148,41 +140,6 @@ export function toDoneTasks(tasks: SourceTask[], relations: RelationsState, sett
   return { status: "ok", tasks: done };
 }
 
-// 這一天往前或往後幾天的 0:00。用年月日組，日光節約時間那天不是 24 小時。
-function dayAt(ms: number, offset: number): number {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime();
-}
-
-const HOUR = 3_600_000;
-
-function startOf(range: Range, now: number, earliest: number | null): number {
-  switch (range) {
-    case "1h":
-      return now - HOUR;
-    case "3h":
-      return now - 3 * HOUR;
-    case "8h":
-      return now - 8 * HOUR;
-    case "today":
-      return dayAt(now, 0);
-    case "yesterday":
-      return dayAt(now, -1);
-    case "7d":
-      return dayAt(now, -6);
-    case "30d":
-      return dayAt(now, -29);
-    case "all":
-      return dayAt(Math.min(earliest ?? now, now), 0);
-  }
-}
-
-export function intervalOf(range: Range, zoom: Zoom | null, now: number, earliest: number | null): Interval {
-  if (zoom !== null) return { ...zoom, live: zoom.to >= now };
-  const live = range !== "yesterday";
-  return { from: startOf(range, now, earliest), to: live ? now : dayAt(now, 0), live };
-}
-
 // 一根長條多長：一天以下用分鐘，以上用天。
 type Step = { minutes: number } | { days: number };
 const STEPS: Step[] = [
@@ -249,11 +206,12 @@ function matcher(tasks: DoneTask[], query: Query): (t: DoneTask) => boolean {
   };
   return (t) =>
     textOk(t) &&
-    (query.kind === null || t.kind.includes(query.kind)) &&
-    (query.severity === null || t.severity.level === query.severity) &&
-    (!query.backOnly || t.back > 0) &&
-    (!query.wontOnly || t.wontDo);
+    (query.kinds.length === 0 || query.kinds.some((k) => t.kind.includes(k))) &&
+    (query.levels.length === 0 || query.levels.some((level) => t.severity.level === level)) &&
+    (query.results.length === 0 || query.results.some((r) => hasResult(t, r)));
 }
+
+export const hasResult = (t: DoneTask, result: Result): boolean => (result === "back" ? t.back > 0 : t.wontDo);
 
 type Closed = DoneTask & { closedAt: number };
 const isClosed = (t: DoneTask): t is Closed => t.closedAt !== null;
@@ -264,10 +222,10 @@ export function buildView(source: DoneSource, query: Query, now: number, maxBars
   const mode = source.status === "degraded" ? "main" : query.mode;
   const closed = tasks.filter(isClosed);
   const earliest = closed.reduce<number | null>((min, t) => (min === null || t.closedAt < min ? t.closedAt : min), null);
-  const interval = intervalOf(query.range, query.zoom, now, earliest);
+  const interval = intervalOf(query.time, now, earliest);
   const matched = closed.filter(matcher(tasks, query));
   const pools = { main: matched.filter((t) => t.root === null), sub: matched.filter((t) => t.root !== null) };
-  const inside = (t: Closed): boolean => t.closedAt >= interval.from && (interval.live || t.closedAt < interval.to);
+  const inside = (t: Closed): boolean => inInterval(t.closedAt, interval);
   const count = (pool: Closed[]): number => pool.filter((t) => inside(t) && !t.wontDo).length;
   const rows = pools[mode].filter(inside).sort((a, b) => b.closedAt - a.closedAt || b.number - a.number);
   const buckets = emptyBuckets(interval, maxBars);
@@ -280,7 +238,6 @@ export function buildView(source: DoneSource, query: Query, now: number, maxBars
   return { interval, counts: { main: count(pools.main), sub: count(pools.sub) }, rows, buckets, allTime: pools[mode].length };
 }
 
-export const dateText = (ms: number): string => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
 export const clockText = (ms: number): string => `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, "0")}`;
 
 // 起訖的字。整天只寫日期。
