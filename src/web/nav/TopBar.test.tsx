@@ -151,7 +151,7 @@ describe("2.1 頂端一條", () => {
     stubFetch();
     const host = await render({ tasks: [waiting(1)] });
     const links = navLinks(host);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/outer-loop", "#/usage"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/", "#/done", "#/update-log", "#/outer-loop-log", "#/usage"]);
     expect(links.map((a) => a.querySelector(".nav-label")?.textContent ?? a.textContent)).toEqual(["產線", "已完成", "更新日誌", "外迴圈", "用量"]);
     expect(host.querySelector('nav[aria-label="主導覽"] .nav-count')).toBeNull();
   });

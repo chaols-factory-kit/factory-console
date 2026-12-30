@@ -39,7 +39,8 @@ describe("MainNav", () => {
       const m = mainNav(r);
       expect(count(m, /<a /g)).toBe(5);
       expect([...m.matchAll(/<span class="nav-label">([^<]*)<\/span>/g)].map((x) => x[1])).toEqual(["產線", "已完成", "更新日誌", "外迴圈", "用量"]);
-      expect(m).toMatch(/<a [^>]*href="#\/outer-loop"[^>]*><span class="nav-label">外迴圈<\/span><\/a>/);
+      // outer-loop-entry 1.1：導覽的「外迴圈」先進紀錄頁。
+      expect(m).toMatch(/<a [^>]*href="#\/outer-loop-log"[^>]*><span class="nav-label">外迴圈<\/span><\/a>/);
       expect(m).not.toContain("<svg");
       expect(m).not.toContain("待決定");
       expect(m).not.toContain("nav-count");

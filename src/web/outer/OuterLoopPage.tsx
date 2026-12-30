@@ -29,10 +29,11 @@ import { useOuterLoop } from "./useOuterLoop.ts";
 // 「外迴圈」。由上到下：路徑、標題、六站、那一站的內容、以前改過的。
 // 畫面照 docs/design/factory-outer-loop，規則見 specs/outer-loop-page/design.md 第 6 節。
 
-// 手機外殼沒有麵包屑，頁面自己畫。電腦版這一頁在主導覽有自己的一格，不畫麵包屑。
+// 手機外殼沒有麵包屑，頁面自己畫。電腦版的在 navModel。
 const MOBILE_CRUMBS: Crumb[] = [
   { label: "產線", href: "#/m/line" },
-  { label: "外迴圈", href: null },
+  { label: "外迴圈紀錄", href: "#/m/outer-loop-log" },
+  { label: "最近一次", href: null },
 ];
 
 function titleOf(view: OuterView): string {
