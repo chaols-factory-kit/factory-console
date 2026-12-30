@@ -19,6 +19,8 @@ export const TREE_TTL_MS = 5 * 60 * 1000;
 export const SPEC_RUNNING_TTL_MS = 10_000;
 // 寫完規格之後這麼久，快取時間跟規格工人在跑時一樣短：GitHub 剛寫完可能還回舊的。
 export const AFTER_WRITE_MS = 60_000;
+// 合併佇列檢查用時的快取時間。讀失敗也記這麼久，不會每一輪重試。
+export const CHECK_DURATIONS_TTL_MS = 10 * 60 * 1000;
 
 // 分類快取層。只在記憶體，沒有 fs。
 // 不快取：任務清單、PR 清單、開著的任務與 PR、getDiff、listEvidence、getPull、readEvidence。
@@ -231,6 +233,15 @@ export function createCachedSource(
     return value;
   }
 
+  // 存 promise：同時來的共用一次，失敗的那一次也照樣記著。
+  let checkDurations: { at: number; value: Promise<number[]> } | undefined;
+  function mergeCheckDurations(read: () => Promise<number[]>): Promise<number[]> {
+    if (!checkDurations || now() - checkDurations.at >= CHECK_DURATIONS_TTL_MS) {
+      checkDurations = { at: now(), value: read() };
+    }
+    return checkDurations.value;
+  }
+
   const source: ReadSource & { ready: Promise<void> } = {
     ready,
 
@@ -378,6 +389,9 @@ export function createCachedSource(
     getMergeQueue: () => inner.getMergeQueue(),
     getQueueTrail: (pull, runs) => (runs ? inner.getQueueTrail(pull, runs) : inner.getQueueTrail(pull)),
     ...(inner.getMergeGroupRuns ? { getMergeGroupRuns: () => inner.getMergeGroupRuns!() } : {}),
+    ...(inner.getMergeCheckDurations
+      ? { getMergeCheckDurations: () => mergeCheckDurations(() => inner.getMergeCheckDurations!()) }
+      : {}),
     // CI 與 commit 不進這一層快取（跑完的 CI 由 history/cache.ts 記），直接透傳。
     ...(inner.listCiRuns ? { listCiRuns: (branch: string) => inner.listCiRuns!(branch) } : {}),
     ...(inner.listCiJobs ? { listCiJobs: (runId: number) => inner.listCiJobs!(runId) } : {}),

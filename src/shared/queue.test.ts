@@ -3,12 +3,47 @@ import {
   isQueued,
   kickedWithoutOwner,
   ROUND_MS,
+  typicalMinutes,
   whoIsMoving,
   type MovingInput,
   type QueueEvent,
 } from "./queue.ts";
 
 const base: MovingInput = { entry: null, openBlockers: [], ownerReason: "還沒按合併" };
+
+describe("typicalMinutes：平常幾分鐘", () => {
+  const min = (n: number): number => n * 60_000;
+
+  it("空清單是 null", () => {
+    expect(typicalMinutes([])).toBeNull();
+  });
+
+  it("4 個是 null，5 個才算", () => {
+    expect(typicalMinutes([1, 2, 3, 4].map(min))).toBeNull();
+    expect(typicalMinutes([5, 1, 4, 2, 3].map(min))).toEqual({ min: 1, max: 5 });
+  });
+
+  it("超過 20 個只算前 20 個（新的在前）", () => {
+    const recent = Array.from({ length: 20 }, (_, i) => min(i + 1));
+    const old = Array.from({ length: 10 }, () => min(100));
+    expect(typicalMinutes([...recent, ...old])).toEqual({ min: 2, max: 18 });
+  });
+
+  it("不到 1 分鐘的不算，剛好 1 分鐘算", () => {
+    expect(typicalMinutes([59_999, 30_000, min(6), min(6), min(6), min(6)])).toBeNull();
+    expect(typicalMinutes([59_999, min(1), min(6), min(6), min(6), min(6)])).toEqual({ min: 1, max: 6 });
+  });
+
+  it("各自四捨五入到分鐘", () => {
+    expect(typicalMinutes([329_000, 330_000, 330_000, 330_000, 569_000])).toEqual({ min: 5, max: 9 });
+  });
+
+  it("不改傳進來的清單", () => {
+    const list = [5, 1, 4, 2, 3].map(min);
+    typicalMinutes(list);
+    expect(list).toEqual([5, 1, 4, 2, 3].map(min));
+  });
+});
 
 describe("isQueued", () => {
   it("開著的 PR 帶 queue 才算", () => {

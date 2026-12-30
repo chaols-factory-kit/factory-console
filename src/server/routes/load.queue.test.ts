@@ -87,6 +87,8 @@ function fakeReader(f: Fake = {}) {
       return f.queue ? f.queue() : inQueue;
     },
     getQueueTrail: async () => ({ status: "ok", events: [], enqueued: 0, removed: 0 }),
+    // 這裡驗的是載入順序與位次，不帶初始資料的檢查用時。
+    getMergeCheckDurations: async () => [],
   } as unknown as ReadSource;
   if (f.noQueueReader) delete (reader as { getMergeQueue?: unknown }).getMergeQueue;
   return { reader, calls };

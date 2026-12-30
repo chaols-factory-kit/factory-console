@@ -1,5 +1,5 @@
 import type { WaitingItem } from "../../shared/model.ts";
-import { kickedWithoutOwner, type QueueEvent, type QueueState } from "../../shared/queue.ts";
+import { kickedWithoutOwner, typicalMinutes, type QueueEvent, type QueueState } from "../../shared/queue.ts";
 import type { IssueRef, PullInfo, ReadSource } from "../source/types.ts";
 import { matchPulls } from "./pull.ts";
 
@@ -30,6 +30,18 @@ export async function readQueueInput(
     state = await reader.getMergeQueue();
   } catch (e) {
     state = { status: "unreadable", reason: e instanceof Error ? e.message : String(e) };
+  }
+  // 只有開著的 PR 排在佇列裡時才讀檢查用時。讀不到就是沒有，不影響佇列本身。
+  if (state.status === "ok" && typeof reader.getMergeCheckDurations === "function") {
+    const queued = new Set(state.entries.map((e) => e.pull));
+    if (pulls.some((p) => p.state === "open" && queued.has(p.number))) {
+      try {
+        const typical = typicalMinutes(await reader.getMergeCheckDurations());
+        if (typical) state = { ...state, typical };
+      } catch {
+        // 不猜平常多久。
+      }
+    }
   }
   const trails = new Map<number, QueueEvent[]>();
   const merged = new Map<number, string>();

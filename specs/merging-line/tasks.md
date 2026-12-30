@@ -4,7 +4,7 @@
 
 - [ ] 1. 佇列資料
   - _Depends: none_
-- [ ] 1.1 型別與「平常」的算法
+- [x] 1.1 型別與「平常」的算法
   - `QueueEntry`、`QueueState`、`PullRequest.queue` 加欄位，照 design 第 6 節
   - 純函式：吃新的在前的毫秒清單，回 `{ min, max }` 分鐘或 `null`
   - 可觀察完成狀態：測試涵蓋空清單、4 個（`null`）、5 個、超過 20 個只算前 20 個、不到 1 分鐘的不算
@@ -18,7 +18,8 @@
   - 可觀察完成狀態：測試裡查詢字串含 `enqueuedAt`；同一個 `head_branch` 的 run 算一次，有一個沒通過就不算；沒有 PR 在佇列時用時讀 0 次；10 分鐘內重讀 60 次最多讀 1 次；用時讀失敗時佇列照樣是 `ok`
   - _Requirements: 3.1, 3.4, 4.1, 4.4_
   - _Boundary: 佇列資料_
-- [ ] 1.3 初始資料
+  - _偏離原計畫：design 沒有列 `src/server/routes/history.ts`。`/history` 也呼叫 `readQueueInput`，但不顯示「平常」，照原計畫會多打一次請求、超過那一頁的請求上限。改成這一頁不讀檢查用時，上限不動_
+- [x] 1.3 初始資料
   - `seed/merge-queue.json` 三筆各加 `enqueued_at`，PR 202 用 `2026-12-04T11:55:00Z`
   - 新增 `seed/merge-checks.json`（`{ "durations_ms": [...] }`），含至少一個不到 1 分鐘的
   - seed 來源讀這兩個；檔案不在回空清單
