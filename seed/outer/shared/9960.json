@@ -1,0 +1,67 @@
+{
+  "issue": 9960,
+  "stage": "different",
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      {
+        "title": "實作站跑整套測試太久",
+        "station": "實作站",
+        "kind": "slow",
+        "count": 3,
+        "investigate": true,
+        "sources": [{ "task": 9702, "run": "20261202-151000", "action": "Bash npm test", "quote": null }],
+        "cause": "工廠的慣例沒有寫只跑相關的測試",
+        "level": "factory"
+      },
+      {
+        "title": "驗證站漏拍手機畫面",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 4,
+        "investigate": true,
+        "sources": [{ "task": 9701, "run": "20261203-101500", "action": "Bash .factory/preview.sh up", "quote": null }],
+        "cause": "工廠的慣例沒有寫手機也要拍",
+        "level": "factory"
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "寫明開 PR 之前只跑相關的測試",
+      "files": ["CLAUDE.md"],
+      "before": "沒有寫跑哪些測試",
+      "after": "開 PR 之前只跑相關的測試，整套看 CI",
+      "if_not": "每一筆照舊多花整套測試的時間",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": "approved",
+      "check": { "same": false, "why": "多寫了一條「CI 不用等」，建議裡沒有" }
+    },
+    {
+      "title": "寫明手機畫面也要拍",
+      "files": ["CLAUDE.md"],
+      "before": "沒有寫要拍哪些畫面",
+      "after": "改到畫面的，電腦與手機都要拍",
+      "if_not": "手機版壞了要上線之後才看得到",
+      "problem": 1,
+      "unsure_scaffold": false,
+      "version": "e5f6a7b8",
+      "decision": "approved",
+      "check": { "same": false, "why": "只寫了手機要拍，沒寫電腦" }
+    }
+  ],
+  "different": [1, 2],
+  "apply": {
+    "step": "check",
+    "branch": "outer/9960",
+    "head": "a9960de000000000000000000000000000009960",
+    "files": ["CLAUDE.md", "docs/factory-log.md"],
+    "extra": [],
+    "no_ledger": false
+  }
+}

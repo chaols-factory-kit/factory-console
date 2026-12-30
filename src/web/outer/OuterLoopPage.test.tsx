@@ -309,9 +309,10 @@ describe("各站內容", () => {
     ]);
   });
 
-  it("決定：卡片是後面的子任務，這一站底下只有以前改過的", async () => {
+  it("決定：建議卡，下面是以前改過的", async () => {
     const host = await open(seedView("decide"));
-    expect(panel(host)).toBeNull();
+    expect(panelName(host)).toBe("決定");
+    expect(panel(host)!.querySelectorAll("[data-suggestion]")).toHaveLength(2);
     expect(history(host)).not.toBeNull();
   });
 
@@ -336,7 +337,6 @@ describe("各站內容", () => {
   it.each([
     ["applying", 0],
     ["checking", 1],
-    ["different", 1],
     ["merging", 2],
   ])("進行：%s 時五步做完前 %i 步", async (kind, count) => {
     const host = await open(seedView(kind));
@@ -345,13 +345,19 @@ describe("各站內容", () => {
     expect(panel(host)!.textContent).toContain("記進外迴圈紀錄");
   });
 
-  it("工人停下來了：寫原因，照原字當純文字，沒有按鈕", async () => {
+  it("進行：different 時只有選擇的卡，不畫表與五步", async () => {
+    const host = await open(seedView("different"));
+    expect(panelName(host)).toBe("different");
+    expect(panel(host)!.querySelector('[data-step], [role="row"]')).toBeNull();
+  });
+
+  it("工人停下來了：寫原因，只給都不改", async () => {
     const view = seedView("blocked");
     const host = await open(view);
     expect(panelName(host)).toBe("blocked");
     expect(station(host, "進行").getAttribute("aria-pressed")).toBe("true");
-    expect(panel(host)!.textContent).toBe(view.apply!.asked);
-    expect(panel(host)!.querySelector("h2, table, button")).toBeNull();
+    expect(panel(host)!.textContent).toContain("要廠主決定");
+    expect([...panel(host)!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["都不改"]);
     expect(history(host)).not.toBeNull();
     // 看別站再點回來，還是原因。
     await click(station(host, "開任務"));
@@ -363,7 +369,7 @@ describe("各站內容", () => {
   it("工人停下來了但沒有原因：寫「沒有寫原因」", async () => {
     const view = seedView("blocked");
     const host = await open({ ...view, apply: { ...view.apply!, asked: null } });
-    expect(panel(host)!.textContent).toBe("沒有寫原因");
+    expect(panel(host)!.textContent).toBe("沒有寫原因都不改");
   });
 
   it("進行：改好了五步全做完", async () => {

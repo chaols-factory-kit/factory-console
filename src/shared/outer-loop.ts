@@ -126,6 +126,8 @@ export interface OuterState {
   different: number[];
   // 一個一個選、已經選過的。畫面資料裡併上任務上貼了、派工還沒處理的。
   picks: OuterPicks;
+  // 廠主選了「都留下」：多改的檔案留著。
+  keep_extra: boolean;
 }
 
 export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
@@ -240,6 +242,7 @@ export function parseOuterState(issue: number, raw: unknown): OuterState | null 
     },
     different: list(raw.different).filter(isSuggestionNo),
     picks: picksOf(raw.picks),
+    keep_extra: raw.keep_extra === true,
   };
 }
 
@@ -259,6 +262,15 @@ function openPhase(state: OuterState): OuterPhase {
       return state.stage;
   }
 }
+
+// 派工不改是整個檔案一起還原，而且改它的建議全部選了不改才還原。另一個核准的建議改到同一個檔案時，
+// 單獨一個「這一個不改」拆不開。回那一個的編號，沒有是 null。k 從 1 算。
+export function outerSharedWith(suggestions: readonly Pick<OuterSuggestion, "files" | "decision">[], k: number): number | null {
+  const mine = suggestions[k - 1]?.files ?? [];
+  const i = suggestions.findIndex((s, i) => i + 1 !== k && s.decision === "approved" && s.files.some((f) => mine.includes(f)));
+  return i === -1 ? null : i + 1;
+}
+export const outerSharedReason = (other: number): string => `建議 ${other} 也改了這個檔案，拆不開。要不改，請選「都不改」`;
 
 // 任務上貼了、派工還沒處理的那個決定。k 從 1 算。只認現在這一版的標籤。
 export function outerLabelDecision(labels: readonly string[], k: number, version: string | null): OuterDecision | null {
@@ -357,6 +369,7 @@ const NO_STATE: Omit<OuterState, "issue" | "stage"> = {
   apply: null,
   different: [],
   picks: {},
+  keep_extra: false,
 };
 
 // open 是開著的 fac-outer 任務；states 是 .factory/outer/ 裡的每一份狀態檔。

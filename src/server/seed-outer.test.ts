@@ -67,6 +67,9 @@ const PHASES = {
   checking: "applying",
   blocked: "blocked",
   mismatch: "different",
+  picked: "merging",
+  "picked-done": "done",
+  shared: "different",
 } as const;
 // 狀態檔讀不懂的兩種：任務沒有待裁決的、有待裁決的。
 const UNREADABLE = ["unreadable", "unreadable-asked"] as const;
@@ -152,6 +155,24 @@ describe("預覽的外迴圈", () => {
     expect(v).toMatchObject({ different: [1, 2], picks: { "1": "keep" } });
     expect(v.suggestions.map((s) => s.check?.same)).toEqual([false, false]);
     expect(v.suggestions.every((s) => s.if_not !== null && s.check?.why)).toBe(true);
+  });
+
+  it.each([
+    ["picked", "merging"],
+    ["picked-done", "done"],
+  ])("%s 是兩個都核准，一個留下、一個不改，看得到 PR", async (kind, stage) => {
+    const v = await view(kind);
+    expect(v).toMatchObject({ stage, different: [1, 2], picks: { "1": "keep", "2": "drop" }, apply: { pull: PULL } });
+    expect(v.suggestions.map((s) => s.decision)).toEqual(["approved", "approved"]);
+  });
+
+  it("shared 是兩個核准的建議改同一個檔案，都不一樣、都還沒選", async () => {
+    const v = await view("shared");
+    expect(v).toMatchObject({ different: [1, 2], picks: {} });
+    expect(v.suggestions.map((s) => [s.decision, s.files])).toEqual([
+      ["approved", ["CLAUDE.md"]],
+      ["approved", ["CLAUDE.md"]],
+    ]);
   });
 
   it("rewriting 只剩一個等決定", async () => {
