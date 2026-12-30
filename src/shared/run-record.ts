@@ -48,6 +48,23 @@ export interface RunSaid {
   after_calls: number; // 它前面有幾個 tool_use。畫面照這個插
 }
 
+// 動作之間的空檔（specs/run-log-gaps）。wait 是等背景工作，prep 是準備下一步。
+export type RunGapKind = "wait" | "prep";
+
+export interface RunGap {
+  kind: RunGapKind;
+  duration_ms: number; // 一定 >= 10000
+  after_calls: number; // 插在第幾個動作之前（攤平後，從 0 起）
+  said_before: number; // said 裡前幾筆排在它上面
+}
+
+// 一輪的時間分給哪三種。
+export interface RunTimes {
+  wait_ms: number | null; // 沒有等背景工作是 null
+  action_ms: number;
+  prep_ms: number;
+}
+
 export interface RunRecord {
   station: Station;
   started_at: string | null;
@@ -62,6 +79,11 @@ export interface RunRecord {
   // 中途停下來說的話。還在跑時是全部；結束後最後一次在 summary，不在這裡。
   // server 一律填，沒有就是空陣列。
   said?: RunSaid[];
+  // 下面三個只有 source 是 files 的紀錄有。
+  gaps?: RunGap[];
+  times?: RunTimes | null;
+  // 只有還在跑、沒有動作正在跑時有值。
+  idle?: RunGapKind | null;
 }
 
 export type RunRecordResult =

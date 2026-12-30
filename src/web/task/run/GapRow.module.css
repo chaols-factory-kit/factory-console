@@ -1,0 +1,60 @@
+/* 動作之間的空檔與還在跑的那一行（docs/design/run-log-gaps）。
+   小一號的灰字、沒有底色、不能點。欄寬照動作列除以 .85（字級），
+   字從動詞那一欄起，秒數落在「花多久」那一欄。 */
+.gap {
+  display: grid;
+  grid-template-columns: calc(8ch / 0.85) minmax(0, 1fr) calc(5.5em / 0.85) calc(5em / 0.85);
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85em;
+  color: var(--mantine-color-gray-7);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .gap {
+  color: var(--mantine-color-dark-1);
+}
+
+.words {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.duration {
+  grid-column: 3;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 總覽下面那一行總計，樣子跟總覽一樣。 */
+.times {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 640px) {
+  .gap {
+    grid-template-columns: calc(9.5ch / 0.85) minmax(0, 1fr) auto;
+    gap: 0.4rem;
+  }
+
+  /* 手機外殼的動作列是 flex（.m-shell button），動詞緊接在時間後面，不在固定寬的欄。
+     用一個看不見的時間撐出第一欄，字才對得上動詞。 */
+  :global(.m-shell) .gap {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  :global(.m-shell) .gap::before {
+    content: "00:00:00";
+    grid-column: 1;
+    grid-row: 1;
+    visibility: hidden;
+    font-size: calc(1em / 0.85);
+    font-variant-numeric: tabular-nums;
+  }
+}

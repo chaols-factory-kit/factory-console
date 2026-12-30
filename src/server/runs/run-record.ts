@@ -16,6 +16,7 @@ import { ANSI_RE } from "../docker/docker.ts";
 import { maskSecrets } from "../docker/mask.ts";
 import { INPUT_MAX_CHARS } from "../local/traces.ts";
 import { laterPasses } from "./later-pass.ts";
+import { runGaps, type RunGapsResult } from "./run-gaps.ts";
 import { defaultReadTail, reasonOf, scanRuns, type ReadTail, type TailRead } from "./run-logs.ts";
 import { stripWorktree } from "./worktree-path.ts";
 
@@ -163,9 +164,12 @@ interface Built {
   total: RunTotal | null;
   steps: RunStep[];
   said: RunSaid[];
+  gaps: RunGapsResult["gaps"];
+  times: RunGapsResult["times"];
+  idle: RunGapsResult["idle"];
 }
 
-function build(events: Ev[], logFails: string[], alive: RunAlive, limits: ComposeLimits): Built {
+function build(events: Ev[], logFails: string[], alive: RunAlive, limits: ComposeLimits, cut: boolean): Built {
   let model: string | null = null;
   let outcome: RunRecord["outcome"] = null;
   let summary: string | null = null;
@@ -280,7 +284,8 @@ function build(events: Ev[], logFails: string[], alive: RunAlive, limits: Compos
   // 一輪可以停好幾次（design task-run-log-3 第 6 節）。還在跑時不給 outcome 與 summary。
   const running = alive === "running" || (alive === "unknown" && resumed);
   const said = (running ? stops : stops.slice(0, -1)).filter((s): s is RunSaid => s !== null);
-  return { model, outcome: running ? null : outcome, summary: running ? null : summary, total, steps, said };
+  const times = runGaps({ events, stops, said, alive, cut });
+  return { model, outcome: running ? null : outcome, summary: running ? null : summary, total, steps, said, ...times };
 }
 
 function readOne(readTail: ReadTail, path: string, maxBytes: number): { read: TailRead | null; reason: string | null } {
@@ -356,7 +361,7 @@ export function composeRun(
     });
   }
 
-  const b = build(events, logFails, state.alive, limits);
+  const b = build(events, logFails, state.alive, limits, cut);
   return composed({
     status: "ok",
     record: {
@@ -371,6 +376,9 @@ export function composeRun(
       steps: b.steps,
       docker_lines: null,
       said: b.said,
+      gaps: b.gaps,
+      times: b.times,
+      idle: b.idle,
     },
   });
 }
