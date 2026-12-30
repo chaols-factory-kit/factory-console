@@ -25,6 +25,7 @@ import {
 } from "../../shared/outer-loop.ts";
 import type { EventContext } from "../events/context.ts";
 import * as writer from "../events/writer.ts";
+import type { StartedOuter } from "../outer/started.ts";
 import { readOuterStates } from "../outer/state.ts";
 import { postAction, type ActionDeps } from "./actions.ts";
 
@@ -34,6 +35,8 @@ export interface OuterActionDeps extends Pick<ActionDeps, "events" | "hasCredent
   // 狀態檔目錄，跟 GET /api/outer-loop 同一個。
   dir: string | undefined;
   now: () => string;
+  // 剛啟動的那一筆，跟 GET /api/outer-loop 同一個。
+  started: StartedOuter;
 }
 
 const DECIDED: Record<OuterDecision, string> = { approved: "核准", declined: "不改", returned: "退回" };
@@ -86,8 +89,11 @@ export function registerOuterActionRoutes(app: Hono, deps: OuterActionDeps): voi
       try {
         const { data } = await events.request("GET /repos/{owner}/{repo}/issues", { labels: OUTER_LABEL, state: "open", per_page: 1 });
         if (!Array.isArray(data)) return fail("任務清單讀不懂，不送");
-        if (data.length > 0) return fail("已經在跑");
-        return await writer.createOuterTask(events, { date: deps.now().slice(0, 10) });
+        // 清單空的也可能是還沒更新，再問剛啟動的那一筆。
+        if (data.length > 0 || (await deps.started.missing([]))) return fail("已經在跑");
+        const created = await writer.createOuterTask(events, { date: deps.now().slice(0, 10) });
+        if (created.ok) deps.started.remember(created.url);
+        return created;
       } finally {
         starting = false;
       }

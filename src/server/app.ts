@@ -14,6 +14,7 @@ import { registerDispatchHaltRoutes } from "./routes/dispatch-halt.ts";
 import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
 import { registerGateStateRoutes } from "./routes/gate-state.ts";
+import { createStartedOuter } from "./outer/started.ts";
 import { OUTER_ACTION_ROUTES, registerOuterActionRoutes } from "./routes/outer-actions.ts";
 import { registerOuterRoutes } from "./routes/outer.ts";
 import { registerScaffoldDiffRoutes, type ScaffoldFiles } from "./routes/scaffold-diff.ts";
@@ -427,8 +428,11 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
   // 工廠外迴圈頁：讀本機的狀態檔與開著的任務清單；點開來源才讀執行紀錄。
+  // 剛啟動的那一筆，讀的與啟動的共用。本機與區網是同一個 app，所以電腦與手機看到的也是同一份。
+  const startedOuter = createStartedOuter(opts.events);
   registerOuterRoutes(app, {
     reader: opts.reader,
+    started: startedOuter,
     dir: opts.outerDir,
     source: opts.source,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
@@ -468,6 +472,7 @@ export function createApp(opts: AppOptions): Hono {
     noCredential: NO_CREDENTIAL,
     dir: opts.outerDir,
     now: () => (opts.now ? opts.now() : new Date().toISOString()),
+    started: startedOuter,
   });
 
   if (opts.dispatch) {
