@@ -130,9 +130,15 @@ async function open(view: OuterView | null, entries?: LedgerEntry[], mobile = fa
 }
 
 const title = (host: HTMLElement): string => host.querySelector("h1")?.textContent ?? "";
-const station = (host: HTMLElement, name: OuterStation): HTMLButtonElement =>
-  [...host.querySelectorAll<HTMLButtonElement>("[data-station]")].find((b) => b.dataset.station === name)!;
-const clickable = (host: HTMLElement): OuterStation[] => STATIONS.filter((n) => !station(host, n).disabled);
+const station = (host: HTMLElement, name: OuterStation): HTMLElement =>
+  [...host.querySelectorAll<HTMLElement>("[data-station]")].find((b) => b.dataset.station === name)!;
+// 能點的只有沒停用的按鈕：還在跑時前三站不是按鈕，沒有 disabled 可看。
+const clickable = (host: HTMLElement): OuterStation[] =>
+  STATIONS.filter((n) => {
+    const el = station(host, n);
+    return el instanceof HTMLButtonElement && !el.disabled;
+  });
+const sixList = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>('[role="list"][aria-label="六站"]')!;
 const states = (host: HTMLElement): (string | undefined)[] => STATIONS.map((n) => station(host, n).dataset.state);
 const click = (el: HTMLElement) => act(async () => el.click());
 const panel = (host: HTMLElement): HTMLElement | null => host.querySelector<HTMLElement>("[data-panel]");
@@ -148,7 +154,7 @@ const rows = (host: HTMLElement): string[][] =>
 describe("標題與六站", () => {
   const TABLE: [string, string, OuterStation[], string[]][] = [
     ["waiting", "已經送出，等派工", [], ["todo", "todo", "todo", "todo", "todo", "todo"]],
-    ["running", "正在找問題、查原因、分層級", ["找問題", "查原因", "分層級"], ["now", "now", "now", "todo", "todo", "todo"]],
+    ["running", "正在找問題、查原因、分層級", [], ["now", "now", "now", "todo", "todo", "todo"]],
     ["decide", "還有 2 個建議等你決定", STATIONS.slice(0, 5), ["done", "done", "done", "done", "now", "todo"]],
     ["applying", "都決定完了，工人正在改", STATIONS, ["done", "done", "done", "done", "done", "now"]],
     ["merging", "都決定完了，工人正在改", STATIONS, ["done", "done", "done", "done", "done", "now"]],
@@ -220,7 +226,7 @@ describe("還沒接手、還在跑", () => {
     expect(panel(host)!.querySelector("a")!.getAttribute("href")).toBe("https://github.com/o/r/issues/9960");
   });
 
-  it("running：幾點開始、已經多久、可以離開這一頁；點哪一站都是同一張卡", async () => {
+  it("running：幾點開始、已經多久、可以離開這一頁；點三站裡的哪一站都不換卡", async () => {
     const host = await open(seedView("running"));
     const d = new Date("2026-12-04T11:42:00Z");
     const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -229,6 +235,86 @@ describe("還沒接手、還在跑", () => {
     await click(station(host, "分層級"));
     expect(panelName(host)).toBe("running");
     expect(history(host)).not.toBeNull();
+  });
+});
+
+// specs/outer-loop-running-group：還在跑時前三站分不出是哪一站，框成一組。
+describe("還在跑：前三站一組", () => {
+  const group = (host: HTMLElement): HTMLElement => sixList(host).querySelector<HTMLElement>('[role="group"]')!;
+  const items = (list: Element): Element[] => [...list.children].filter((c) => c.getAttribute("role") === "listitem");
+
+  it("只有一組，名稱念得出三站正在進行，「進行中」只寫一次而且報讀器不重念", async () => {
+    const host = await open(seedView("running"));
+    expect(sixList(host).querySelectorAll('[role="group"]')).toHaveLength(1);
+    expect(group(host).getAttribute("aria-label")).toBe("找問題、查原因、分層級，進行中");
+    expect(sixList(host).textContent!.match(/進行中/g)).toHaveLength(1);
+    const badge = [...group(host).querySelectorAll("*")].find((e) => e.textContent === "進行中")!;
+    expect(badge.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it("框住的是前三站，後三站在外面；清單的層次完整", async () => {
+    const host = await open(seedView("running"));
+    const inside = [...group(host).querySelectorAll<HTMLElement>("[data-station]")].map((e) => e.dataset.station);
+    expect(inside).toEqual(["找問題", "查原因", "分層級"]);
+    expect(items(group(host).querySelector('[role="list"]')!)).toHaveLength(3);
+    // 外面那一排：一組加後三站。
+    expect(items(sixList(host))).toHaveLength(4);
+    expect(items(sixList(host))[0]!.contains(group(host))).toBe(true);
+  });
+
+  it("三站不是按鈕，組裡沒有可聚焦的東西", async () => {
+    const host = await open(seedView("running"));
+    for (const name of STATIONS.slice(0, 3)) expect(station(host, name).closest("button"), name).toBeNull();
+    expect(group(host).querySelectorAll("button, a[href], input, select, textarea, [tabindex]")).toHaveLength(0);
+    expect(group(host).hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("只有那一組是目前步驟，沒有任何一站是按下的", async () => {
+    const host = await open(seedView("running"));
+    expect([...sixList(host).querySelectorAll('[aria-current]')]).toEqual([group(host)]);
+    expect(group(host).getAttribute("aria-current")).toBe("step");
+    expect(sixList(host).querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+    expect(group(host).querySelectorAll("[aria-pressed]")).toHaveLength(0);
+  });
+
+  it.each(["waiting", "decide", "applying", "merging", "different", "done", "nothing", "failed", "closed", "checking", "blocked"])(
+    "%s：沒有那一組，六站都是按鈕",
+    async (kind) => {
+      const host = await open(seedView(kind));
+      expect(sixList(host).querySelector('[role="group"]')).toBeNull();
+      expect(items(sixList(host))).toHaveLength(6);
+      for (const name of STATIONS) expect(station(host, name).tagName, name).toBe("BUTTON");
+      expect(sixList(host).textContent).not.toContain("進行中");
+    },
+  );
+});
+
+describe("分組的樣式", () => {
+  const css = readFileSync(join(import.meta.dirname, "OuterLoopPage.module.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  // 手機那一段寫在檔案最後。
+  const [wide = "", narrow = ""] = css.split("@media (max-width: 700px)");
+  // 選擇器裡有 part 的那幾條的內容。
+  const bodies = (text: string, part: string): string[] =>
+    [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1]!.split(",").some((s) => s.trim().endsWith(part))).map((m) => m[2]!);
+
+  it("組裡的站沒有底色、藍圈與粗體", () => {
+    const own = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1]!.includes(".groupStation")).map((m) => m[2]!);
+    expect(own.length).toBeGreaterThan(0);
+    for (const body of own) expect(body).not.toMatch(/background|blue|font-weight:\s*(bold|[5-9]00)/);
+    expect(bodies(wide, ".groupStation").join("")).toContain("var(--mantine-color-text)");
+  });
+
+  it("手機寬度有自己的字大小", () => {
+    expect(bodies(narrow, ".groupStation").join("")).toContain("font-size: 12px");
+  });
+
+  it("框淺色是 blue-3，深色有自己的框色", () => {
+    expect(css).toMatch(/\n\.group::after\s*\{[^}]*var\(--mantine-color-blue-3\)/);
+    expect(css).toMatch(/:global\(\[data-mantine-color-scheme="dark"\]\) \.group::after\s*\{[^}]*var\(--mantine-color-blue-8\)/);
+  });
+
+  it("兩站之間的線認得「組接著站」", () => {
+    expect(bodies(wide, ".group + .station::before").join("")).toContain("height: 2px");
   });
 });
 
