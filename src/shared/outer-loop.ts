@@ -1,3 +1,5 @@
+import type { RunAt } from "./run-position.ts";
+
 // 「工廠外迴圈」的畫面資料。規則見 specs/outer-loop-page/design.md 第 6、7 節。
 // 全部是純函式：伺服器的外迴圈路由與任務清單共用，兩邊判「要不要決定」才不會不一樣。
 // 狀態檔由派工寫（.factory/dispatch.py「外迴圈的六站」），這裡只讀。欄位缺了或型別不對，那一格是 null 或空的。
@@ -149,6 +151,30 @@ export interface OuterView extends Omit<OuterState, "issue" | "stage"> {
 }
 
 export type OuterLoopResponse = { ok: true; view: OuterView } | { ok: false; reason: string };
+
+// GET /api/outer-loop/sources?issue=&problem=&from=&take=：一個問題的來源，點開才查。
+export interface ResolvedSource {
+  task: number | null;
+  // 「驗證站」。找得到那一輪照它的，找不到照問題寫的。
+  station: string | null;
+  // 那一輪開始的時間。
+  at: string | null;
+  kind: OuterProblem["kind"];
+  // 動作的種類，例如「Bash .factory/preview.sh up」。
+  action: string | null;
+  quote: string | null;
+  // null 是紀錄已經不在。
+  link: RunAt | null;
+  // 只有太久與太花 token 的。
+  numbers: {
+    duration_ms: number | null;
+    typical_duration_ms: number | null;
+    tokens: number | null;
+    typical_tokens: number | null;
+  } | null;
+}
+
+export type OuterSourcesResponse = { ok: true; sources: ResolvedSource[] } | { ok: false; reason: string };
 
 export interface OuterTaskRef {
   number: number;

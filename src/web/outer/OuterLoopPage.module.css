@@ -238,8 +238,13 @@
 :global(.m-shell) .details summary {
   line-height: 44px;
 }
-.details div {
+/* 只管直接放的那一塊；「來源」的清單自己排版。 */
+.details > div {
   padding: 6px 0 0 16px;
+}
+/* 來源的清單：縮排照原稿。 */
+.details > section {
+  margin-left: 22px;
 }
 .buttons {
   display: flex;
@@ -300,6 +305,81 @@
   border-top: 0;
   color: var(--mantine-color-dimmed);
   font-size: 13px;
+}
+/* 找問題的表：有來源的那幾列點得開。整列都按得到：按鈕的範圍鋪滿那一列。 */
+.table[data-expandable] [role="row"] {
+  padding-left: 22px;
+}
+.table .tableRow[data-toggle] {
+  position: relative;
+  cursor: pointer;
+}
+.table .tableRow[data-toggle]:hover {
+  background: var(--mantine-color-default-hover);
+}
+.table .tableRow[data-open] {
+  font-weight: 600;
+}
+/* 兩個類別：才贏得過手機外殼的 .m-shell button（橫排、44px）。 */
+.table .rowButton {
+  display: inline;
+  min-height: 0;
+  font: inherit;
+  text-align: left;
+}
+.rowButton::before {
+  position: absolute;
+  left: 4px;
+  color: var(--mantine-color-dimmed);
+  font-size: 18px;
+  font-weight: 400;
+  content: "›";
+}
+.rowButton[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+.rowButton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.table[data-cols="four"] .detailRow {
+  display: block;
+  padding: 0 0 14px 22px;
+  border-top: 0;
+}
+/* 手機的第一格是粗體，清單那一格不是。 */
+.table .detailRow > [role="cell"]:first-child {
+  display: block;
+  font-weight: 400;
+}
+/* 抽屜開著時讓出它的寬度，欄寬跟著收窄（原稿的 yield）。 */
+@media (min-width: 701px) {
+  :global(.shell-main):has(> .page[data-yield]) {
+    margin-right: 480px;
+  }
+  /* 原稿哪一站是 60px，那裡只有字；這裡前面有圖示，60px 會切成「驗…」。 */
+  .page[data-yield] .table[data-cols="four"] [role="row"] {
+    grid-template-columns: minmax(0, 1fr) 80px 90px 90px;
+  }
+}
+/* 視窗不夠寬又開著抽屜：四欄擠在一起問題會變成一字一行。問題自己一行，其他三格排下面。 */
+@media (min-width: 701px) and (max-width: 1099px) {
+  .page[data-yield] .table[data-cols="four"] .tableRow {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .page[data-yield] .table[data-cols="four"] .tableRow > [role="cell"]:first-child {
+    grid-column: 1 / -1;
+  }
+  .page[data-yield] .table[data-cols="four"] .tableRow > [role="cell"] + [role="cell"]::before {
+    margin-right: 6px;
+    color: var(--mantine-color-dimmed);
+    font-size: 13px;
+    content: attr(data-head);
+  }
+  .page[data-yield] .table[data-cols="four"] .headRow {
+    display: none;
+  }
 }
 .badge {
   padding: 2px 9px;
@@ -422,5 +502,12 @@
   /* 原稿：手機不寫哪一站。 */
   .row .where {
     display: none;
+  }
+  /* 原稿：手機的來源清單不縮排。 */
+  .details > section {
+    margin-left: 0;
+  }
+  .table[data-cols="four"] .detailRow {
+    padding-left: 0;
   }
 }

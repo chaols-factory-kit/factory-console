@@ -57,16 +57,19 @@ export function reasonOf(e: unknown): string {
   return "讀不到這個檔案";
 }
 
-// 列出這一筆任務的輪（只認 .jsonl），依 stem 由舊到新。目錄不存在回空；讀不到丟錯。
-// 任務編號整數比對，不是子字串。
-export function scanRuns(runsDir: string, task: number): { runs: RunFile[]; logs: Set<string> } {
-  let names: readonly string[];
+// 目錄裡的檔名。目錄不存在回空；讀不到丟錯。
+export function runNames(runsDir: string): readonly string[] {
   try {
-    names = listDirCached(runsDir).names;
+    return listDirCached(runsDir).names;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { runs: [], logs: new Set() };
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw e;
   }
+}
+
+// 從列出來的檔名挑這一筆任務的輪（只認 .jsonl），依 stem 由舊到新。
+// 任務編號整數比對，不是子字串。
+export function runsIn(names: readonly string[], task: number): { runs: RunFile[]; logs: Set<string> } {
   const runs: RunFile[] = [];
   const logs = new Set<string>();
   for (const name of names) {
@@ -84,6 +87,10 @@ export function scanRuns(runsDir: string, task: number): { runs: RunFile[]; logs
   }
   runs.sort((a, b) => (a.stem < b.stem ? -1 : a.stem > b.stem ? 1 : 0));
   return { runs, logs };
+}
+
+export function scanRuns(runsDir: string, task: number): { runs: RunFile[]; logs: Set<string> } {
+  return runsIn(runNames(runsDir), task);
 }
 
 // 檔名的本機時間轉 ISO。解不出來（月、日超出範圍）是 null。

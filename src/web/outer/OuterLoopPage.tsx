@@ -3,6 +3,7 @@ import type { OuterStation, OuterView } from "../../shared/outer-loop.ts";
 import { Breadcrumb } from "../nav/NavBar.tsx";
 import type { Crumb } from "../nav/navModel.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
+import { useTaskDrawer } from "../taskDrawer/TaskDrawerContext.tsx";
 import { formatClock, formatTime } from "../time.ts";
 import { BlockedPanel, DifferentPanel } from "./ChoiceCard.tsx";
 import { OuterHistory } from "./OuterHistory.tsx";
@@ -152,8 +153,10 @@ export function OuterLoopPage({ repo, now, mobile = false }: { repo: string; now
   // 剛送出的併進來：標題、六站與卡片看同一份。
   const { shown: view, remember } = useSent(read);
   useReadyWhen("outer-loop", view !== null || failure !== null);
+  // 抽屜開著：這一頁讓出它的寬度（寬畫面才讓，見樣式）。
+  const drawer = useTaskDrawer();
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-yield={(drawer?.current ?? null) === null ? undefined : true}>
       {mobile ? <Breadcrumb crumbs={MOBILE_CRUMBS} /> : null}
       <h1 className={styles.title}>{view === null ? "工廠外迴圈" : titleOf(view)}</h1>
       {failure === null ? null : <p role="alert">讀不到外迴圈：{failure}</p>}

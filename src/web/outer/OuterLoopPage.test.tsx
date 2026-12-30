@@ -247,8 +247,8 @@ describe("各站內容", () => {
     ]);
     // 「哪一站」用 StationName：圖示加站名。
     expect(p.querySelector(".station-name svg")).not.toBeNull();
-    // 來源是後面的子任務：現在不寫「點開一列看來源」。
-    expect(p.textContent).not.toContain("點開");
+    // 原稿那一句的最後一段：列點得開了（子任務 6）。
+    expect(p.textContent).toContain("錯誤與異常都算，點開一列看來源。");
   });
 
   it("查原因：幾個問題查出幾個原因，三欄，查不出寫「還在查」", async () => {
