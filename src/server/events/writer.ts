@@ -17,7 +17,7 @@ import type { EventContext } from "./context.ts";
 import { locateSpecBranch } from "../source/spec-branch.ts";
 import { isValue, parseGatesFile } from "../settings/gates.ts";
 import { readSettings } from "../settings/read.ts";
-import { failure,HALF_DONE, KIND_LABELS, STALE, STATUS_LABELS, swapLabel, type SwapArgs } from "./labels.ts";
+import { failure,HALF_DONE, IN_QUEUE, KIND_LABELS, STALE, STATUS_LABELS, swapLabel, type SwapArgs } from "./labels.ts";
 import { patch, type MachineSlots } from "./factoryJson.ts";
 
 type Data = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -491,6 +491,9 @@ export async function mergePull(ctx: EventContext, a: { pull: number; headSha: s
   try {
     const pull = await ctx.reader.getPull(a.pull);
     if (!pull) return { ok: false, error: `找不到 PR #${a.pull}` };
+    // 畫面可能是舊的：先看佇列，已經在裡面就不送。讀不到的話留到下面照舊擋。
+    const queue = await ctx.reader.getMergeQueue();
+    if (queue.status === "ok" && queue.entries.some((e) => e.pull === a.pull)) return IN_QUEUE;
     if (pull.head_sha !== a.headSha) return { ok: false, error: STALE };
     // 證據算不算數用 B3 的規則，不重寫一份。
     if (!toPullRequest(pull, ctx.account).evidence_valid) return { ok: false, error: "這個 PR 現在沒有算數的證據" };
@@ -503,7 +506,6 @@ export async function mergePull(ctx: EventContext, a: { pull: number; headSha: s
     }
     if (pull.ci === "failure") return { ok: false, error: "這個 PR 的 CI 是紅的" };
     // 佇列開著送進佇列，沒開維持直接合併，讀不到兩條都不走。
-    const queue = await ctx.reader.getMergeQueue();
     if (queue.status === "unreadable") return { ok: false, error: `讀不到合併佇列，不送：${queue.reason}` };
     if (queue.status === "ok") {
       const sent = await enqueue(ctx, a.pull);

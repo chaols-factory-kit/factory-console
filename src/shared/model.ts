@@ -759,7 +759,10 @@ export interface PollResponse {
   rate?: RateInfo;
 }
 
-export type EventResult = { ok: true; url?: string; note?: string; queued?: boolean; position?: number } | { ok: false; status?: number; error: string };
+export type EventResult =
+  | { ok: true; url?: string; note?: string; queued?: boolean; position?: number }
+  // in_queue：送出前發現 PR 已經在合併佇列裡，所以什麼都沒送。
+  | { ok: false; status?: number; error: string; in_queue?: boolean };
 
 export interface DispatchRun {
   running: boolean;

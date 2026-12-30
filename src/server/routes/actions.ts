@@ -9,12 +9,13 @@ import { checkImage, submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
 import { decisionTarget } from "../../shared/decision-target.ts";
 import { OUTER_LABEL } from "../../shared/outer-loop.ts";
+import { isQueued } from "../../shared/queue.ts";
 import { returnTarget } from "../../shared/return-target.ts";
 import { UPGRADE_LABEL, UPGRADE_SKIP_LABEL, type ScaffoldView } from "../../shared/scaffold-diff.ts";
 import { stoppedKind } from "../../shared/stoppedKind.ts";
 import { firstLine } from "../line/comments.ts";
 import type { EventContext } from "../events/context.ts";
-import { KIND_LABELS, STALE } from "../events/labels.ts";
+import { IN_QUEUE, KIND_LABELS, STALE } from "../events/labels.ts";
 import * as writer from "../events/writer.ts";
 import { approveGate, editSpecFile, returnGate } from "../specs/specs.ts";
 import type { ReadSource } from "../source/types.ts";
@@ -136,8 +137,8 @@ function checkEvidenceImages(raw: unknown): { name: string; content: Buffer }[] 
 export const SEED_ACTION_FAIL = "預覽模擬的送出失敗";
 export const SEED_ACTION_SLOW_MS = 3000;
 
-// 預覽（seed 模式）造動作結果：網址的 seed-action=ok｜fail｜slow。
-// 只在 seed 模式掛上；GitHub 模式不呼叫它，連網址都不看。ok 與 slow 不送任何事件。
+// 預覽（seed 模式）造動作結果：網址的 seed-action=ok｜fail｜slow｜queued。
+// 只在 seed 模式掛上；GitHub 模式不呼叫它，連網址都不看。四個值都不送任何事件。
 // 沒帶或認不得就放行，照現在的路。
 export function seedActionGate(source: "github" | "seed") {
   return async (c: Context, next: () => Promise<void>): Promise<Response | void> => {
@@ -145,6 +146,7 @@ export function seedActionGate(source: "github" | "seed") {
     const want = new URL(c.req.url).searchParams.get("seed-action");
     if (want === "ok") return c.json({ ok: true } satisfies EventResult);
     if (want === "fail") return c.json(fail(SEED_ACTION_FAIL));
+    if (want === "queued") return c.json(IN_QUEUE);
     if (want === "slow") {
       await new Promise((r) => setTimeout(r, SEED_ACTION_SLOW_MS));
       return c.json({ ok: true } satisfies EventResult);
@@ -328,6 +330,8 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     const text = (body.body as string | undefined)?.trim() ?? "";
     const task = await freshTask(c, null);
     if (!isTask(task)) return task;
+    // 畫面可能是舊的：PR 已經在合併佇列裡就什麼都不寫（圖、留言、標籤）。
+    if (isQueued(task)) return IN_QUEUE;
     if (task.line.anomaly) return fail("這筆任務異常，不能退回");
     // 合併過、還沒關的（place.ship）：畫面上沒有退回的鈕，直接打這個路由的也不收。
     if (task.place?.ship !== undefined) return fail("這筆任務的 PR 已經合併，不能退回");
