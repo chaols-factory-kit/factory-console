@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { act, type ComponentProps } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { act, type ComponentProps, type ReactNode } from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Console, LoadEvent, Relations, Task } from "../../shared/model.ts";
 import type { UpdateLogItem } from "../../shared/update-log.ts";
 import { App } from "../App.tsx";
 import { Providers } from "../Providers.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
+import { TaskDrawerProvider, useTaskDrawer, type TaskDrawerValue } from "../taskDrawer/TaskDrawerContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { DonePage } from "./DonePage.tsx";
 
@@ -305,6 +307,225 @@ describe("已完成頁：清單", () => {
   });
 });
 
+// ---- 開抽屜 ----
+
+// 一般或帶修飾鍵的左鍵點。回傳這一下有沒有被攔。
+// 沒攔的那幾下在最外層擋掉預設行為：jsdom 會真的換網址。
+async function press(el: Element, init: MouseEventInit = {}): Promise<boolean> {
+  let taken = false;
+  const stop = (e: Event): void => {
+    taken = e.defaultPrevented;
+    e.preventDefault();
+  };
+  window.addEventListener("click", stop);
+  try {
+    await act(async () => {
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init }));
+    });
+  } finally {
+    window.removeEventListener("click", stop);
+  }
+  return taken;
+}
+
+const titleLink = (host: Element, n: number): HTMLAnchorElement => row(host, n).querySelector<HTMLAnchorElement>('[data-part="title"] > a')!;
+const ofLink = (host: Element, n: number): HTMLAnchorElement => row(host, n).querySelector<HTMLAnchorElement>('[data-part="of"] > a')!;
+const logLink = (host: Element, n: number): HTMLAnchorElement => row(host, n).querySelector<HTMLAnchorElement>('a[href^="#/update-log/"]')!;
+
+async function mountWithDrawer() {
+  const drawer: { value: TaskDrawerValue | null } = { value: null };
+  function Probe(): ReactNode {
+    drawer.value = useTaskDrawer();
+    return null;
+  }
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ items: LOG, built_at: NOW, refreshing: false, refresh_error: null })));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  await act(async () => {
+    root.render(
+      <Providers forceColorScheme="light">
+        <TaskDrawerProvider repo={REPO}>
+          <Probe />
+          <DonePage tasks={SAMPLE} relations={okFor(SAMPLE)} settled now={NOW} repo={REPO} />
+        </TaskDrawerProvider>
+      </Providers>,
+    );
+  });
+  await settle();
+  const close = async (): Promise<void> => {
+    await act(async () => drawer.value!.close());
+  };
+  return { host, drawer, close };
+}
+
+describe("已完成頁：開抽屜", () => {
+  it("主任務清單、展開的子任務、子任務清單三種行點標題都開那一筆的抽屜", async () => {
+    const { host, drawer, close } = await mountWithDrawer();
+    expect(await press(titleLink(host, 20))).toBe(true);
+    expect(drawer.value!.current).toBe(20);
+    expect(drawer.value!.currentLog).toBeNull();
+    await close();
+    await click(row(host, 10).querySelector('button[aria-label="子任務"]')!);
+    expect(await press(titleLink(host, 11))).toBe(true);
+    expect(drawer.value!.current).toBe(11);
+    await close();
+    await click(one(host, "count-sub")!);
+    expect(await press(titleLink(host, 31))).toBe(true);
+    expect(drawer.value!.current).toBe(31);
+  });
+
+  it("有子任務的行：點標題不展開，點空白處與箭頭才展開", async () => {
+    const { host, drawer } = await mountWithDrawer();
+    await press(titleLink(host, 10));
+    expect(drawer.value!.current).toBe(10);
+    expect(numbers(host)).toEqual([20, 10]);
+    await click(row(host, 10).querySelector('[data-part="title"]')!);
+    expect(numbers(host)).toEqual([20, 10, 11, 12, 13]);
+    await click(row(host, 10).querySelector('button[aria-label="子任務"]')!);
+    expect(numbers(host)).toEqual([20, 10]);
+  });
+
+  it("標題連結包標題、等級標示與「不做」，電腦版的 href 是 #/task/N", async () => {
+    const { host } = await mountWithDrawer();
+    expect(titleLink(host, 10).getAttribute("href")).toBe("#/task/10");
+    expect(titleLink(host, 10).textContent).toContain("匯出報表");
+    expect(titleLink(host, 10).querySelector('[data-severity="major"]')).not.toBeNull();
+    await click(row(host, 10).querySelector('button[aria-label="子任務"]')!);
+    expect(titleLink(host, 13).textContent).toContain("舊匯出");
+    expect(titleLink(host, 13).textContent).toContain("不做");
+  });
+
+  it("電腦版點編號開抽屜", async () => {
+    const { host, drawer } = await mountWithDrawer();
+    const num = [...row(host, 10).querySelectorAll("a")].find((a) => a.textContent === "#10")!;
+    expect(await press(num)).toBe(true);
+    expect(drawer.value!.current).toBe(10);
+    expect(numbers(host)).toEqual([20, 10]);
+  });
+
+  it("「屬於 #N 標題」整句是一個連結，開主任務", async () => {
+    const { host, drawer } = await mountWithDrawer();
+    await click(one(host, "count-sub")!);
+    const link = ofLink(host, 31);
+    expect(link.textContent).toBe("屬於 #30 大工程（還在做）");
+    expect(link.getAttribute("href")).toBe("#/task/30");
+    expect(link.querySelectorAll("a")).toHaveLength(0);
+    expect(await press(link.querySelector("b")!)).toBe(true);
+    expect(drawer.value!.current).toBe(30);
+  });
+
+  it("「更新日誌」開抽屜裡那一則，標題用更新日誌的", async () => {
+    const { host, drawer } = await mountWithDrawer();
+    expect(await press(logLink(host, 10))).toBe(true);
+    expect(drawer.value!.current).toBe(10);
+    expect(drawer.value!.currentLog).toEqual({ href: "#/update-log/10", title: "更新 10" });
+    expect(numbers(host)).toEqual([20, 10]);
+  });
+
+  it.each<[string, MouseEventInit]>([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+  ])("按住 %s 點沒有被攔", async (_name, init) => {
+    const { host, drawer } = await mountWithDrawer();
+    await click(row(host, 10).querySelector('button[aria-label="子任務"]')!);
+    const num = [...row(host, 10).querySelectorAll("a")].find((a) => a.textContent === "#10")!;
+    for (const link of [titleLink(host, 10), titleLink(host, 11), num, logLink(host, 10)]) expect(await press(link, init)).toBe(false);
+    expect(drawer.value!.current).toBeNull();
+    await click(one(host, "count-sub")!);
+    expect(await press(ofLink(host, 31), init)).toBe(false);
+    expect(drawer.value!.current).toBeNull();
+  });
+
+  it("PR 連結照舊開新分頁，不開抽屜", async () => {
+    const { host, drawer } = await mountWithDrawer();
+    const pr = row(host, 20).querySelector<HTMLAnchorElement>('a[href="https://github.com/o/r/pull/121"]')!;
+    expect(pr.target).toBe("_blank");
+    expect(await press(pr)).toBe(false);
+    expect(drawer.value!.current).toBeNull();
+  });
+
+  it("手機版連結的 href 是 #/m/task/N，一般點開抽屜", async () => {
+    phone = true;
+    const { host, drawer, close } = await mountWithDrawer();
+    expect(titleLink(host, 10).getAttribute("href")).toBe("#/m/task/10");
+    expect(await press(titleLink(host, 10))).toBe(true);
+    expect(drawer.value!.current).toBe(10);
+    await close();
+    await click(one(host, "count-sub")!);
+    expect(ofLink(host, 31).getAttribute("href")).toBe("#/m/task/30");
+    expect(await press(ofLink(host, 31))).toBe(true);
+    expect(drawer.value!.current).toBe(30);
+    expect(host.querySelector('a[href^="#/task/"]')).toBeNull();
+  });
+
+  it("窄畫面的編號只是字，「屬於」是那一筆的最後一個元素", async () => {
+    phone = true;
+    const { host } = await mountWithDrawer();
+    expect(row(host, 10).textContent).toContain("#10");
+    expect([...row(host, 10).querySelectorAll("a")].map((a) => a.textContent)).not.toContain("#10");
+    await click(one(host, "count-sub")!);
+    expect([...row(host, 31).querySelectorAll("a")].map((a) => a.textContent)).not.toContain("#31");
+    expect(row(host, 31).hasAttribute("data-sub")).toBe(true);
+    expect(row(host, 31).lastElementChild!.getAttribute("data-part")).toBe("of");
+    expect(one(host, "title")!.querySelector('[data-part="of"]')).toBeNull();
+  });
+
+  it("寬畫面的「屬於」在標題底下", async () => {
+    const { host } = await mountWithDrawer();
+    await click(one(host, "count-sub")!);
+    expect(row(host, 31).querySelector('[data-part="title"] > [data-part="of"]')).not.toBeNull();
+  });
+});
+
+// jsdom 不排版也不看 @media：窄畫面那一段拆出來接在後面，問算出來的樣式。實際高度在預覽裡量。
+describe("已完成頁：窄畫面的可點範圍", () => {
+  const css = readFileSync(`${process.cwd()}/src/web/done/DonePage.module.css`, "utf8");
+  const start = css.indexOf("@media (max-width: 700px) {");
+  const sheet = document.createElement("style");
+  // `.m-shell a` 在手機外殼蓋在每個連結上，一起放進來。
+  sheet.textContent = `.m-shell a { display: flex; align-items: center; min-height: 44px; }\n${css.slice(0, start)}\n${css.slice(css.indexOf("{", start) + 1, css.lastIndexOf("}"))}`;
+  beforeAll(() => document.head.append(sheet));
+  afterAll(() => sheet.remove());
+
+  const styleOf = (inner: string): CSSStyleDeclaration => {
+    document.body.innerHTML = `<div class="m-shell"><div class="list"><div class="row">${inner}</div></div></div>`;
+    return getComputedStyle(document.body.querySelector("[data-probe]")!);
+  };
+
+  it.each([
+    ["標題", '<div class="title"><a class="titleLink" data-probe href="#">標題</a></div>'],
+    ["「屬於」", '<div class="of"><a class="ofLink" data-probe href="#">屬於</a></div>'],
+    ["PR", '<span class="cell"><a data-probe href="#">PR #1</a></span>'],
+    ["更新日誌", '<span class="cell"><a data-probe href="#">更新日誌</a></span>'],
+  ])("%s 至少 44px 高", (_name, markup) => {
+    expect(styleOf(markup).minHeight).toBe("44px");
+  });
+
+  // 左右 -4px 的外距讓外層少 8px，不寫不換行的話字會被擠成兩行。
+  it("PR 與「更新日誌」的字不換行", () => {
+    expect(styleOf('<span class="cell"><a data-probe href="#">更新日誌</a></span>').whiteSpace).toBe("nowrap");
+  });
+
+  // 只隔一個空格的話，左右各多出去的 4px 會讓兩個 PR 的可點範圍疊在一起。
+  it("兩個 PR 之間隔得開", () => {
+    const s = styleOf('<span class="cell pulls" data-probe><a href="#">PR #1</a> <a href="#">PR #2</a></span>');
+    expect([s.display, s.columnGap]).toEqual(["flex", "20px"]);
+  });
+
+  it("箭頭 44×44", () => {
+    const s = styleOf('<span class="arrowCell"><button class="arrow" data-probe></button></span>');
+    expect([s.width, s.height]).toEqual(["44px", "44px"]);
+  });
+
+  it("「屬於」上面有虛線，太長截成一行加「…」", () => {
+    // jsdom 解不開含 var() 的框線縮寫：讀樣式檔。
+    expect(css.slice(start)).toMatch(/\.list \.row a\.ofLink \{[^}]*border-top: 1px dashed/);
+    const s = styleOf('<div class="of"><a class="ofLink" href="#"><span class="ofText" data-probe>屬於</span></a></div>');
+    expect([s.overflow, s.textOverflow, s.whiteSpace]).toEqual(["hidden", "ellipsis", "nowrap"]);
+  });
+});
+
 describe("已完成頁：在圖上縮小", () => {
   it("選一根長條整頁縮小，回到今天；按時段鈕也取消", async () => {
     const { host } = await mount();
@@ -589,12 +810,13 @@ describe("已完成頁：在 App 裡", () => {
     expect(pressedRange(app.page())).toEqual(["今天"]);
   });
 
-  it("手機版保留關聯提示列的位置，任務編號進手機任務頁", async () => {
+  it("手機版保留關聯提示列的位置，點標題開抽屜、不換頁", async () => {
     phone = true;
     const app = await mountApp("#/m/done");
     expect(app.page().querySelector(".m-banners")).not.toBeNull();
-    await click(app.page().querySelector('a[href="#/task/20"]')!);
-    expect(window.location.hash).toBe("#/m/task/20");
+    await click(app.page().querySelector('a[href="#/m/task/20"]')!);
+    expect(window.location.hash).toBe("#/m/done");
+    expect(document.querySelector('[aria-label="任務 #20"]')).not.toBeNull();
   });
 
   it("手機按「更新日誌」開那一則，不落到待決定頁", async () => {
