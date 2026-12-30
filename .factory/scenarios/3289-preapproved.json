@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：規格已先核准",
+  "tasks": [9341],
+  "how": "seed 模式，不帶 seed-factory（預設是全自動）。電腦開 /?seed-tasks=9341#/task/9341，手機 390×844 開 /?seed-tasks=9341#/m/task/9341。#9341 規格三道已經預先核准",
+  "from": "specs/task-decide-mode/"
+}

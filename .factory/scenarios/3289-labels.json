@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：逐關標籤與讀不懂",
+  "tasks": [9352, 9353],
+  "how": "seed 模式。電腦開 /?seed-tasks=9352,9353&seed-factory=preset#/task/9352 與 /?seed-tasks=9352,9353&seed-factory=preset#/task/9353，手機 390×844 開 /?seed-tasks=9352,9353&seed-factory=preset#/m/task/9352 與 /?seed-tasks=9352,9353&seed-factory=preset#/m/task/9353。#9352 只帶 fac-gate-verify-auto、停在看證據；#9353 審查那一格同時帶 stop 與 auto",
+  "from": "specs/task-decide-mode/"
+}

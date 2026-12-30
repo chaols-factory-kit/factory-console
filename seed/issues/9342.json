@@ -1,0 +1,13 @@
+{
+  "number": 9342,
+  "title": "範例：決定模式——工人在跑",
+  "body": "合成資料。task-decide-mode：這一筆另外設了 PM，實作站的工人正在跑。",
+  "state": "open",
+  "labels": ["fac-ready", "fac-kind-feature", "fac-sev-normal", "fac-gate-pm"],
+  "created_at": "2026-12-04T09:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-04T09:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-04T11:56:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-04T11:56:02Z", "actor": "seed-owner" }
+  ]
+}

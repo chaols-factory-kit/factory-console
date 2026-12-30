@@ -168,8 +168,9 @@ describe("seed-verify", () => {
   it("通知四類缺一類就失敗（拿掉三十天內關掉的獨立任務，「做完了」就沒了）", () =>
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
+        // #9350（task-decide-mode）也是三十天內關掉的獨立任務。
         // #9980–#9982（right-column-2）也是三十天內關掉的獨立任務，一起拿掉。
-        d.issues = d.issues.filter((i) => ![522, 9980, 9981, 9982].includes(i.number));
+        d.issues = d.issues.filter((i) => ![522, 9350, 9980, 9981, 9982].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -308,10 +309,11 @@ describe("seed-verify", () => {
     // #9040–#9051 是 update-log-order 補的：#9042 與它的子任務 #9043，其餘各自是沒有子單的主單。
     // #9113 是 task-design-preview 補的：已關、不掛父任務，內文附設計稿。
     // #9116、#9117 是 design-preview-open 補的：同 #9113。
-    ["沒有子單的主單", [...DECIDE, 113, 192, 193, 194, 195, 196, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    // #9350 是 task-decide-mode 補的：已關、不掛父任務。
+    ["沒有子單的主單", [9350, ...DECIDE, 113, 192, 193, 194, 195, 196, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     ["三張主單依序衍生", [195]],
     ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [...DECIDE, 197, 9100,9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
+    ["只有一筆的脈絡", [9350, ...DECIDE, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
     // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
     // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
     // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
@@ -471,7 +473,9 @@ describe("seed-verify", () => {
   const ADDED_DRAWER = [9880, 9881, 9882, 9883, 9884, 9885, 9886, 9887, 9888, 9889];
   // task-split-order 補的五組任務：兩筆停在拆任務那一道、三筆主任務與它們的子任務、#9916 要等的 #9917。
   const ADDED_SPLIT = [9901, 9902, 9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917, 9920, 9921, 9922, 9930, 9931];
-  const ADDED_SUBTASK = [...ADDED_DRAWER, 501, 1201, 9120, 9130, 9131, ...ADDED_SPLIT, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
+  // #9340–#9353 是 task-decide-mode 補的：規格框、實作框、停在驗證關卡、已關，與一筆主任務加四筆子任務。
+  const ADDED_DECIDE_MODE = Array.from({ length: 14 }, (_, k) => 9340 + k);
+  const ADDED_SUBTASK = [...ADDED_DECIDE_MODE, ...ADDED_DRAWER,501, 1201, 9120, 9130, 9131, ...ADDED_SPLIT, ...ADDED_GATE_PARENT, ...ADDED_NO_SCREEN, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_QUEUED_STEP,...Array.from({ length: 11 }, (_, k) => 511 + k), ...ADDED_PARENT_WAITING];
   const dropIssues = (numbers) => (d) => {
     d.issues = d.issues.filter((i) => !numbers.includes(i.number) && !ADDED_SUBTASK.includes(i.number));
     return d;
@@ -497,7 +501,7 @@ describe("seed-verify", () => {
     ["上排（關卡）沒有任務", dropIssues([103, 109, 110, 114, 160, 161, 162, 327, ...ADDED_REVIEW, ...ADDED_STOPPED])],
     ["中排（站）沒有任務", (d) => {
       // #1301–#1305 是 spec-stage-label 補的，也在規格框。#9130、#9131 是 task-stepper-2 補的：規格已核准，不在關卡上。
-      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_DRAWER.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !ADDED_SPLIT.includes(i.number) &&!(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
+      d.issues = d.issues.filter((i) => !ADDED_PARENT_WAITING.includes(i.number) && !ADDED_DRAWER.includes(i.number) && !ADDED_QUEUED_STEP.includes(i.number) && !ADDED_SPLIT.includes(i.number) && !ADDED_DECIDE_MODE.includes(i.number) &&!(i.number >= 1301 && i.number <= 1305) && ![9130, 9131, 524].includes(i.number)).filter((i) => ["fac-needs-info", "fac-needs-decision", "fac-wont-do", "fac-needs-spec", "fac-review-flagged", "fac-evidence"].some((l) => i.labels.includes(l)));
       return d;
     }],
     ["下排（等廠主補話或決定）沒有任務", dropIssues([104, 105, 106, ...ADDED_INFO, ...ADDED_DECIDE])],
@@ -879,7 +883,7 @@ describe("seed-verify", () => {
       "關卡上：沒有任何關聯",
       (d) => {
         // 關卡上沒有關聯的不只 #166：#114、#160–#162、#167、#169 也沒有，一起補上。
-        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9901, 9902, 9970, 9972, 9985, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
+        for (const n of [114, 160, 161, 162, 166, 167, 169, 327, 2472, 9120, 9130, 9131, 9155, 9343, 9344, 9349, 9351, 9352, 9901, 9902, 9970, 9972, 9985, ...ADDED_LIGHTBOX, ...ADDED_ARTICLE_LAYOUT, ...ADDED_ARTICLE_WIDTH, ...ADDED_STOPPED]) byNum(d, n).relations = { mentioned_by: [101] };
       },
     ],
     [
@@ -1309,7 +1313,7 @@ describe("seed-verify", () => {
 
     it("拿掉沿用主任務套餐的子任務就失敗並指出", async () => {
       await failsWith((d) => {
-        for (const i of d.issues) if ([402, 9150, 9152, 9735, 9860].includes(i.relations?.parent)) i.labels.push("fac-gate-general");
+        for (const i of d.issues) if ([402, 9150, 9152, 9346, 9735, 9860].includes(i.relations?.parent)) i.labels.push("fac-gate-general");
         return d;
       }, missing("沿用主任務套餐的子任務（自己沒有套餐標籤）"));
     });

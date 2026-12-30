@@ -1,0 +1,6 @@
+{
+  "name": "決定模式：剛開",
+  "tasks": [9340],
+  "how": "seed 模式。電腦開 /?seed-tasks=9340&seed-factory=preset#/task/9340，手機 390×844 開 /?seed-tasks=9340&seed-factory=preset#/m/task/9340。#9340 待寫規格、沒有另外設，預設是 PM，五關都還來得及。儲存結果要看的話再加 &seed-action=slow（或 ok、fail）",
+  "from": "specs/task-decide-mode/"
+}
