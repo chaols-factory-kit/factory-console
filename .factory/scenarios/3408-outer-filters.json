@@ -1,0 +1,6 @@
+{
+  "name": "外迴圈篩選：表超過 8 列",
+  "tasks": "all",
+  "how": "seed 模式，兩個網址。外迴圈頁：/?seed-outer=filters#/outer-loop（手機 /?seed-outer=filters#/m/outer-loop），點六站的「找問題」，同一種的「查原因」「分層級」也點得開。外迴圈紀錄頁：#/outer-loop-log（手機 #/m/outer-loop-log）。?seed-outer=filters 是 18 個問題，要查的 12 個、有原因的 10 個；?seed-outer=decide 只有 3 個問題，用來看 8 列以下",
+  "from": "specs/outer-loop-filters/"
+}

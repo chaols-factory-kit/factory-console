@@ -1,14 +1,14 @@
 # 實作任務 — outer-loop-filters
 
-- [ ] 1. 預覽資料
+- [x] 1. 預覽資料
   - _Depends: none_
-- [ ] 1.1 新增外迴圈的預覽種類 `filters`
+- [x] 1.1 新增外迴圈的預覽種類 `filters`
   - 新增 `seed/outer/filters/`，內容照 `design.md` B1 那張表，全部是合成的
   - `seed-outer.ts` 的種類清單加 `filters`，`seed-outer.test.ts` 加它的 phase
   - 可觀察完成狀態：測試讀 `?seed-outer=filters` 拿到 18 個問題；「驗證」加「失敗」剛好 7 個；要查的 12 個、有原因的 10 個；B1 表上認不得與沒寫的那幾種各有一個；每一個來源都指得到預覽裡的紀錄
   - _Requirements: 2.6, 2.8, 3.1, 3.2_
   - _Boundary: 預覽資料_
-- [ ] 1.2 預覽帳本加篩選要用的幾列，並登記情境
+- [x] 1.2 預覽帳本加篩選要用的幾列，並登記情境
   - `seed/factory-log.md` 加的列，日期比現有的每一列都早
   - 在 `.factory/scenarios/` 登記情境：新增 `3408-outer-filters.json`，名稱「外迴圈篩選：表超過 8 列」，`how` 照 `design.md` B1
   - 可觀察完成狀態：測試讀得到影響哪一站寫「七站」、「全部」、「驗證站」、「對話」的列，以及一列只有內容含某個英文詞的；這幾列都排在前 20 條之後；原有的帳本測試照過

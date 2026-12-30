@@ -29,6 +29,7 @@ export const SEED_OUTER_KINDS = [
   "picked-done",
   "shared",
   "unreadable-asked",
+  "filters",
 ] as const;
 export type SeedOuterKind = (typeof SEED_OUTER_KINDS)[number];
 

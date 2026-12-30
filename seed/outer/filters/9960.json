@@ -1,0 +1,214 @@
+{
+  "issue": 9960,
+  "stage": "decide",
+  "since": "2026-11-27",
+  "next_due": "2026-12-11",
+  "started": "2026-12-04T09:02:00Z",
+  "find": {
+    "since": "2026-11-27",
+    "problems": [
+      {
+        "title": "驗證站等預覽起來逾時",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 6,
+        "investigate": true,
+        "sources": [{ "task": 9796, "run": "20261204-090000", "action": "Bash npx playwright test", "quote": null }],
+        "cause": "合約的等待秒數比首頁實際要的短",
+        "level": "factory"
+      },
+      {
+        "title": "驗證站的操作腳本找不到按鈕",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 5,
+        "investigate": true,
+        "sources": [{ "task": 115, "run": "20261203-130000", "action": "Bash npx playwright test", "quote": null }],
+        "cause": "情境的說明沒有寫要先點開哪一區",
+        "level": "factory"
+      },
+      {
+        "title": "驗證站兩次截圖比對不一致",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 4,
+        "investigate": true,
+        "sources": [],
+        "cause": "容許清單沒有列出會動的圖示",
+        "level": "scaffold"
+      },
+      {
+        "title": "驗證站在機器同時跑好幾個工人的時候等首頁等到逾時，重跑之後又在同一個地方逾時，一個晚上退回了好幾筆任務，每一筆都要重新安裝依賴、重新建置、重新起預覽，位子一直被占住，後面排隊的任務全部跟著往後延，廠主隔天早上看到的是一整排沒有證據的任務，每一筆的留言都寫著同一句預覽起不來",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 3,
+        "investigate": true,
+        "sources": [],
+        "cause": "等待秒數是照機器很閒的時候量的",
+        "level": "factory"
+      },
+      {
+        "title": "驗證站錄影存不下來",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 3,
+        "investigate": true,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "驗證站裝瀏覽器失敗",
+        "station": "驗證站",
+        "kind": "error",
+        "count": 2,
+        "investigate": false,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "連接埠被上一輪的預覽占住",
+        "station": "實作站、驗證站",
+        "kind": "error",
+        "count": 2,
+        "investigate": true,
+        "sources": [],
+        "cause": "收尾的步驟沒有把預覽停掉",
+        "level": "scaffold"
+      },
+      {
+        "title": "驗證站重拍整套截圖太久",
+        "station": "驗證站",
+        "kind": "slow",
+        "count": 3,
+        "investigate": true,
+        "sources": [],
+        "cause": "只改一個畫面也把每個畫面重拍一次",
+        "level": "unsure"
+      },
+      {
+        "title": "實作站的指令被允許清單擋住",
+        "station": "實作站",
+        "kind": "error",
+        "count": 4,
+        "investigate": true,
+        "sources": [{ "task": 9940, "run": "20261204-112000", "action": "Bash npm test", "quote": null }],
+        "cause": "工廠的慣例沒有寫准跑哪幾條指令",
+        "level": "factory"
+      },
+      {
+        "title": "實作站跑整套測試太久",
+        "station": "實作站",
+        "kind": "slow",
+        "count": 3,
+        "investigate": true,
+        "sources": [],
+        "cause": "每改一次就把整套測試跑一遍",
+        "level": null
+      },
+      {
+        "title": "規格站重讀同一批檔案",
+        "station": "規格站",
+        "kind": "tokens",
+        "count": 3,
+        "investigate": true,
+        "sources": [{ "task": 9722, "run": "20261204-100500", "action": "Read docs/tech-spec.md", "quote": null }],
+        "cause": "三道規格各起一次，每一次都從頭讀",
+        "level": "scaffold"
+      },
+      {
+        "title": "審查站讀了整份大檔",
+        "station": "審查站",
+        "kind": "tokens",
+        "count": 2,
+        "investigate": true,
+        "sources": [],
+        "cause": "大檔沒有寫明只需要看哪幾行",
+        "level": "factory"
+      },
+      {
+        "title": "上線站等檢查等很久",
+        "station": "上線站",
+        "kind": "slow",
+        "count": 2,
+        "investigate": true,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "分辨站把整個任務清單讀進來",
+        "station": "分辨站",
+        "kind": "tokens",
+        "count": 2,
+        "investigate": false,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "監控站有一輪沒有寫下量測",
+        "station": "監控站",
+        "kind": null,
+        "count": 1,
+        "investigate": false,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "有一輪中斷了，看不出是哪一站",
+        "station": null,
+        "kind": "error",
+        "count": 1,
+        "investigate": false,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "對話裡改畫面稿來回很多次",
+        "station": "對話",
+        "kind": "slow",
+        "count": 2,
+        "investigate": false,
+        "sources": [],
+        "cause": null,
+        "level": null
+      },
+      {
+        "title": "派工起工人失敗",
+        "station": "派工",
+        "kind": "error",
+        "count": 2,
+        "investigate": false,
+        "sources": [],
+        "cause": null,
+        "level": null
+      }
+    ]
+  },
+  "suggestions": [
+    {
+      "title": "把等畫面的秒數調到 90",
+      "files": [".factory/contract.json"],
+      "before": "等首頁最多 60 秒",
+      "after": "等首頁最多 90 秒",
+      "problem": 0,
+      "unsure_scaffold": false,
+      "version": "a1b2c3d4",
+      "decision": null
+    },
+    {
+      "title": "寫明准跑哪幾條指令",
+      "files": ["CLAUDE.md"],
+      "before": "沒有寫准跑哪些指令",
+      "after": "列出准跑的指令，被擋一次就換成清單上的寫法",
+      "problem": 8,
+      "unsure_scaffold": false,
+      "version": "e5f6a7b8",
+      "decision": null
+    }
+  ]
+}

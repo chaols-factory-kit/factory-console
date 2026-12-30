@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { countByHandling } from "../shared/handling.ts";
@@ -70,6 +70,7 @@ const PHASES = {
   picked: "merging",
   "picked-done": "done",
   shared: "different",
+  filters: "deciding",
 } as const;
 // 狀態檔讀不懂的兩種：任務沒有待裁決的、有待裁決的。
 const UNREADABLE = ["unreadable", "unreadable-asked"] as const;
@@ -177,6 +178,55 @@ describe("預覽的外迴圈", () => {
 
   it("rewriting 只剩一個等決定", async () => {
     expect(await view("rewriting")).toMatchObject({ count: 1, rewrite: 2 });
+  });
+
+  // 篩選要用的資料。規則見 specs/outer-loop-filters/design.md 第 6 節 B1。
+  it("filters：18 個問題，「驗證」加「失敗」剛好 7 個，要查的 12 個、有原因的 10 個", async () => {
+    const problems = (await view("filters")).find!.problems;
+    const stations = (s: string | null) => (s ?? "").split("、").map((x) => x.replace(/站$/, ""));
+    expect(problems).toHaveLength(18);
+    expect(problems.filter((p) => p.kind === "error" && stations(p.station).includes("驗證"))).toHaveLength(7);
+    const picked = problems.filter((p) => p.investigate === true);
+    expect(picked).toHaveLength(12);
+    expect(picked.filter((p) => p.cause !== null)).toHaveLength(10);
+    // 查原因與分層級兩張表的列數跟著這兩個數字走：沒挑的不帶原因。
+    expect(problems.filter((p) => p.cause !== null)).toHaveLength(10);
+  });
+
+  it("filters：三種層級都有，認不得與沒寫的各一個，有很長的標題", async () => {
+    const problems = (await view("filters")).find!.problems;
+    const caused = problems.filter((p) => p.cause !== null);
+    expect(new Set(caused.map((p) => p.level))).toEqual(new Set(["factory", "scaffold", "unsure", null]));
+    expect(caused.filter((p) => p.level === null)).toHaveLength(1);
+    expect(problems.filter((p) => p.station === "對話")).toHaveLength(1);
+    expect(problems.filter((p) => p.station === null)).toHaveLength(1);
+    expect(problems.filter((p) => p.kind === null)).toHaveLength(1);
+    expect(problems.filter((p) => p.station === "派工")).toHaveLength(1);
+    expect(problems.some((p) => (p.title ?? "").length > 100)).toBe(true);
+  });
+
+  it("filters：有一站的某個種類是 0（那一顆按鈕會變淡）", async () => {
+    const problems = (await view("filters")).find!.problems;
+    const review = problems.filter((p) => p.station === "審查站");
+    expect(review.length).toBeGreaterThan(0);
+    expect(review.some((p) => p.kind === "error")).toBe(false);
+  });
+
+  it("filters：至少 3 列有來源，各指到不同的任務", async () => {
+    const problems = (await view("filters")).find!.problems;
+    const rows = problems.filter((p) => p.sources.length > 0);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(rows.map((p) => p.sources[0]!.task)).size).toBe(rows.length);
+  });
+
+  it("情境登記：「外迴圈篩選：表超過 8 列」", () => {
+    const scenario = JSON.parse(readFileSync(join(ROOT, ".factory", "scenarios", "3408-outer-filters.json"), "utf8")) as Record<string, string>;
+    expect(scenario.name).toBe("外迴圈篩選：表超過 8 列");
+    expect(scenario.tasks).toBe("all");
+    expect(scenario.from).toBe("specs/outer-loop-filters/");
+    for (const url of ["/?seed-outer=filters#/outer-loop", "/?seed-outer=filters#/m/outer-loop", "#/outer-loop-log", "#/m/outer-loop-log"]) {
+      expect(scenario.how).toContain(url);
+    }
   });
 
   it("狀態檔目錄：seed 讀 seed/outer/，github 讀工廠的 .factory/outer/", () => {
