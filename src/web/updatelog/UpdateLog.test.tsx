@@ -2,10 +2,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecFeature } from "../../shared/model.ts";
 import type { EvidenceRef, UpdateLogItem } from "../../shared/update-log.ts";
 import { asSpecLoad } from "../load/specLoadStub.ts";
+import { TaskDrawerProvider, useTaskDrawer, type TaskDrawerValue } from "../taskDrawer/TaskDrawerContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ReadyRegistry, useIsReady } from "../ready/ReadyRegistry.tsx";
 import { TestShell } from "../testing.tsx";
@@ -1027,5 +1028,99 @@ describe("更新日誌內頁", () => {
     stubApi([item(1)]);
     const host = await mountHost(<UpdateLogDetail number={null} raw="abc" />);
     expect(host.querySelector('[role="alert"]')!.textContent).toContain("找不到 #abc");
+  });
+});
+
+describe("看規格與看任務開抽屜", () => {
+  function DrawerSpy({ out }: { out: { value: TaskDrawerValue | null } }): React.ReactNode {
+    out.value = useTaskDrawer();
+    return null;
+  }
+
+  async function mountWithDrawer(mobile: boolean): Promise<{ host: HTMLElement; drawer: { value: TaskDrawerValue | null } }> {
+    stubApi([item(1, { spec: "alpha" }), item(2)]);
+    window.history.replaceState(null, "", mobile ? "#/m/specs" : "#/update-log");
+    const drawer: { value: TaskDrawerValue | null } = { value: null };
+    const host = await mountHost(
+      <TaskDrawerProvider repo="o/r">
+        <UpdateLog mobile={mobile} />
+        <DrawerSpy out={drawer} />
+      </TaskDrawerProvider>,
+    );
+    return { host, drawer };
+  }
+
+  const press = async (el: Element, init: MouseEventInit = {}): Promise<MouseEvent> => {
+    const ev = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+    await act(async () => {
+      el.dispatchEvent(ev);
+    });
+    return ev;
+  };
+  const go = (host: HTMLElement, issue: number): HTMLAnchorElement => host.querySelector<HTMLAnchorElement>(`[data-issue="${issue}"] a.ul-go`)!;
+
+  it.each([
+    ["電腦版", false, "#/update-log/1", "#/task/2"],
+    ["手機版", true, "#/m/specs/alpha", "#/m/task/2"],
+  ])("%s：兩個連結的 href 照舊是整頁，一般左鍵點開抽屜、網址不變", async (_name, mobile, specHref, taskHref) => {
+    const { host, drawer } = await mountWithDrawer(mobile);
+    const before = window.location.hash;
+    expect(go(host, 1).textContent).toBe("看規格");
+    expect(go(host, 1).getAttribute("href")).toBe(specHref);
+    expect(go(host, 2).textContent).toBe("看任務");
+    expect(go(host, 2).getAttribute("href")).toBe(taskHref);
+    expect((await press(go(host, 1))).defaultPrevented).toBe(true);
+    expect(drawer.value?.current).toBe(1);
+    expect(drawer.value?.currentLog).toEqual({ href: specHref, title: "標題1" });
+    expect((await press(go(host, 2))).defaultPrevented).toBe(true);
+    expect(drawer.value?.current).toBe(2);
+    expect(drawer.value?.currentLog).toBeNull();
+    expect(window.location.hash).toBe(before);
+  });
+
+  it.each([false, true])("mobile=%s：按住 Ctrl 或 Cmd 點沒有被攔", async (mobile) => {
+    const { host, drawer } = await mountWithDrawer(mobile);
+    for (const issue of [1, 2]) {
+      for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
+        expect((await press(go(host, issue), init)).defaultPrevented).toBe(false);
+      }
+    }
+    expect(drawer.value?.current).toBeNull();
+  });
+
+  it.each([false, true])("mobile=%s：點標題照舊展開，不開抽屜", async (mobile) => {
+    const { host, drawer } = await mountWithDrawer(mobile);
+    await click(host.querySelector('[data-issue="1"] button.ul-t'));
+    expect(host.querySelector('[data-issue="1"] .ul-body')!.textContent).toBe("說明1");
+    expect(drawer.value?.current).toBeNull();
+  });
+});
+
+describe("手機的可點高度", () => {
+  const sheet = document.createElement("style");
+  sheet.textContent = readFileSync(`${process.cwd()}/src/web/updatelog/updatelog.css`, "utf8");
+  beforeAll(() => document.head.append(sheet));
+  afterAll(() => sheet.remove());
+
+  const styleOf = (row: string, inner: string): CSSStyleDeclaration => {
+    document.body.innerHTML = `<div class="update-log ul-m"><div class="${row}">${inner}</div></div>`;
+    return getComputedStyle(document.body.querySelector("[data-probe]")!);
+  };
+
+  it("「看規格」「看任務」至少 44px、字置中", () => {
+    // 外面包一層一般的 div：直接放在彈性容器裡，inline-flex 會被算成 flex。
+    const s = styleOf("ul-row", '<div><a class="ul-go" data-probe href="#">看任務</a></div>');
+    expect(s.display).toBe("inline-flex");
+    expect(s.alignItems).toBe("center");
+    expect(s.minHeight).toBe("44px");
+  });
+
+  it.each(["ul-row", "ul-row minor"])("%s 的標題至少 44px", (row) => {
+    expect(styleOf(row, '<button type="button" class="ul-x ul-t" data-probe>標題</button>').minHeight).toBe("44px");
+    expect(styleOf(row, '<div class="ul-x ul-t" data-probe>標題</div>').minHeight).toBe("44px");
+  });
+
+  it("「還有 N 則」至少 44px", () => {
+    expect(styleOf("ul-day", '<button type="button" class="ul-rest" data-probe>還有 4 則</button>').minHeight).toBe("44px");
   });
 });

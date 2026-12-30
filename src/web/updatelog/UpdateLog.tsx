@@ -7,6 +7,7 @@ import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { useDrawerLinks } from "../taskDrawer/drawerLink.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
@@ -108,13 +109,15 @@ function Row({
   onOpen: (index: number, from: HTMLElement) => void;
   mobile: boolean;
 }): ReactNode {
-  // 手機沒有任務頁，沒有規格的一則不放動作；有規格的連手機規格頁。
-  const action = SHOWCASE ? null : item.spec !== null ? (
-    <a className="ul-go" href={mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
+  // 兩個連結一般左鍵點開右側抽屜；href 是整頁，開新分頁與抽屜的「開整頁」去那裡。
+  const drawerLinks = useDrawerLinks();
+  const specHref = item.spec === null ? null : mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter);
+  const action = SHOWCASE ? null : specHref !== null ? (
+    <a className="ul-go" href={specHref} onClick={drawerLinks.log(item.issue, { href: specHref, title: item.title })} aria-label={`看規格：${item.title}`}>
       看規格
     </a>
-  ) : mobile ? null : (
-    <a className="ul-go" href={`#/task/${item.issue}`} aria-label={`看任務：${item.title}`}>
+  ) : (
+    <a className="ul-go" href={mobile ? `#/m/task/${item.issue}` : `#/task/${item.issue}`} onClick={drawerLinks.task(item.issue)} aria-label={`看任務：${item.title}`}>
       看任務
     </a>
   );

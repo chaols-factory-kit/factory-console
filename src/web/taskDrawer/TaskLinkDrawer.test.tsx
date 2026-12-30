@@ -4,7 +4,9 @@ import { resolve } from "node:path";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../shared/model.ts";
+import type { UpdateLogItem } from "../../shared/update-log.ts";
 import { Providers } from "../Providers.tsx";
+import { useDrawerLinks } from "./drawerLink.ts";
 import { ReadyRegistry } from "../ready/ReadyRegistry.tsx";
 import { TaskRoute } from "../task/TaskRoute.tsx";
 import { Text } from "../Text.tsx";
@@ -349,6 +351,195 @@ describe("電腦寬度不接返回鍵", () => {
     const host = await mount();
     await click(link(host, 2));
     expect(window.history.state ?? {}).not.toHaveProperty("overlay");
+  });
+});
+
+describe("更新日誌那一種", () => {
+  const SHIPPED = "2026-12-15T12:00:00";
+  const entry = (issue: number, over: Partial<UpdateLogItem> = {}): UpdateLogItem => ({
+    issue,
+    title: `更新${issue}`,
+    summary: `說明${issue}`,
+    kind: "feature",
+    tier: null,
+    severity: null,
+    shipped_at: SHIPPED,
+    spec: null,
+    minor: false,
+    missing: false,
+    evidence: [],
+    ...over,
+  });
+
+  function stubLog(items: UpdateLogItem[] | Response): void {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) => {
+        fetchCalls.push(String(url));
+        if (String(url) !== "/api/update-log") return new Response("{}", { status: 404 });
+        return items instanceof Response ? items : new Response(JSON.stringify({ items }), { status: 200 });
+      }),
+    );
+  }
+
+  function Opener({ issue }: { issue: number }): ReactNode {
+    const links = useDrawerLinks();
+    return (
+      <>
+        <a href={`#/update-log/${issue}?q=a`} data-open={issue} onClick={links.log(issue, { href: `#/update-log/${issue}?q=a`, title: `頂端${issue}` })}>
+          開內頁
+        </a>
+        <a href={`#/task/${issue}`} data-task={issue} onClick={links.task(issue)}>
+          開任務
+        </a>
+      </>
+    );
+  }
+
+  async function mountLog(issue = 2): Promise<HTMLElement> {
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers>
+          <TaskDrawerProvider repo={REPO}>
+            <Opener issue={issue} />
+            <TaskLinkDrawer tasks={TASKS} relations={{ phase: "loading" }} now={NOW} repo={REPO} pollAt={null} seedQuery="" settled />
+          </TaskDrawerProvider>
+        </Providers>,
+      );
+    });
+    return host;
+  }
+
+  const open = async (host: HTMLElement, issue = 2): Promise<void> => {
+    await click(host.querySelector(`[data-open="${issue}"]`)!);
+    await act(async () => {});
+  };
+  const esc = (): Promise<void> => act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+  it("一般左鍵點連結開抽屜、網址不變；按修飾鍵不攔", async () => {
+    stubLog([entry(2)]);
+    window.location.hash = "#/update-log";
+    const host = await mountLog();
+    const a = host.querySelector<HTMLAnchorElement>('[data-open="2"]')!;
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }]) {
+      const ev = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+      await act(async () => void a.dispatchEvent(ev));
+      expect(ev.defaultPrevented).toBe(false);
+      expect(dialog()).toBeNull();
+    }
+    window.location.hash = "#/update-log";
+    await open(host);
+    expect(dialog()).not.toBeNull();
+    expect(window.location.hash).toBe("#/update-log");
+  });
+
+  it("頂端寫「更新日誌」、編號與傳進來的標題；內容沒有「← 更新日誌」", async () => {
+    stubLog([entry(2)]);
+    const host = await mountLog();
+    await open(host);
+    expect(dialog()?.getAttribute("aria-label")).toBe("更新日誌 #2");
+    const head = dialog()!.firstElementChild!;
+    expect(head.textContent).toContain("更新日誌");
+    expect(head.textContent).toContain("#2");
+    expect(head.textContent).toContain("頂端2");
+    expect(btn("上一筆").disabled).toBe(true);
+    expect(btn("開整頁")).toBeDefined();
+    expect(btn("關閉")).toBeDefined();
+    const page = dialog()!.querySelector(".update-log-detail")!;
+    expect(page.querySelector("h1")!.textContent).toBe("更新2");
+    expect(page.textContent).toContain("說明2");
+    expect(page.textContent).toContain("任務 #2");
+    expect(page.textContent).toContain("功能");
+    expect(page.textContent).toContain("12 月 15 日");
+    expect(page.querySelector(".ul-back, .m-back")).toBeNull();
+    expect(page.textContent).not.toContain("← 更新日誌");
+    expect(page.classList.contains("ul-m")).toBe(true);
+  });
+
+  it("開整頁：網址換成傳進去的那一個、抽屜關掉", async () => {
+    stubLog([entry(2)]);
+    const host = await mountLog();
+    await open(host);
+    await click(btn("開整頁"));
+    expect(window.location.hash).toBe("#/update-log/2?q=a");
+    expect(dialog()).toBeNull();
+  });
+
+  it("清單裡沒有這一則寫「找不到 #N」", async () => {
+    stubLog([entry(3)]);
+    const host = await mountLog();
+    await open(host);
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe("找不到 #2");
+  });
+
+  it("整份讀失敗寫「讀不到：<原因>」", async () => {
+    stubLog(new Response("壞了", { status: 502 }));
+    const host = await mountLog();
+    await open(host);
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain("讀不到：HTTP 502：壞了");
+  });
+
+  it("沒規格的那一則按「看任務」換成任務，「上一筆」回得到內頁", async () => {
+    stubLog([entry(2)]);
+    const host = await mountLog();
+    await open(host);
+    const go = [...dialog()!.querySelectorAll("a")].find((a) => a.textContent === "看任務 #2")!;
+    expect(go.getAttribute("href")).toBe("#/task/2");
+    const before = window.location.hash;
+    await click(go);
+    expect(dialog()?.getAttribute("aria-label")).toBe("任務 #2");
+    expect(window.location.hash).toBe(before);
+    expect(dialog()?.querySelector(".update-log-detail")).toBeNull();
+    await click(btn("上一筆"));
+    expect(dialog()?.getAttribute("aria-label")).toBe("更新日誌 #2");
+  });
+
+  it("內容換一格時捲回最上面：同一個編號換種類也算", async () => {
+    stubLog([entry(2)]);
+    const host = await mountLog();
+    await open(host);
+    const body = dialog()!.querySelector<HTMLElement>("[data-drawer-scroll]")!;
+    body.scrollTop = 120;
+    await click(host.querySelector('[data-task="2"]')!);
+    expect(body.scrollTop).toBe(0);
+    body.scrollTop = 80;
+    await click(btn("上一筆"));
+    expect(body.scrollTop).toBe(0);
+  });
+
+  it("畫面上有看圖的視窗時按 Esc 抽屜還在，拿掉再按就關", async () => {
+    stubLog([entry(2)]);
+    const host = await mountLog();
+    await open(host);
+    const box = document.createElement("div");
+    box.className = "ul-lb";
+    document.body.append(box);
+    // 看圖的視窗在 document 的 capture 階段就把自己拿掉。
+    const closeBox = (): void => box.remove();
+    document.addEventListener("keydown", closeBox, true);
+    await esc();
+    expect(box.isConnected).toBe(false);
+    expect(dialog()).not.toBeNull();
+    document.removeEventListener("keydown", closeBox, true);
+    await esc();
+    expect(dialog()).toBeNull();
+  });
+
+  it("沒有抽屜時連結什麼都不做", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers>
+          <Opener issue={2} />
+        </Providers>,
+      );
+    });
+    const ev = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    await act(async () => void host.querySelector('[data-open="2"]')!.dispatchEvent(ev));
+    expect(ev.defaultPrevented).toBe(false);
   });
 });
 

@@ -509,6 +509,21 @@ button.ul-thumb:hover {
 .ul-m .ul-thumbs {
   overflow: hidden;
 }
+/* 手機點得到的高度（specs/list-open-drawer/design.md 6.4）。三個 class：蓋得過小事那一列的 28px。 */
+.update-log.ul-m .ul-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.update-log.ul-m .ul-t,
+.update-log.ul-m .ul-rest {
+  min-height: 44px;
+}
+/* 抽屜裡的內頁：內距由抽屜給。 */
+.ul-m.update-log.ul-drawer {
+  padding: 0;
+}
 .update-log-detail.ul-m img,
 .update-log-detail.ul-m video,
 .update-log-detail.ul-m table,
