@@ -72,9 +72,10 @@
         "Bash(playwright:*)",
         "Bash(gh pr:*)",
         "Bash(gh issue view:*)",
-        "Bash(gh issue edit:*)"
+        "Bash(gh issue edit:*)",
+        "Bash(git rev-parse:*)"
       ],
-      "why": "它寫證據，不改產品程式碼。寫檔只開到 .factory/evidence/ 與 .factory/tmp/（Edit 的路徑規則同時管 Write），操作腳本放 tmp。起預覽、重置初始資料只准透過 .factory/preview.sh：它只跑 contract.json 寫的指令，而這一站寫不到 contract.json。原本給的是沒限範圍的 Write，那樣它改得了 contract.json，再叫 preview.sh 跑任意指令（腳手架 #53）。瀏覽器只准用映像裡的 playwright：npx playwright 在 worktree 找不到本地套件時會從網路下載最新版，不是 browser.version 釘住的那一版。沒有 curl，讀頁面用 Playwright。gh issue view 讀任務，派工給它的是任務編號"
+      "why": "它寫證據，不改產品程式碼。寫檔只開到 .factory/evidence/ 與 .factory/tmp/（Edit 的路徑規則同時管 Write），操作腳本放 tmp。起預覽、重置初始資料只准透過 .factory/preview.sh：它只跑 contract.json 寫的指令，而這一站寫不到 contract.json。原本給的是沒限範圍的 Write，那樣它改得了 contract.json，再叫 preview.sh 跑任意指令（腳手架 #53）。瀏覽器只准用映像裡的 playwright：npx playwright 在 worktree 找不到本地套件時會從網路下載最新版，不是 browser.version 釘住的那一版。沒有 curl，讀頁面用 Playwright。gh issue view 讀任務，派工給它的是任務編號。git rev-parse 只用來確認 checkout 的是 PR 的 head（3.1）：它不寫檔、不碰網路。只給這一個子指令，不給 git:*。沒有它時工人試 git -C ... rev-parse 被擋，一輪換三種寫法（腳手架 #406）"
     },
     "fac-ship": {
       "allow": [

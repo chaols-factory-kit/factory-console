@@ -20,8 +20,11 @@
     {
       "since": "...",                       # 這段期間從哪裡開始
       "thresholds": {"failed_runs", "ratio_to_median", "min_runs", "baseline_days", "max_listed", "defaults": bool},
-      "window": {"runs", "tokens", "cost", "seconds"},   # 這段期間的合計，3.4 token 時間用
-      "previous": {"since", "until", "complete", "runs", "tokens", "cost", "seconds"},
+      "window": {"runs", "tokens", "cost", "seconds",   # 這段期間的合計，3.4 token 時間用
+                 "fresh", "cache_write", "cache_read",   # 送進去的字拆三份：新算的、寫快取、讀快取
+                 "cache_hit"},                           # 讀快取占那三份的幾成（0 到 1）。沒有資料是 null
+      "previous": {"since", "until", "complete", "runs", "tokens", "cost", "seconds",
+                   "fresh", "cache_write", "cache_read", "cache_hit"},
                                             # 一樣長的上一段。complete 是 false：動作紀錄沒那麼早，比不得
       "stations": {"<skill>": {             # 這段期間 token 多的在前
           "runs", "runs_in_window", "median_tokens", "median_seconds",
@@ -180,6 +183,9 @@ def load(trace_dir):
             "result": a.get("fac.result"),
             "start": start,
             "tokens": a.get("llm.token_count.total"),
+            "cache_read": a.get("llm.token_count.prompt_details.cache_read"),
+            "cache_write": a.get("llm.token_count.prompt_details.cache_write"),
+            "fresh": fresh_prompt(a),
             "seconds": round((end - start) / 1e9, 1) if end >= start else None,
             "cost": a.get("llm.cost.total"),
             "tool_errors": tool_errors(doc),
@@ -189,6 +195,15 @@ def load(trace_dir):
 
 def num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
+
+def fresh_prompt(a):
+    """這一輪真的重算的 input。trace.py 的 prompt 是三份的合計，減掉兩種快取就是它。"""
+    whole = a.get("llm.token_count.prompt")
+    if not isinstance(whole, (int, float)) or isinstance(whole, bool):
+        return None
+    return max(0, round(whole - num(a.get("llm.token_count.prompt_details.cache_read"))
+                              - num(a.get("llm.token_count.prompt_details.cache_write")), 4))
 
 
 def total(rs, k):
@@ -313,7 +328,13 @@ def main(argv):
                         for (k, s), e in errs.items() if len(e["runs"]) >= th["min_runs"]),
                        key=lambda x: (-x["runs"], -x["count"], x["kind"]))[:TOOL_ERRORS_MAX]
 
-    sums = lambda rs: {"runs": len(rs), **{k: total(rs, k) for k in ("tokens", "cost", "seconds")}}
+    def sums(rs):
+        out = {"runs": len(rs),
+               **{k: total(rs, k) for k in ("tokens", "cost", "seconds",
+                                            "fresh", "cache_write", "cache_read")}}
+        out["cache_hit"] = share(out["cache_read"],
+                                 out["fresh"] + out["cache_write"] + out["cache_read"])
+        return out
     out = {
         "since": since.isoformat(),
         "thresholds": th,
