@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 // 手機版的通用規則 `.m-shell button` 把按鈕改成 flex、高 44px，不可以蓋掉已完成頁的排法。
-// 樣式照 docs/design/done-page/mock.html。
+// 樣式照 docs/design/done-page/mock.html。條件列與換頁的樣式在 src/web/lists/，由那裡的測試守。
 const sheets = ["src/web/mobile/mobile.css", "src/web/done/DonePage.module.css"].map((path) => {
   const sheet = document.createElement("style");
   sheet.textContent = readFileSync(join(process.cwd(), path), "utf8");
@@ -12,8 +12,7 @@ const sheets = ["src/web/mobile/mobile.css", "src/web/done/DonePage.module.css"]
 });
 
 const PAGE = `<div class="m-shell"><section class="page">
-  <div class="heading-row"><h1>已完成</h1></div>
-  <div class="bar"><div class="ranges"><button class="control range">今天</button></div></div>
+  <div class="top"><button class="control back2">回到最近 24 小時</button></div>
   <div class="two"><button class="count">主任務 <b>3</b> 筆</button></div>
   <div class="list">
     <div class="row">
@@ -38,7 +37,7 @@ describe("已完成頁的樣式", () => {
   });
 
   it("手機版的按鈕字置中", () => {
-    expect(styleOf(".range").justifyContent).toBe("center");
+    expect(styleOf(".back2").justifyContent).toBe("center");
   });
 
   it("兩個數字照一般文字排，字之間的空白不會不見", () => {
@@ -62,8 +61,14 @@ describe("已完成頁的樣式", () => {
     expect(styleOf(".empty button").display).toBe("inline-block");
   });
 
-  it("標題 26px、清單字 15px", () => {
-    expect(styleOf("h1").fontSize).toBe("26px");
+  it("清單字 15px", () => {
     expect(styleOf(".row").fontSize).toBe("15px");
+  });
+
+  it("舊的條件列與「再列」的樣式拿掉了", () => {
+    const css = readFileSync(join(process.cwd(), "src/web/done/DonePage.module.css"), "utf8");
+    for (const gone of [".bar", ".search", ".ranges", ".range", ".toggle", ".select", ".pager"]) {
+      expect(css, gone).not.toMatch(new RegExp(`\\${gone}(?![\\w-])`));
+    }
   });
 });

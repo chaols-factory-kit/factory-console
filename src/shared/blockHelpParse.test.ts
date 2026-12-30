@@ -86,6 +86,7 @@ const FINAL: Record<string, string> = {
 
 // help-slim 第 1 塊：15 條瘦身說明，逐字照 specs/help-slim/requirements.md「畫面」表。
 // 「決定模式」那一條照 specs/task-decide-mode/design.md 第 6 節改過。
+// 「已完成」那一條隨已完成頁的問號一起拿掉（specs/lists-unified），剩 14 條。
 const SLIM: Record<string, string> = {
   決定模式: "整座工廠的預設在設定裡改，單一任務在任務頁另外設。難撤銷 × 大範圍、待補充、待裁決、工人失敗，即使選自動照樣會停。",
   產線圖: "整條產品產線的地圖，任務卡放在它所在的框裡。點框名只會開關右邊的視窗，不改任何任務。",
@@ -100,7 +101,6 @@ const SLIM: Record<string, string> = {
   這一輪派了: "列的是按下「派工」之後，這一輪起了哪些工人。",
   "關卡的 container 警示": "只在任務停在關卡、容器出狀況時才出現。讀不到 Docker 不代表正常。",
   核准列: "只在這一道已產出、還沒核准、前一道已核准時出現。文件在你打開之後被改過，會重新載入並說明。",
-  已完成: "某一段時間完成了哪些任務。標「不做」的列在清單裡，不算進筆數。",
   手機答覆: "只有任務剛好帶待補充時才有回答欄，其他情況寫「這筆現在不在等回答」。",
 };
 
@@ -111,7 +111,7 @@ describe("真實的 CONTEXT.md", () => {
     expect(parseBlockHelp(text).blocks.map((b) => b.name)).toEqual([
       "待決定", "重大與重要", "進行中", "待派工與等待中", "待決定任務", "決定模式", "產線圖", "重讀", "目前", "現在誰在動", "合併佇列的經過", "經過", "各站紀錄",
       "PR", "container", "程式檢查結果",
-      "這一輪派了", "關卡的 container 警示", "核准列", "已完成",
+      "這一輪派了", "關卡的 container 警示", "核准列",
       "手機答覆", "你送出的",
     ]);
   });
@@ -136,7 +136,7 @@ describe("真實的 CONTEXT.md", () => {
     expect(b.plain).not.toContain("放滿兩排");
   });
 
-  it("瘦身的 15 條：說明與新說明逐字相同，是純文字，最多兩句，沒有實作細節", () => {
+  it("瘦身的 14 條：說明與新說明逐字相同，是純文字，最多兩句，沒有實作細節", () => {
     const blocks = parseBlockHelp(text).blocks;
     for (const [name, slim] of Object.entries(SLIM)) {
       const b = blocks.find((x) => x.name === name);

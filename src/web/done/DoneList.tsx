@@ -28,10 +28,8 @@ function dayLabel(ms: number): string {
 const timeText = (t: DoneTask): string => (t.closedAt === null ? "" : clockText(t.closedAt));
 
 export interface DoneListProps {
-  // 選中那一種，由新到舊，含還沒列出的
+  // 這一頁要列的，由新到舊
   rows: DoneTask[];
-  // 列到第幾筆
-  cap: number;
   mode: Mode;
   // 主任務編號對到它的子任務
   children: ReadonlyMap<number, DoneTask[]>;
@@ -156,7 +154,7 @@ function Row({ task, variant, subtasks = 0, expanded = false, onToggle, props, l
 }
 
 export function DoneList(props: DoneListProps): ReactNode {
-  const { rows, cap, mode, children, hit, open } = props;
+  const { rows, mode, children, hit, open } = props;
   const mobile = useIsMobile();
   const drawer = useDrawerLinks();
   const links: Links = {
@@ -168,10 +166,9 @@ export function DoneList(props: DoneListProps): ReactNode {
   };
   const perDay = new Map<string, number>();
   for (const r of rows) perDay.set(dayKey(r.closedAt!), (perDay.get(dayKey(r.closedAt!)) ?? 0) + 1);
-  const shown = rows.slice(0, cap);
-  return shown.map((task, i) => {
+  return rows.map((task, i) => {
     const key = dayKey(task.closedAt!);
-    const newDay = i === 0 || dayKey(shown[i - 1]!.closedAt!) !== key;
+    const newDay = i === 0 || dayKey(rows[i - 1]!.closedAt!) !== key;
     const kids = mode === "main" ? (children.get(task.number) ?? []) : [];
     const onlyKids = hit !== null && !hit(task);
     const listed = onlyKids ? kids.filter(hit) : open.has(task.number) ? kids : [];

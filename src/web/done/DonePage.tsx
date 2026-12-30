@@ -1,36 +1,34 @@
-import { NativeSelect, TextInput, UnstyledButton } from "@mantine/core";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { UnstyledButton, VisuallyHidden } from "@mantine/core";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../shared/model.ts";
 import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
-import { HelpButton } from "../help/HelpButton.tsx";
+import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
+import { SearchBox } from "../lists/SearchBox.tsx";
+import { presetPhrase, type TimeSelection } from "../lists/time.ts";
+import { RangeText, TimeBar } from "../lists/TimeBar.tsx";
+import { WeekPager } from "../lists/WeekPager.tsx";
+import { weekPages } from "../lists/weeks.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { useUpdateLogFeed, type Feed } from "../updatelog/useUpdateLogFeed.ts";
 import { DoneChart } from "./DoneChart.tsx";
 import { DoneList, KIND_TEXT } from "./DoneList.tsx";
-import { buildView, spanText, textHit, toDoneTasks, type DoneTask, type Query, type Range } from "./model.ts";
+import { buildView, hasResult, textHit, toDoneTasks, type DoneTask, type Query, type Result } from "./model.ts";
 import classes from "./DonePage.module.css";
 
-// 已完成頁：一列條件、主任務與子任務兩個數字、一張長條圖、一份清單。
-// 版面照 docs/design/done-page/mock.html。條件、展開、列到第幾筆只活在這一頁：不進網址、不存。
+// 已完成頁：搜尋、篩選、時段，主任務與子任務兩個數字、一張長條圖，按週換頁的清單。
+// 版面照 docs/design/lists-unified/ 與 docs/design/done-time-range/，清單每一行照 docs/design/done-page/。
+// 條件、展開、看哪一週只活在這一頁：不進網址、不存。
 
-// 值、時段鈕上的字、圖上方與「回到…」的字。
-const RANGES: [Range, string, string][] = [
-  ["1h", "1 小時", "最近 1 小時"],
-  ["3h", "3 小時", "最近 3 小時"],
-  ["8h", "8 小時", "最近 8 小時"],
-  ["today", "今天", "今天"],
-  ["yesterday", "昨天", "昨天"],
-  ["7d", "7 天", "最近 7 天"],
-  ["30d", "30 天", "最近 30 天"],
-  ["all", "全部", "全部時間"],
-];
 const LEVELS: SeverityLevel[] = ["major", "important", "notice", "normal"];
-const KIND_OPTIONS = [{ value: "", label: "類型：全部" }, ...Object.entries(KIND_TEXT).map(([value, label]) => ({ value, label }))];
-const SEVERITY_OPTIONS = [{ value: "", label: "等級：全部" }, ...LEVELS.map((value) => ({ value, label: SEVERITY[value].name }))];
+const RESULTS: [Result, string][] = [
+  ["back", "退回過"],
+  ["wont", "不做"],
+];
 
-const PAGE = 100;
-const FIRST: Query = { range: "today", zoom: null, mode: "main", text: "", kind: null, severity: null, backOnly: false, wontOnly: false };
+type MenuKey = "kinds" | "levels" | "results";
+
+const FIRST: Query = { time: { preset: "24h", custom: null, zoom: null }, mode: "main", text: "", kinds: [], levels: [], results: [] };
 
 // 寬 700 以下是手機版面。
 const NARROW = "(max-width: 700px)";
@@ -51,7 +49,7 @@ interface Props {
   relations: RelationsState;
   // 這一頁要的已關任務關聯讀完了沒
   settled: boolean;
-  // 畫面最後一次讀到任務資料的時間
+  // 現在，到分鐘
   now: string;
   repo: string;
 }
@@ -70,22 +68,26 @@ function useNewClosed(tasks: Task[]): number {
 }
 
 // resetKey 換了，條件與展開回到預設。更新日誌的讀取在外面這一層，不跟著重讀。
-export function DonePage({ resetKey = 0, ...props }: Props & { resetKey?: number }): ReactNode {
+// memo：App 每秒重畫，傳進來的東西沒變就不重畫。
+export const DonePage = memo(function DonePage({ resetKey = 0, ...props }: Props & { resetKey?: number }): ReactNode {
   const feed = useUpdateLogFeed(useNewClosed(props.tasks));
   useReadyWhen("update-log", feed.items !== null || feed.error !== null);
   return <Body key={resetKey} feed={feed} {...props} />;
-}
+});
 
 function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Feed }): ReactNode {
   const [query, setQuery] = useState<Query>(FIRST);
-  const [cap, setCap] = useState(PAGE);
+  // 看的那一週週一，null 是最新一週。
+  const [week, setWeek] = useState<number | null>(null);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const listTop = useRef<HTMLDivElement>(null);
   const narrow = useNarrow();
-  // 換時段、條件、種類、縮小的範圍，清單都回到第一頁。
+  // 換時段、條件、主任務子任務，清單都回到最新一週。
   const change = (patch: Partial<Query>): void => {
     setQuery((q) => ({ ...q, ...patch }));
-    setCap(PAGE);
+    setWeek(null);
   };
+  const changeTime = (patch: Partial<TimeSelection>): void => change({ time: { ...query.time, ...patch } });
   const toggle = (number: number): void => {
     setOpen((s) => {
       const next = new Set(s);
@@ -94,8 +96,14 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
     });
   };
 
+  const nowMs = Date.parse(now);
   const source = useMemo(() => toDoneTasks(tasks, relations, settled), [tasks, relations, settled]);
-  const view = useMemo(() => buildView(source, query, Date.parse(now), narrow ? 16 : 32), [source, query, now, narrow]);
+  const view = useMemo(() => buildView(source, query, nowMs, narrow ? 16 : 32), [source, query, nowMs, narrow]);
+  const paged = useMemo(() => weekPages(view.rows, (t) => t.closedAt!, view.interval, week), [view, week]);
+  // 記下看的是哪一週：資料自己更新多出一週時，停在原本那一週。
+  useEffect(() => {
+    if (week === null && paged.pager !== null) setWeek(paged.pager.week);
+  }, [week, paged]);
   const byNumber = useMemo(() => new Map(tasks.map((t) => [t.number, t])), [tasks]);
   const children = useMemo(() => {
     const out = new Map<number, DoneTask[]>();
@@ -109,60 +117,51 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
   const hit = useMemo(() => (query.text.trim() === "" ? null : textHit(query.text)), [query.text]);
 
   const mode = source.status === "degraded" ? "main" : query.mode;
-  const phrase = RANGES.find(([value]) => value === query.range)![2];
-  const toggleButton = (label: string, key: "backOnly" | "wontOnly"): ReactNode => (
-    <UnstyledButton className={`${classes.control} ${classes.toggle}`} aria-pressed={query[key]} onClick={() => change({ [key]: !query[key] })}>
-      {label}
-    </UnstyledButton>
+  // 下拉的數量：目前看的那一種全部已關的任務，不看時段與條件。
+  const pool = useMemo(
+    () => (source.status === "loading" ? [] : source.tasks.filter((t) => t.closedAt !== null && (t.root === null) === (mode === "main"))),
+    [source, mode],
   );
+  const menu = (key: MenuKey, name: string, options: [string, string][], has: (t: DoneTask, option: string) => boolean): FilterMenu => ({
+    key,
+    name,
+    options: options.map(([value, label]) => ({ key: value, label, count: pool.filter((t) => has(t, value)).length })),
+    selected: query[key],
+  });
+  const menus = [
+    menu("kinds", "類型", Object.entries(KIND_TEXT), (t, kind) => t.kind.includes(kind)),
+    menu("levels", "等級", LEVELS.map((level) => [level, SEVERITY[level].name]), (t, level) => t.severity.level === level),
+    menu("results", "結果", RESULTS, (t, result) => hasResult(t, result as Result)),
+  ];
+  const toggleOption = (key: string, option: string): void => {
+    const list: string[] = query[key as MenuKey];
+    change({ [key]: list.includes(option) ? list.filter((v) => v !== option) : [...list, option] });
+  };
+  const active = query.text !== "" || menus.some((m) => m.selected.length > 0);
+
+  const { preset, custom, zoom } = query.time;
+  const unit = mode === "sub" ? "筆子任務" : "筆";
 
   return (
     <section className={classes.page}>
-      <div className="heading-row">
+      <VisuallyHidden>
         <h1>已完成</h1>
-        <HelpButton block="已完成" />
-      </div>
-      <div className={classes.bar}>
-        <TextInput
-          type="search"
-          classNames={{ root: classes.search, input: classes.field }}
-          radius={8}
-          aria-label="搜尋標題、編號（含子任務）"
-          placeholder="搜尋標題、編號（含子任務）"
-          value={query.text}
-          onChange={(e) => change({ text: e.currentTarget.value })}
-        />
-        <NativeSelect
-          classNames={{ root: classes.select, input: classes.field }}
-          radius={8}
-          aria-label="類型"
-          data={KIND_OPTIONS}
-          value={query.kind ?? ""}
-          onChange={(e) => change({ kind: e.currentTarget.value || null })}
-        />
-        <NativeSelect
-          classNames={{ root: classes.select, input: classes.field }}
-          radius={8}
-          aria-label="等級"
-          data={SEVERITY_OPTIONS}
-          value={query.severity ?? ""}
-          onChange={(e) => change({ severity: (e.currentTarget.value || null) as SeverityLevel | null })}
-        />
-        {toggleButton("退回過", "backOnly")}
-        {toggleButton("不做", "wontOnly")}
-        <div className={classes.ranges} role="group" aria-label="時間範圍">
-          {RANGES.map(([value, label]) => (
-            <UnstyledButton
-              key={value}
-              className={`${classes.control} ${classes.range}`}
-              aria-pressed={query.zoom === null && query.range === value}
-              onClick={() => change({ range: value, zoom: null })}
-            >
-              {label}
-            </UnstyledButton>
-          ))}
-        </div>
-      </div>
+      </VisuallyHidden>
+      <SearchBox value={query.text} placeholder="搜尋標題、編號（含子任務）" onChange={(text) => change({ text })} />
+      <FilterBar
+        menus={menus}
+        active={active}
+        onToggle={toggleOption}
+        onClear={(key) => change({ [key]: [] })}
+        onClearAll={() => change({ text: "", kinds: [], levels: [], results: [] })}
+      />
+      <TimeBar
+        selection={query.time}
+        interval={view.interval}
+        now={nowMs}
+        onPreset={(next) => changeTime({ preset: next, custom: null, zoom: null })}
+        onCustom={(span) => changeTime({ custom: span, zoom: null })}
+      />
 
       {source.status === "loading" ? (
         <p role="status">讀取中</p>
@@ -177,7 +176,14 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
             <div className={classes.top}>
               <div className={classes.totals}>
                 <div className={classes.lead} data-part="lead" aria-live="polite">
-                  {query.zoom === null ? phrase : `${spanText(view.interval.from, view.interval.to)} `}完成
+                  {zoom === null && custom === null ? (
+                    presetPhrase(preset)
+                  ) : (
+                    <>
+                      <RangeText interval={view.interval} />{" "}
+                    </>
+                  )}
+                  完成
                 </div>
                 {source.status === "degraded" ? (
                   <div className={classes.two}>
@@ -204,38 +210,45 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
                   </div>
                 )}
               </div>
-              {query.zoom !== null && (
-                <UnstyledButton className={`${classes.control} ${classes.back2}`} onClick={() => change({ zoom: null })}>
-                  回到{phrase}
+              {zoom !== null && (
+                <UnstyledButton className={`${classes.control} ${classes.back2}`} onClick={() => changeTime({ zoom: null })}>
+                  回到{custom !== null ? "自訂的時段" : presetPhrase(preset)}
                 </UnstyledButton>
               )}
             </div>
-            <DoneChart buckets={view.buckets} tone={mode} onZoom={(from, to) => change({ zoom: { from, to } })} />
+            {/* 拖到「現在」那一端的一段，結束跟著時間走。 */}
+            <DoneChart buckets={view.buckets} tone={mode} onZoom={(from, to) => changeTime({ zoom: { from, to: to >= nowMs ? null : to } })} />
             <p className={classes.hint}>在圖上拖一段，或點一根長條，只看那一段。</p>
           </section>
 
           {feed.error !== null && <p role="alert">讀不到更新日誌</p>}
-          <section className={`${classes.card} ${classes.list}`} aria-label="任務">
-            {view.rows.length === 0 ? (
-              <div className={classes.empty}>
-                <p>這段時間沒有符合的任務</p>
-                {view.allTime > 0 && (
-                  <UnstyledButton className={classes.control} onClick={() => change({ range: "all", zoom: null })}>
-                    全部時間有 {view.allTime} 筆，看全部
-                  </UnstyledButton>
-                )}
-              </div>
-            ) : (
-              <DoneList rows={view.rows} cap={cap} mode={mode} children={children} hit={hit} open={open} onToggle={toggle} tasks={byNumber} repo={repo} logged={logged} narrow={narrow} />
+          <div ref={listTop}>
+            {paged.pager !== null && <WeekPager pager={paged.pager} unit={unit} onPick={setWeek} />}
+            <section className={`${classes.card} ${classes.list}`} aria-label="任務">
+              {view.rows.length === 0 ? (
+                <div className={classes.empty}>
+                  <p>這段時間沒有符合的任務</p>
+                  {view.allTime > 0 && (
+                    <UnstyledButton className={classes.control} onClick={() => changeTime({ preset: "all", custom: null, zoom: null })}>
+                      全部時間有 {view.allTime} 筆，看全部
+                    </UnstyledButton>
+                  )}
+                </div>
+              ) : (
+                <DoneList rows={paged.rows} mode={mode} children={children} hit={hit} open={open} onToggle={toggle} tasks={byNumber} repo={repo} logged={logged} narrow={narrow} />
+              )}
+            </section>
+            {paged.pager !== null && (
+              <WeekPager
+                pager={paged.pager}
+                unit={unit}
+                onPick={(picked) => {
+                  setWeek(picked);
+                  listTop.current?.scrollIntoView?.({ block: "start" });
+                }}
+              />
             )}
-          </section>
-          {view.rows.length > cap && (
-            <div className={classes.pager}>
-              <UnstyledButton className={classes.control} onClick={() => setCap(cap + PAGE)}>
-                再列 {PAGE} 筆（還有 {view.rows.length - cap} 筆）
-              </UnstyledButton>
-            </div>
-          )}
+          </div>
         </>
       )}
     </section>

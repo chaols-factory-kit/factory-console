@@ -1,5 +1,6 @@
 import { type PointerEvent, useLayoutEffect, useRef, useState } from "react";
-import { type Bucket, clockText, dateText, type Mode, spanText } from "./model.ts";
+import { dateText } from "../lists/time.ts";
+import { type Bucket, clockText, type Mode, spanText } from "./model.ts";
 import classes from "./DoneChart.module.css";
 
 // 已完成頁的長條圖。畫法照 docs/design/done-page/mock.html 的 plot()。
