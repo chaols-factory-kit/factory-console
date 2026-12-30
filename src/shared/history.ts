@@ -14,18 +14,27 @@ export interface HistoryPart {
   at: string;
   text: string;
   ref: HistoryRef;
+  // 留言全文，已轉成一般文字。跟那一行的句子一樣就不帶。
+  body?: string;
 }
 
-// 一行：同一秒、同一起因的原始紀錄併成一行。
+// 一行：同一起因的原始紀錄併成一行。
 export interface HistoryEntry {
   // ISO 字串，排序用。取該組第一筆的時間。
   at: string;
   source: HistorySource;
   // 第一眼那一句，取該組第一筆的白話，不含換行。
   text: string;
+  // 有留言的排最前面：那一行的出處取第一筆。
   parts: HistoryPart[];
   // 第幾輪。只有 run 來源有。
   run?: number;
+  // 平常不列。
+  extra?: true;
+  // 篩這些來源也列得到。
+  also?: HistorySource[];
+  // 是你的回答：廠主自己做的決定。
+  answered?: true;
 }
 
 export interface HistoryFailure {

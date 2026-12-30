@@ -13,12 +13,64 @@
           { "id": 2381011, "name": "test", "status": "completed", "conclusion": "success", "started_at": "2026-12-03T08:00:05Z", "completed_at": "2026-12-03T08:03:00Z", "url": "" }
         ]
       }
+    ],
+    "task/9983": [
+      {
+        "id": 998304,
+        "workflow": "factory-checks",
+        "status": "completed",
+        "conclusion": "success",
+        "at": "2026-11-13T10:11:00Z",
+        "url": "https://github.com/example/example/actions/runs/998304",
+        "head_sha": "9983bbb000000000000000000000000000009983",
+        "jobs": [
+          { "id": 9983041, "name": "factory-checks", "status": "completed", "conclusion": "success", "started_at": "2026-11-13T10:11:05Z", "url": "https://github.com/example/example/actions/runs/998304/job/9983041" }
+        ]
+      },
+      {
+        "id": 998303,
+        "workflow": "notify",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "at": "2026-11-13T10:00:20Z",
+        "url": "https://github.com/example/example/actions/runs/998303",
+        "head_sha": "9983aaa000000000000000000000000000009983",
+        "jobs": []
+      },
+      {
+        "id": 998302,
+        "workflow": "deploy",
+        "status": "completed",
+        "conclusion": "skipped",
+        "at": "2026-11-13T10:00:10Z",
+        "url": "https://github.com/example/example/actions/runs/998302",
+        "head_sha": "9983aaa000000000000000000000000000009983",
+        "jobs": []
+      },
+      {
+        "id": 998301,
+        "workflow": "factory-checks",
+        "status": "completed",
+        "conclusion": "failure",
+        "at": "2026-11-13T09:56:00Z",
+        "url": "https://github.com/example/example/actions/runs/998301",
+        "head_sha": "9983aaa000000000000000000000000000009983",
+        "jobs": [
+          { "id": 9983011, "name": "factory-checks", "status": "completed", "conclusion": "failure", "started_at": "2026-11-13T09:56:05Z", "url": "https://github.com/example/example/actions/runs/998301/job/9983011", "failed_step": "npm test" }
+        ]
+      }
     ]
   },
   "commits": {
     "9801": [
       { "sha": "2381abc000000000000000000000000000002381", "message": "範例：完整歷史的一個 commit", "at": "2026-12-03T07:50:00Z", "url": "" }
+    ],
+    "9898": [
+      { "sha": "9983aaa000000000000000000000000000009983", "message": "範例：歷史清單的資料", "at": "2026-11-13T09:55:00Z", "url": "https://github.com/example/example/commit/9983aaa000000000000000000000000000009983" },
+      { "sha": "9983bbb000000000000000000000000000009983", "message": "範例：修好失敗的測試", "at": "2026-11-13T10:10:00Z", "url": "https://github.com/example/example/commit/9983bbb000000000000000000000000000009983" }
     ]
   },
-  "logs": {}
+  "logs": {
+    "9983011": "Run npm test\n× 範例：併列的邊界\nAssertionError: expected 2 to be 1\nError: Process completed with exit code 1.\n"
+  }
 }

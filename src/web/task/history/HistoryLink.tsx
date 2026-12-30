@@ -8,7 +8,7 @@ import type { HistoryState } from "./useTaskHistory.ts";
 // 讀取中（或還沒傳入）只畫按鈕。讀不到時按鈕仍是連結。右欄與抽屜共用這一個元件。
 export function HistoryLink({ number, history }: { number: number; history: HistoryState | undefined }): ReactNode {
   const loaded = history?.phase === "loaded" ? history.response : null;
-  const latest = loaded?.entries[0];
+  const latest = loaded?.entries.find((e) => !e.extra);
   return (
     <>
       <a className={css.link} href={historyHref(number)} data-history-link>

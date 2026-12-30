@@ -246,6 +246,7 @@ export function createApp(opts: AppOptions): Hono {
     reader: opts.reader,
     line,
     source: opts.source,
+    repo: opts.repo,
     ciCache,
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     ...(opts.runs ? { dirs: opts.runs } : {}),

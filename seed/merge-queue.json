@@ -5,6 +5,12 @@
     { "pull": 9361, "position": 3, "state": "QUEUED" }
   ],
   "trails": {
+    "9898": [
+      { "at": "2026-11-14T11:21:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-11-14T11:30:00Z", "kind": "removed", "reason": "FAILED_CHECKS", "ci_url": null },
+      { "at": "2026-11-14T11:40:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
+      { "at": "2026-11-14T11:50:00Z", "kind": "removed", "reason": "merged", "ci_url": null }
+    ],
     "9590": [
       { "at": "2026-12-21T10:10:00Z", "kind": "enqueued", "reason": null, "ci_url": null },
       { "at": "2026-12-21T10:20:00Z", "kind": "removed", "reason": "MERGE_CONFLICT", "ci_url": null },

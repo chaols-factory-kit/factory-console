@@ -115,10 +115,19 @@ export async function fetchSpecVersions(feature: string, file: string, opts: { f
   throw new Error("回應讀不懂");
 }
 
+// 預覽情境：網址的 seed-fail 只把 queue、history 帶給歷史路由，seed-history-slow 只帶數字。server 只在 seed 模式才讀。
+function historyQuery(): string {
+  const params = new URLSearchParams(globalThis.location?.search ?? "");
+  const fail = (params.get("seed-fail") ?? "").split(",").filter((v) => v === "queue" || v === "history");
+  const slow = params.get("seed-history-slow") ?? "";
+  const parts = [...(fail.length > 0 ? [`seed-fail=${fail.join(",")}`] : []), ...(/^\d+$/.test(slow) ? [`seed-history-slow=${slow}`] : [])];
+  return parts.length === 0 ? "" : `?${parts.join("&")}`;
+}
+
 // 完整歷史。只送任務編號。讀不到（網路、HTTP 錯誤含 404、回應讀不懂）丟錯。
 export async function fetchHistory(number: number, opts: { fetch?: typeof fetch } = {}): Promise<HistoryResponse> {
   const doFetch = opts.fetch ?? fetch;
-  const res = await doFetch(`/api/tasks/${number}/history`);
+  const res = await doFetch(`/api/tasks/${number}/history${historyQuery()}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = (await res.json()) as Partial<HistoryResponse> | null;
   if (Array.isArray(body?.entries) && Array.isArray(body?.failed)) return body as HistoryResponse;

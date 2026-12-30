@@ -9,7 +9,7 @@ import css from "./MobileHistoryEntry.module.css";
 // 最近一筆的那一句是別人寫的字，一律當文字節點放。
 export function MobileHistoryEntry({ number, history }: { number: number; history: HistoryState }): ReactNode {
   const loaded = history.phase === "loaded" ? history.response : null;
-  const latest = loaded?.entries[0];
+  const latest = loaded?.entries.find((e) => !e.extra);
   return (
     <div className={css.root} data-part="history-entry">
       <a className={css.link} href={mobileHistoryHref(number)} data-history-link>

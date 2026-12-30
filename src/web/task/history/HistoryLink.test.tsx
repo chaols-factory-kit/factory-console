@@ -48,6 +48,13 @@ describe("HistoryLink", () => {
     expect(last.querySelector("span")!.getAttribute("title")).toBe("最新的一句");
   });
 
+  it("最近一筆不取省略的", async () => {
+    const host = await mount(loaded([entry({ text: "略過 1 次", extra: true }), entry({ text: "進到審查站" })]));
+    const last = host.querySelector<HTMLElement>("[data-history-last]")!;
+    expect(last.textContent).toContain("進到審查站");
+    expect(last.textContent).not.toContain("略過");
+  });
+
   it("沒有事件：0 與「還沒有紀錄」", async () => {
     const host = await mount(loaded([]));
     expect(host.textContent).toContain("0 件事");

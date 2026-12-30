@@ -9,6 +9,14 @@ export interface RawRecord {
   ref: HistoryRef;
   cause: string;
   run?: number;
+  // 留言全文（plainComment 過的）。有它就是留言那一筆。
+  body?: string;
+  // 平常不列。一行裡每一筆都是，整行才是。
+  extra?: true;
+  also?: HistorySource[];
+  answered?: true;
+  // 這一行的時間跟這一筆原始紀錄的時間不一樣時用（決定併了兩則留言）。
+  entryAt?: string;
 }
 
 export function githubRef(href: string | null): HistoryRef {

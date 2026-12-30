@@ -88,13 +88,19 @@ function notVisitedNote(
   return `${station}站：${STATION_DOES[station]}。${why}。`;
 }
 
-// 這筆任務的決定紀錄：任務與 PR 上的留言，交給 decider 判誰決定的。
-export function deriveTaskDecisions(timeline: TimelineEvent[], pulls: PullInfo[], table: DispatchTable): Decision[] {
-  const comments = [
-    ...timeline.flatMap((e) => (e.type === "commented" ? [{ body: e.body, at: e.at, source: "issue" as const, actor: e.actor }] : [])),
+// 任務與 PR 上的留言。決定紀錄與完整歷史用同一份。PR 的留言沒有 id。
+export function decisionComments(timeline: TimelineEvent[], pulls: PullInfo[]): RawComment[] {
+  return [
+    ...timeline.flatMap((e) =>
+      e.type === "commented" ? [{ body: e.body, at: e.at, source: "issue" as const, actor: e.actor, ...(e.id !== undefined ? { id: e.id } : {}) }] : [],
+    ),
     ...pulls.flatMap((p) => p.comments.map((c) => ({ body: c.body, at: c.at, source: "pull" as const, actor: c.actor }))),
   ];
-  return deriveDecisions(comments, stateChain(timeline, table), table);
+}
+
+// 這筆任務的決定紀錄：任務與 PR 上的留言，交給 decider 判誰決定的。
+export function deriveTaskDecisions(timeline: TimelineEvent[], pulls: PullInfo[], table: DispatchTable): Decision[] {
+  return deriveDecisions(decisionComments(timeline, pulls), stateChain(timeline, table), table);
 }
 
 export function deriveLine(input: LineInput): Line {

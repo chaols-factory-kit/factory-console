@@ -102,6 +102,16 @@ describe("歷史頁", () => {
     expect(rows(host)).toHaveLength(5);
   });
 
+  it("併進決定列的規格核准：篩「決定」與「規格」都列得到", async () => {
+    const merged = e(at("2026-12-22", 10, 0), "decision", "規格：你核准需求", { also: ["spec"] });
+    const { host } = await mount(loaded({ entries: [merged, ...ENTRIES] }));
+    await click(host.querySelector('[data-history-filter="spec"]')!);
+    expect(host.querySelectorAll("[data-history-row]")).toHaveLength(1);
+    expect(host.textContent).toContain("規格：你核准需求");
+    await click(host.querySelector('[data-history-filter="decision"]')!);
+    expect(host.querySelectorAll("[data-history-row]")).toHaveLength(2);
+  });
+
   it("篩完沒有寫「這個來源沒有紀錄」，沒有事件寫「還沒有紀錄」", async () => {
     const one = await mount(loaded({ entries: [ENTRIES[0]!] }));
     await click(one.host.querySelector('[data-history-filter="run"]')!);
