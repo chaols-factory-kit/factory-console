@@ -8,6 +8,7 @@ import type { RelationsState } from "../relations/useRelations.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { PositionView } from "../task/position/PositionView.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
+import { DrawerLog } from "./DrawerLog.tsx";
 import { DrawerTask } from "./DrawerTask.tsx";
 import css from "./TaskLinkDrawer.module.css";
 import { useTaskDrawer } from "./TaskDrawerContext.tsx";
@@ -35,10 +36,11 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
   const drawer = useTaskDrawer();
   const mobile = useIsMobile();
   const at = drawer?.currentAt ?? null;
-  // 換到一個位置、或離開定位畫面，內容從最上面開始：上一個畫面捲到一半的高度不帶過去。
+  const log = drawer?.currentLog ?? null;
+  // 換一筆、換種類、換到一個位置、或離開定位畫面，內容從最上面開始：上一個畫面捲到一半的高度不帶過去。
   // 要排在定位畫面自己的捲動（useEffect）之前，所以用 useLayoutEffect。
   const body = useRef<HTMLDivElement>(null);
-  const spot = at === null ? "" : `${current}/${at.key}/${positionSegment(at.pos)}`;
+  const spot = `${current}/${log === null ? "task" : "log"}/${at === null ? "" : `${at.key}/${positionSegment(at.pos)}`}`;
   useLayoutEffect(() => {
     if (body.current !== null) body.current.scrollTop = 0;
   }, [spot]);
@@ -51,10 +53,20 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
   }, [shown]);
   // Esc 只在抽屜開著時掛。
   const close = drawer?.close;
+  // 看圖的視窗開著時按的 Esc 是給它的。它在 capture 階段就把自己關掉，之後查 DOM 可能查不到，
+  // 所以在更早的 window capture 先記下這一個事件。
+  const forViewer = useRef<KeyboardEvent | null>(null);
+  useEffect(() => {
+    const note = (e: KeyboardEvent): void => {
+      if (e.key === "Escape" && document.querySelector(".ul-lb") !== null) forViewer.current = e;
+    };
+    window.addEventListener("keydown", note, true);
+    return () => window.removeEventListener("keydown", note, true);
+  }, []);
   useEffect(() => {
     if (close === undefined) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && e !== forViewer.current) close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -62,18 +74,19 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
   // 手機版：開的時候多記一筆歷史，返回鍵就是關抽屜。抽屜裡換內容不再記，所以按一次整個關掉。
   useBackCloses(true, () => close?.(), mobile);
   if (drawer === null) return null;
-  const title = data.tasks.find((t) => t.number === current)?.title ?? `#${current}`;
+  const title = log !== null ? log.title : (data.tasks.find((t) => t.number === current)?.title ?? `#${current}`);
   // 先換網址、再關：手機的返回鍵處理看到網址已換成別的紀錄就不退歷史。
   const openFull = (): void => {
-    window.location.hash = at === null ? `${mobile ? "#/m/task/" : "#/task/"}${current}` : positionHref(current, at, mobile);
+    window.location.hash = log !== null ? log.href : at === null ? `${mobile ? "#/m/task/" : "#/task/"}${current}` : positionHref(current, at, mobile);
     drawer.close();
   };
   return (
-    <aside role="dialog" aria-label={`任務 #${current}`} className={`${css.drawer}${mobile ? ` ${css.mobile}` : ""}${shown ? ` ${css.open}` : ""}`}>
+    <aside role="dialog" aria-label={`${log !== null ? "更新日誌" : "任務"} #${current}`} className={`${css.drawer}${mobile ? ` ${css.mobile}` : ""}${shown ? ` ${css.open}` : ""}`}>
       <div className={css.head}>
         <UnstyledButton type="button" className={css.btn} disabled={!drawer.canBack} onClick={drawer.back}>
           上一筆
         </UnstyledButton>
+        {log !== null ? <span className={css.kind}>更新日誌</span> : null}
         <span className={css.no}>#{current}</span>
         <span className={css.title} title={title}>
           {title}
@@ -87,7 +100,13 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
       </div>
       <div className={css.anchor} data-part="drawer-anchor">
         <div className={css.body} ref={body} data-drawer-scroll>
-          {at === null ? <DrawerTask key={current} number={current} {...data} /> : <PositionView key={current} number={current} at={at} />}
+          {log !== null ? (
+            <DrawerLog key={current} number={current} />
+          ) : at === null ? (
+            <DrawerTask key={current} number={current} {...data} />
+          ) : (
+            <PositionView key={current} number={current} at={at} />
+          )}
         </div>
       </div>
     </aside>

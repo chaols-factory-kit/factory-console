@@ -80,7 +80,7 @@ describe("手機更新日誌清單", () => {
     window.location.hash = "#/m/specs";
     const host = await mount(<MobileSpecs />);
     const links = [...host.querySelectorAll("a.ul-go")].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(["#/m/specs/alpha", "#/m/specs/" + encodeURIComponent("手 機")]);
+    expect(links).toEqual(["#/m/specs/alpha", "#/m/specs/" + encodeURIComponent("手 機"), "#/m/task/3"]);
     expect(host.innerHTML).not.toContain("#/m/spec/");
     expect(host.innerHTML).not.toContain("#/update-log/");
     const gets = (): number => f.mock.calls.filter((c) => String(c[0]) === "/api/update-log").length;
@@ -102,11 +102,13 @@ describe("手機更新日誌清單", () => {
     expect(row.querySelector(".ul-t")!.textContent).toBe("第一則");
   });
 
-  it("沒有規格的一則沒有動作；沒有頁面標題；有篩選列", async () => {
+  it("沒有規格的一則有「看任務」連到手機任務頁；沒有頁面標題；有篩選列", async () => {
     stub(() => ok([mk(3, "沒規格的", { spec: null })]));
     window.location.hash = "#/m/specs";
     const host = await mount(<MobileSpecs />);
-    expect(host.querySelector(".ul-go")).toBeNull();
+    const go = host.querySelector(".ul-head a.ul-go")!;
+    expect(go.textContent).toBe("看任務");
+    expect(go.getAttribute("href")).toBe("#/m/task/3");
     expect(host.querySelector("h1")).toBeNull();
     expect(host.querySelector(".ul-bar")).not.toBeNull();
     expect(host.querySelector(".update-log")!.classList.contains("ul-m")).toBe(true);

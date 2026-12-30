@@ -9,6 +9,7 @@ import { TasksList } from "../docs/TasksList.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { Skel } from "../skeleton/Skel.tsx";
+import { useDrawerLinks } from "../taskDrawer/drawerLink.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import { KIND_LABEL, dayLabel, deskListHref, localDay, parseFilter } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
@@ -37,21 +38,25 @@ function ThenSpec({ name, mobile }: { name: string; mobile: boolean }): ReactNod
 
 // 已上線的規格頁。唯讀。返回連結帶著網址上的篩選與搜尋，其餘（週、展開、捲動）由記憶體還原。
 // 手機：用規格名稱找那一則；目錄在文件上方並收合；返回連到手機更新日誌。
+// inDrawer：放在右側抽屜裡。沒有返回連結，電腦版與手機都用窄版，「看任務」在同一個抽屜換過去。
 export function UpdateLogDetail({
   number,
   raw,
   spec = null,
   mobile = false,
+  inDrawer = false,
 }: {
   number: number | null;
   raw: string;
   spec?: string | null;
   mobile?: boolean;
+  inDrawer?: boolean;
 }): ReactNode {
   const { items, error } = useUpdateLogFeed();
+  const drawerLinks = useDrawerLinks();
   useReadyWhen("update-log", items !== null || error !== null);
   const [box, setBox] = useState<{ item: UpdateLogItem; index: number; from: HTMLElement } | null>(null);
-  const back = mobile ? (
+  const back = inDrawer ? null : mobile ? (
     <a className="m-back" href="#/m/specs">
       ‹ 更新日誌
     </a>
@@ -60,7 +65,8 @@ export function UpdateLogDetail({
       ← 更新日誌
     </a>
   );
-  const rootClass = mobile ? "update-log update-log-detail ul-m" : "update-log update-log-detail";
+  const narrow = mobile || inDrawer;
+  const rootClass = `update-log update-log-detail${narrow ? " ul-m" : ""}${inDrawer ? " ul-drawer" : ""}`;
   if (error !== null)
     return (
       <div className={rootClass}>
@@ -107,10 +113,16 @@ export function UpdateLogDetail({
       {SHOWCASE ? null : <Thumbs evidence={item.evidence} onOpen={(index, from) => setBox({ item, index, from })} />}
       {item.spec === null ? (
         <p>
-          <a href={`#/task/${item.issue}`}>看任務 #{item.issue}</a>
+          {inDrawer ? (
+            <a href={mobile ? `#/m/task/${item.issue}` : `#/task/${item.issue}`} onClick={drawerLinks.task(item.issue)}>
+              看任務 #{item.issue}
+            </a>
+          ) : (
+            <a href={`#/task/${item.issue}`}>看任務 #{item.issue}</a>
+          )}
         </p>
       ) : (
-        <ThenSpec name={item.spec} mobile={mobile} />
+        <ThenSpec name={item.spec} mobile={narrow} />
       )}
       {SHOWCASE || box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </article>

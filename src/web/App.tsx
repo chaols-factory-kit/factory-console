@@ -119,10 +119,13 @@ const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
   "m-page-opens": { page: "m-more" },
 };
 
-// 回報目前開著的抽屜是哪一筆，給單筆重抓判斷還在不在那一頁。
-function DrawerProbe({ target }: { target: { current: number | null } }): ReactNode {
+// 回報目前開著的抽屜是哪一筆：ref 給單筆重抓判斷還在不在那一頁；
+// onTask 給「抽屜裡已關的任務讀關聯」，現在是更新日誌就是 null。
+function DrawerProbe({ target, onTask }: { target: { current: number | null }; onTask: (n: number | null) => void }): ReactNode {
   const drawer = useTaskDrawer();
   target.current = drawer?.current ?? null;
+  const task = drawer === null || drawer.currentLog !== null ? null : drawer.current;
+  useEffect(() => onTask(task), [task, onTask]);
   return null;
 }
 
@@ -373,6 +376,14 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   // 會停的 clean 改放審查關卡、待決定，一次，改在清單進各畫面之前（review-clean-at-gate）。
   const pageTasks = usePlacedTasks(useQueuedLocal(overlaid), relations);
   useEffect(() => settleBlocked(pageTasks), [pageTasks]);
+  // 抽屜裡那一筆是已關的、而這一頁本來沒有要讀它：另外讀它的關聯，只交給抽屜。
+  // key 跟任務頁一樣是 task:<編號>，讀線上。
+  const [drawerTask, setDrawerTask] = useState<number | null>(null);
+  const drawerClosed =
+    drawerTask !== null && !closed.numbers.includes(drawerTask) && pageTasks.some((t) => t.number === drawerTask && t.state === "closed")
+      ? drawerTask
+      : null;
+  const { state: drawerRelations } = useClosedRelations(relations, drawerClosed === null ? [] : [drawerClosed], drawerClosed === null ? null : `task:${drawerClosed}`, rereadOpts);
   const mTaskQueued = mTaskNumber !== null && pageTasks.some((t) => t.number === mTaskNumber && isQueued(t));
   useEffect(() => {
     setLiveTask((cur) => (mTaskQueued ? mTaskNumber : cur === mTaskNumber ? cur : null));
@@ -826,7 +837,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
           <RelationsNoticeContext.Provider value={relationsNotice}>
             <SubtaskProvider tasks={pageTasks} relations={relations}>
               <TaskDrawerProvider repo={ready?.info.repo ?? ""}>
-                <DrawerProbe target={drawerRef} />
+                <DrawerProbe target={drawerRef} onTask={setDrawerTask} />
                 <RefreshTaskContext.Provider value={refreshTask}>
                   {/* 抽屜裡的任務頁也有下一筆那一條，跟底下那一頁拿同一份清單。 */}
                   <DecisionQueueProvider value={nextQueue}>
@@ -834,15 +845,18 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
                       {render()}
                       <FocusProbe />
                     </ReadyRegistry>
-                    <TaskLinkDrawer
-                      tasks={pageTasks}
-                      relations={relations}
-                      now={clockNow === "" ? directNow : clockNow}
-                      repo={ready?.info.repo ?? ""}
-                      pollAt={poll.polled ? poll.lastOk : null}
-                      seedQuery={poll.seedQuery}
-                      settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
-                    />
+                    {/* 抽屜裡的麵包屑（of 主任務）也要看得到抽屜另外讀的那一筆。 */}
+                    <SubtaskProvider tasks={pageTasks} relations={drawerRelations}>
+                      <TaskLinkDrawer
+                        tasks={pageTasks}
+                        relations={drawerRelations}
+                        now={clockNow === "" ? directNow : clockNow}
+                        repo={ready?.info.repo ?? ""}
+                        pollAt={poll.polled ? poll.lastOk : null}
+                        seedQuery={poll.seedQuery}
+                        settled={lineSettled("specs") && lineSettled("relations") && (poll.polled || poll.stale !== null || poll.status === "off")}
+                      />
+                    </SubtaskProvider>
                   </DecisionQueueProvider>
                 </RefreshTaskContext.Provider>
                 {/* 抽屜是外層的兄弟節點，不在任務頁或首頁的樹裡：底下那一頁不重掛、不重讀。 */}
