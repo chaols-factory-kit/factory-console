@@ -13,6 +13,7 @@ import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { DrawerTask } from "./DrawerTask.tsx";
 import { TaskDrawerProvider, useTaskDrawer } from "./TaskDrawerContext.tsx";
+import { TaskLinkDrawer } from "./TaskLinkDrawer.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -129,6 +130,46 @@ describe("抽屜裡的完整歷史", () => {
     await click(tab);
     expect(host.querySelector("[data-history]")).toBeNull();
     expect(window.location.hash).toBe("");
+  });
+});
+
+describe("抽屜裡的完整歷史：停在開頭", () => {
+  it("打開歷史，抽屜的內容捲到歷史的開頭；再按一次也是，底下那一頁不動", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers>
+          <SubtaskProvider tasks={seedTasks} relations={{ phase: "loading" }}>
+            <TaskDrawerProvider repo="seed/example">
+              <Opener to={running.number} />
+              <TaskLinkDrawer tasks={seedTasks} relations={{ phase: "loading" }} now={NOW} repo="seed/example" pollAt={null} seedQuery="" settled />
+            </TaskDrawerProvider>
+          </SubtaskProvider>
+        </Providers>,
+      );
+    });
+    await click(host.querySelector("button[data-opener]")!);
+    const body = host.querySelector<HTMLElement>("[data-drawer-scroll]")!;
+    // jsdom 不排版：捲動位置自己記，歷史固定畫在抽屜內容上緣往下 800 像素。
+    let top = 1000;
+    Object.defineProperty(body, "scrollTop", { configurable: true, get: () => top, set: (v: number) => void (top = v) });
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: this === body ? 100 : this.hasAttribute("data-history") ? 900 : 0 } as DOMRect;
+    });
+    const page = vi.fn();
+    vi.stubGlobal("scrollTo", page);
+    try {
+      await click(host.querySelector("a[data-history-link]")!);
+      expect(host.querySelector("[data-history]")).not.toBeNull();
+      expect(top).toBe(1800);
+      top = 2500;
+      await click(host.querySelector("a[data-history-link]")!);
+      expect(top).toBe(3300);
+      expect(page).not.toHaveBeenCalled();
+    } finally {
+      rect.mockRestore();
+    }
   });
 });
 

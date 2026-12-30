@@ -86,7 +86,7 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
         </UnstyledButton>
       </div>
       <div className={css.anchor} data-part="drawer-anchor">
-        <div className={css.body} ref={body}>
+        <div className={css.body} ref={body} data-drawer-scroll>
           {at === null ? <DrawerTask key={current} number={current} {...data} /> : <PositionView key={current} number={current} at={at} />}
         </div>
       </div>
