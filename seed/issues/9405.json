@@ -1,0 +1,18 @@
+{
+  "number": 9405,
+  "title": "範例：判斷不做、帶不做標籤的任務",
+  "body": "合成資料。done-page：關掉時帶 fac-wont-do。",
+  "state": "closed",
+  "closed_at": "2026-12-04T03:00:00Z",
+  "labels": [
+    "fac-wont-do",
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T16:00:00Z",
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-03T16:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-wont-do", "at": "2026-12-03T16:05:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-03T16:05:02Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-12-04T03:00:00Z", "actor": "seed-owner" }
+  ]
+}

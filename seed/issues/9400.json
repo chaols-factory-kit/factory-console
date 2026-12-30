@@ -1,0 +1,24 @@
+{
+  "number": 9400,
+  "title": "範例：已完成頁的一整組，帶三筆子任務",
+  "body": "合成資料。done-page：主任務與三筆子任務今天都做完了，子任務各有已合併的 PR，更新日誌有一則。",
+  "state": "closed",
+  "closed_at": "2026-12-04T11:30:00Z",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T09:00:00Z",
+  "relations": {
+    "sub_issues": [
+      9401,
+      9402,
+      9403
+    ]
+  },
+  "timeline": [
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-03T09:00:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-needs-spec", "at": "2026-12-03T09:05:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-03T09:05:02Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-12-04T11:30:00Z", "actor": "seed-owner" }
+  ]
+}

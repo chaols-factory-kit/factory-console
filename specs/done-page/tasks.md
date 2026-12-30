@@ -21,9 +21,9 @@
   - _Boundary: 完成頁的資料與計算_
   - 驗證：沒有可操作的畫面
 
-- [ ] 2. 初始資料
+- [x] 2. 初始資料
   - _Depends: none_
-- [ ] 2.1 補今天關掉的任務
+- [x] 2.1 補今天關掉的任務
   - `seed/issues/`、`seed/pulls/` 新增合成任務與 PR，一筆一檔。關閉時間放在 `2026-12-04`，散在凌晨 4 點（UTC）以前、8 小時內、3 小時內、1 小時內
   - 要有：一筆主任務帶三筆以上已關子任務（一筆標題很長），子任務各有已合併 PR；一筆沒有子任務、兩個已合併 PR 的主任務；一筆帶 `fac-wont-do`；一筆只有 `state_reason` 是 `not_planned`；一筆退回過。主任務還開著的已關子任務用既有的 #9911 到 #9913
   - 帶子任務的那一筆與沒有子任務的那一筆都要在更新日誌裡出現。收錄條件看 `src/server/update-log/update-log.ts`：沒有規格的要自己有已合併 PR。帶子任務的那一筆沒有自己的 PR，用 `seed/specs/` 一份 `phase` 是 `done` 的規格加 `update.json`；另一筆用 `seed/update-log/`
@@ -32,7 +32,7 @@
   - 可觀察完成狀態：`npm run seed:verify` 與 `npm test` 是綠的。更新日誌頁看得到那兩筆
   - _Requirements: 8.3, 8.4, 8.5, 8.6, 9.3, 10.2_
   - _Boundary: 初始資料_
-- [ ] 2.2 重讀時有任務關掉的情境
+- [x] 2.2 重讀時有任務關掉的情境
   - 新增 `seed/poll/done-closed.json`：一筆開著的主任務加 `closed_at`；一筆帶 `hidden_until: "done-closed"` 的子任務加 `reveal` 與 `closed_at`。兩個 `closed_at` 都是 `2026-12-04T11:59:00Z`，兩筆都不是「不做」。開著的那一筆挑首頁產線圖上畫得出來的
   - 不改預覽專用的程式
   - `src/server/source/seed.test.ts` 寫死的隱藏任務清單跟著改

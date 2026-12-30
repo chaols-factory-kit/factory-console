@@ -1,0 +1,30 @@
+{
+  "number": 9402,
+  "title": "demo-done 子任務 2：畫面照原稿排好",
+  "body": "合成資料。done-page：#9400 的子任務，退回過一次。",
+  "state": "closed",
+  "closed_at": "2026-12-04T05:00:00Z",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T09:30:00Z",
+  "relations": {
+    "parent": 9400
+  },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-03T09:30:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-03T12:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-03T12:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-03T13:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-03T13:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-triage", "at": "2026-12-03T15:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-evidence", "at": "2026-12-03T15:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-03T15:10:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-triage", "at": "2026-12-03T15:10:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-04T03:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-04T03:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-04T04:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-04T04:00:02Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-12-04T05:00:00Z", "actor": "seed-owner" }
+  ]
+}

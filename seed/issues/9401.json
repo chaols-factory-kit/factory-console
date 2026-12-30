@@ -1,0 +1,22 @@
+{
+  "number": 9401,
+  "title": "demo-done 子任務 1：先把資料整理好",
+  "body": "合成資料。done-page：#9400 的子任務，今天凌晨關掉。",
+  "state": "closed",
+  "closed_at": "2026-12-04T02:00:00Z",
+  "labels": [
+    "fac-kind-feature"
+  ],
+  "created_at": "2026-12-03T09:30:00Z",
+  "relations": {
+    "parent": 9400
+  },
+  "timeline": [
+    { "type": "labeled", "label": "fac-ready", "at": "2026-12-03T09:30:00Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-in-pr", "at": "2026-12-03T10:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-ready", "at": "2026-12-03T10:00:02Z", "actor": "seed-owner" },
+    { "type": "labeled", "label": "fac-evidence", "at": "2026-12-03T11:00:00Z", "actor": "seed-owner" },
+    { "type": "unlabeled", "label": "fac-in-pr", "at": "2026-12-03T11:00:02Z", "actor": "seed-owner" },
+    { "type": "closed", "at": "2026-12-04T02:00:00Z", "actor": "seed-owner" }
+  ]
+}
