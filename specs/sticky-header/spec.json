@@ -1,0 +1,23 @@
+{
+  "feature_name": "sticky-header",
+  "issue": 3465,
+  "language": "zh-TW",
+  "created_at": "2026-12-30T19:19:13Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "hold": "有畫面方案，要廠主看",
+  "updated_at": "2026-12-30T19:22:43Z"
+}
