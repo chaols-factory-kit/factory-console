@@ -1,0 +1,59 @@
+/* 已完成頁的長條圖。畫法照 docs/design/done-page/mock.html，顏色用主題的。 */
+.root {
+  position: relative;
+  margin-top: 12px;
+}
+/* 直著滑交給瀏覽器捲頁，橫著拖是選一段 */
+.svg {
+  display: block;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+.svg text {
+  fill: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  stroke: var(--mantine-color-default-border);
+}
+.root[data-tone="main"] .bar {
+  fill: var(--mantine-color-green-filled);
+}
+.root[data-tone="sub"] .bar {
+  fill: var(--mantine-color-blue-filled);
+}
+.hit {
+  fill: transparent;
+  outline: none;
+}
+.hit:hover,
+.hit:focus-visible {
+  fill: var(--mantine-color-text);
+  fill-opacity: 0.05;
+}
+.brush {
+  fill: var(--mantine-color-blue-filled);
+  fill-opacity: 0.2;
+  pointer-events: none;
+}
+.tip {
+  position: absolute;
+  z-index: 2;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .tip {
+    max-width: 300px;
+    white-space: normal;
+  }
+}

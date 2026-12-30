@@ -274,8 +274,8 @@ export function buildView(source: DoneSource, query: Query, now: number, maxBars
   return { interval, counts: { main: count(pools.main), sub: count(pools.sub) }, rows, buckets, allTime: pools[mode].length };
 }
 
-const dateText = (ms: number): string => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
-const clockText = (ms: number): string => `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, "0")}`;
+export const dateText = (ms: number): string => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
+export const clockText = (ms: number): string => `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, "0")}`;
 
 // 起訖的字。整天只寫日期。
 export function spanText(from: number, to: number): string {

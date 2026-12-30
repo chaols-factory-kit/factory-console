@@ -129,6 +129,15 @@ describe("findScroller（R2.2、R2.4）", () => {
     expect(findScroller(leaf, -1, root)).toBe("pager");
     expect(findScroller(leaf, 1, root)).toBe("pager");
   });
+  it("帶 data-swipe-off 的區塊裡面回 blocked，兩個方向都是", () => {
+    const pane = box("div", 300, 300, 0);
+    const chart = box("div", 300, 300, 0, pane);
+    chart.setAttribute("data-swipe-off", "");
+    const leaf = box("span", 10, 10, 0, chart);
+    expect(findScroller(leaf, -1, pane)).toBe("blocked");
+    expect(findScroller(leaf, 1, pane)).toBe("blocked");
+    expect(findScroller(chart, -1, pane)).toBe("blocked");
+  });
   it("沒有橫向區塊回 pager", () => {
     const pane = box("div", 300, 300, 0);
     expect(findScroller(box("p", 10, 10, 0, pane), -1, pane)).toBe("pager");
