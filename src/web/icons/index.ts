@@ -12,6 +12,7 @@ import {
   IconArrowUp,
   IconBan,
   IconBell,
+  IconBinoculars,
   IconBolt,
   IconBrandGithub,
   IconBug,
@@ -39,6 +40,7 @@ import {
   IconGitFork,
   IconHelpCircle,
   IconHourglass,
+  IconInfinity,
   IconInfoCircle,
   IconLayoutBottombarCollapse,
   IconLayoutBottombarExpand,
@@ -47,7 +49,9 @@ import {
   IconList,
   IconLoader2,
   IconMessagePlus,
+  IconMessageQuestion,
   IconMoon,
+  IconNews,
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerPlayFilled,
@@ -56,14 +60,15 @@ import {
   IconPlayerTrackNext,
   IconPlus,
   IconRefresh,
-  IconRepeat,
   IconRoute,
   IconSearch,
   IconSettings,
   IconSignRight,
+  IconSitemap,
   IconSparkles,
   IconStack2,
   IconSun,
+  IconTagOff,
   IconTool,
   IconTrash,
   IconTypography,
@@ -106,7 +111,7 @@ export const Warn = IconAlertCircle;
 
 export const SeverityMajor = IconAlertTriangleFilled;
 export const SeverityImportant = IconAlertTriangle;
-export const SeverityUnrated = IconHelpCircle;
+export const SeverityUnrated = IconTagOff;
 // 等級標籤（specs/triage-tags）：一般、留意、重要、重大。重要與重大沿用上面兩個。
 export const SeverityNormal = IconCircle;
 export const SeverityNotice = IconEye;
@@ -129,7 +134,7 @@ export const Info = IconInfoCircle;
 export const TabLine = IconLayoutDashboard;
 export const TabWaiting = IconUser;
 export const TabDone = IconCheck;
-export const TabSpecs = IconFileText;
+export const TabSpecs = IconNews;
 export const TabMore = IconDots;
 
 export const BellIcon = IconBell;
@@ -149,7 +154,7 @@ export const Action = IconBolt;
 export const ActionDispatch = IconPlayerPlay;
 export const ActionNewTask = IconPlus;
 // 啟動外迴圈。
-export const ActionOuterStart = IconRepeat;
+export const ActionOuterStart = IconInfinity;
 
 export const Refresh = IconRefresh;
 // 工人失敗那一格的「重新派工」。
@@ -168,7 +173,7 @@ export const External = IconExternalLink;
 export const GitHub = IconBrandGithub;
 export const GoBack = IconArrowBackUp;
 // 產線圖卡片右上角：標出這一筆的家族。
-export const Family = IconGitFork;
+export const Family = IconSitemap;
 export const Parent = IconArrowUp;
 export const Child = IconArrowDown;
 
@@ -222,13 +227,13 @@ export const BoxIcon: Record<Box, typeof IconFlag> = {
   驗證: IconVideo,
   上線: IconUpload,
   監控: IconActivity,
-  待補充: IconInfoCircle,
+  待補充: IconMessageQuestion,
   待裁決: IconSignRight,
   不處理: IconCircleOff,
   規格關卡: IconFlag,
   審查關卡: IconFlag,
   驗證關卡: IconFlag,
-  外迴圈: IconRefresh,
+  外迴圈: IconInfinity,
 };
 
 // 外迴圈進行站的五步：還沒做的那一步。做完的沿用 Done。
@@ -236,7 +241,7 @@ export const StepTodo = IconCircle;
 
 // 外迴圈六站各自的圖示。
 export const OuterStationIcon: Record<OuterStation, typeof IconFlag> = {
-  找問題: IconSearch,
+  找問題: IconBinoculars,
   查原因: IconZoomQuestion,
   分層級: IconStack2,
   開任務: IconPlus,
