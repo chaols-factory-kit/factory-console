@@ -3,7 +3,7 @@
   "issue": 3411,
   "language": "zh-TW",
   "created_at": "2026-12-30T12:10:41Z",
-  "phase": "design-generated",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -14,11 +14,11 @@
       "approved": true
     },
     "tasks": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true
     }
   },
-  "updated_at": "2026-12-30T12:17:20Z",
+  "updated_at": "2026-12-30T12:18:04Z",
   "preapproved": {
     "setting": "這一筆的fac-gate-general。派工替廠主過的：design、tasks、review",
     "at": "2026-12-30T12:14:16Z"
