@@ -2578,6 +2578,25 @@ for (const name of ADDRESS_SCENARIOS) {
   else need(written.every((v) => typeof v === "string" && v.startsWith("192.0.2.")), `seed/${rel}：只能用文件保留位址 192.0.2.x`);
 }
 
+// machine-address 2.1（specs/machine-address design 第 6 節 B2）：兩台輔機的設定情境，?seed-factory=helpers-two 讀它。
+{
+  const rel = "factory/factory-helpers-two.json";
+  let doc;
+  try {
+    doc = readJson(rel);
+  } catch {
+    need(false, `seed/${rel} 讀不到或不是合法的 JSON`);
+  }
+  if (doc !== undefined) {
+    const machines = Array.isArray(doc?.dispatch?.machines) ? doc.dispatch.machines : [];
+    need(machines.length === 2, `seed/${rel} 要登記兩台輔機`);
+    need(
+      machines.every((m) => [m?.name, m?.ssh].every((v) => typeof v === "string" && v.startsWith("zz-"))),
+      `seed/${rel} 的名稱與 ssh 要用 zz- 開頭的合成字`,
+    );
+  }
+}
+
 // page-opens 2.3（specs/page-opens design 6.2）：預覽的開頁次數與五條情境。
 {
   let doc;

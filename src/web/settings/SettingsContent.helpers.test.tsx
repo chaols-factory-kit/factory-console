@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
 // 設定頁的工人數每一台一格（specs/multi-machine design 第 6 節 Boundary 4）。
+// 標題「工人數」與每一台的位址（specs/machine-address design 第 6 節 B2）。
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventResult, GateSettings } from "../../shared/model.ts";
 import { cleanupTestRoots } from "../testRoots.ts";
 import { button, click, mount, settings, stubMatchMedia, text } from "./gateTestKit.tsx";
 import { SettingsContent } from "./SettingsContent.tsx";
+
+const flag = vi.hoisted(() => ({ showcase: false }));
+vi.mock("../showcase/flag.ts", () => ({
+  get SHOWCASE() {
+    return flag.showcase;
+  },
+}));
+
+const ADDRESSES = { main: "192.0.2.10", h0: "192.0.2.20", h1: "192.0.2.30" };
+const reply = (addresses: Record<string, string | null> = ADDRESSES) =>
+  vi.fn(async (_url: string) => new Response(JSON.stringify({ addresses })));
 
 beforeAll(() => {
   stubMatchMedia();
@@ -15,9 +29,14 @@ beforeAll(() => {
     disconnect(): void {}
   };
 });
+beforeEach(() => {
+  vi.stubGlobal("fetch", reply());
+});
 afterEach(() => {
   expect(cleanupTestRoots()).toBe(0);
   document.body.innerHTML = "";
+  flag.showcase = false;
+  vi.unstubAllGlobals();
 });
 
 const one = (slots = 4): GateSettings => settings({ parallel: 4, helpers: [{ label: "輔機", slots }] });
@@ -36,7 +55,13 @@ const input = (label: string): HTMLInputElement => document.querySelector<HTMLIn
 const zoneOf = (label: string): HTMLElement => input(label).closest<HTMLElement>("[data-workers]")!;
 const buttonIn = (label: string, name: string): HTMLButtonElement | undefined =>
   [...zoneOf(label).querySelectorAll("button")].find((b) => b.textContent === name);
-const labels = (): (string | null)[] => [...document.querySelectorAll("[data-workers] label")].map((l) => l.textContent);
+// 每一列左邊：名稱，與下一行的位址。沒有位址那一行是 undefined。
+const rows = (): [string, string | undefined][] =>
+  [...document.querySelectorAll("[data-workers] label")].map((l) => {
+    const address = l.querySelector("[data-machine-address]")?.textContent ?? undefined;
+    return [(l.textContent ?? "").slice(0, (l.textContent ?? "").length - (address?.length ?? 0)), address];
+  });
+const titles = (): (string | null)[] => [...document.querySelectorAll(".settings-title")].map((t) => t.textContent);
 async function type(label: string, v: string): Promise<void> {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(label), v);
@@ -50,24 +75,90 @@ const blur = (label: string): Promise<void> =>
   });
 
 describe("設定頁的工人數：一台一格", () => {
-  it("沒有輔機：跟現在一樣一列「工人數」", async () => {
+  it("沒有輔機：跟現在一樣一列「工人數」，沒有標題，不叫位址介面", async () => {
+    const fetch = reply();
+    vi.stubGlobal("fetch", fetch);
     await render(settings({ parallel: 3, helpers: [] }));
-    expect(labels()).toEqual(["工人數"]);
+    expect(rows()).toEqual([["工人數", undefined]]);
+    expect(titles()).toEqual(["決定模式"]);
     expect(text()).not.toContain("主機");
     expect(text()).not.toContain("不派工");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("一台輔機：兩列，主機在上，各自是已存的值", async () => {
+  it("一台輔機：標題「工人數」，兩列寫名稱與位址，主機在上，各自是已存的值", async () => {
     await render(one(2));
-    expect(labels()).toEqual(["主機的工人數", "輔機的工人數"]);
+    expect(titles()).toEqual(["工人數", "決定模式"]);
+    expect(rows()).toEqual([["主機", "192.0.2.10"], ["輔機", "192.0.2.20"]]);
     expect(input("主機的工人數").value).toBe("4");
     expect(input("輔機的工人數").value).toBe("2");
     expect(button("儲存")).toBeUndefined();
   });
 
-  it("兩台輔機：三列，照 label", async () => {
+  it("兩台輔機：三列，照 label，各帶自己的位址", async () => {
     await render(two());
-    expect(labels()).toEqual(["主機的工人數", "輔機 A的工人數", "輔機 B的工人數"]);
+    expect(rows()).toEqual([["主機", "192.0.2.10"], ["輔機 A", "192.0.2.20"], ["輔機 B", "192.0.2.30"]]);
+  });
+
+  it("「工人數」標題跟「決定模式」同一個樣式，在第一列上面，沒有問號", async () => {
+    await render(one());
+    const [mine, decide] = [...document.querySelectorAll(".settings-title")];
+    expect(mine!.tagName).toBe(decide!.tagName);
+    expect(mine!.parentElement!.className).toBe(decide!.parentElement!.className);
+    const first = document.querySelector("[data-workers]")!;
+    expect(mine!.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mine!.parentElement!.querySelector("button")).toBeNull();
+  });
+
+  it.each([
+    ["主機", { main: null, h0: "192.0.2.20" }, ["位址讀取失敗", "192.0.2.20"], "主機的工人數", { parallel: 5, sha: "sha1" }],
+    ["輔機", { main: "192.0.2.10", h0: null }, ["192.0.2.10", "位址讀取失敗"], "輔機的工人數", { machine: { index: 0, slots: 5 }, sha: "sha1" }],
+  ])("%s的位址讀不到：寫「位址讀取失敗」，那一台照樣能改、能存", async (_who, addresses, lines, label, body) => {
+    vi.stubGlobal("fetch", reply(addresses));
+    const save = vi.fn(async (_b: unknown) => ({ ok: true }) as EventResult);
+    await render(one(), save);
+    expect(rows().map(([, a]) => a)).toEqual(lines);
+    await type(label, "5");
+    await click(buttonIn(label, "儲存"));
+    expect(save).toHaveBeenCalledWith(body);
+  });
+
+  it("位址還沒讀到：第二行空著", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    await render(one());
+    expect(rows()).toEqual([["主機", ""], ["輔機", ""]]);
+  });
+
+  it("存完重讀設定，位址介面只被叫 1 次", async () => {
+    const fetch = reply();
+    vi.stubGlobal("fetch", fetch);
+    await render(one());
+    await type("主機的工人數", "5");
+    await click(buttonIn("主機的工人數", "儲存"));
+    await type("輔機的工人數", "5");
+    await click(buttonIn("輔機的工人數", "儲存"));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[0]).toBe("/api/machines/addresses");
+  });
+
+  it("展示版：有標題與名稱，沒有位址那一行，不叫位址介面", async () => {
+    flag.showcase = true;
+    const fetch = reply();
+    vi.stubGlobal("fetch", fetch);
+    await render(one());
+    expect(titles()).toEqual(["工人數", "決定模式"]);
+    expect(rows()).toEqual([["主機", undefined], ["輔機", undefined]]);
+    expect(text()).not.toContain("位址讀取失敗");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("設定列的兩行照原稿 mock.html 的 B：名稱行高 20px、隔 2px、位址 13px", () => {
+    const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
+    const rule = (selector: RegExp): string => selector.exec(css)?.[1] ?? "";
+    const pair = rule(/\.settings-row-label > span\s*\{([^}]*)\}/);
+    expect(pair).toMatch(/line-height: 20px;/);
+    expect(pair).toMatch(/gap: 2px;/);
+    expect(rule(/\.settings-row-label \[data-machine-address\]\s*\{([^}]*)\}/)).toMatch(/font-size: 13px;/);
   });
 
   it("存輔機那一格只送那一台，另一格的草稿留著", async () => {
