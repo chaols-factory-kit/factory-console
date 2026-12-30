@@ -164,6 +164,25 @@ describe("預覽的帳本 seed/factory-log.md", () => {
     ).toBe(true);
   });
 
+  // 篩選要用的幾列。規則見 specs/outer-loop-filters/design.md 第 6 節 B1。排在前 20 筆之後，原本的前 20 筆才不會變。
+  it("影響哪一站寫「七站」「全部」「驗證站」「對話」的各一列，排在前 20 筆之後", () => {
+    for (const stations of ["七站", "全部", "驗證站", "對話"]) {
+      const rows = changes.filter((e) => e.stations === stations);
+      expect(rows, stations).toHaveLength(1);
+      expect(got.indexOf(rows[0]!), stations).toBeGreaterThanOrEqual(20);
+    }
+  });
+
+  it("有一列只有內容含某個英文詞（大小寫混寫）、標題不含，排在前 20 筆之後", () => {
+    const has = (s: string | null) => (s ?? "").toLowerCase().includes("webkit");
+    const hit = got.filter((e) => has(JSON.stringify(e)));
+    expect(hit).toHaveLength(1);
+    const row = changes.find((e) => e === hit[0])!;
+    expect(has(row.title)).toBe(false);
+    expect(row.what).toContain("WebKit");
+    expect(got.indexOf(row)).toBeGreaterThanOrEqual(20);
+  });
+
   it("有 \\| 與像網頁標籤的字", () => {
     expect(text).toContain("\\|");
     const words = changes.flatMap((e) => [e.title, e.why, e.what, e.quote]).join("\n");
