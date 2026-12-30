@@ -64,7 +64,7 @@ export function movingInputOf(
   };
 }
 
-const TONE = { moving: "blue", owner: "yellow", unreadable: "red" } as const;
+const TONE = { moving: "blue", owner: "violet", unreadable: "red" } as const;
 
 // 一次只寫一列。誰、做什麼、絕對起點時間、已多久。
 export function MovingNowView({ moving, now }: { moving: Moving; now: string }): ReactNode {

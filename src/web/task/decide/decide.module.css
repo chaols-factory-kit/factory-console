@@ -9,7 +9,7 @@
 .title {
   margin: 8px 0 0;
   padding-left: 12px;
-  border-left: 4px solid var(--mantine-color-yellow-5);
+  border-left: 4px solid var(--wait-accent);
   font-size: 1.4rem;
   font-weight: 700;
   overflow-wrap: anywhere;
