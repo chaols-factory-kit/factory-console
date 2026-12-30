@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>已完成頁的時段</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#1a1b1e;--dim:#667079;--line:#e3e6ea;--soft:#f5f6f8;--hover:#f8f9fa;--start:#257de0;--end:#008a17;--link:#1971c2;--warn:#b34700;--sel:#eaf2fc}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]){color-scheme:dark;--bg:#1a1b1e;--fg:#e9ecef;--dim:#9aa2ab;--line:#34363c;--soft:#25262b;--hover:#212226;--start:#338ced;--end:#0aac23;--link:#74c0fc;--warn:#ffa94d;--sel:#22324a}
+}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1a1b1e;--fg:#e9ecef;--dim:#9aa2ab;--line:#34363c;--soft:#25262b;--hover:#212226;--start:#338ced;--end:#0aac23;--link:#74c0fc;--warn:#ffa94d;--sel:#22324a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif}
+main{max-width:1280px;margin:auto;padding:24px 20px 48px}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 16px}
+button,input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;height:36px;padding:0 12px}
+button{cursor:pointer}
+button:hover{background:var(--hover)}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.card{border:1px solid var(--line);border-radius:12px;margin-bottom:20px}
+.chart{padding:16px 20px 12px}
+.key{width:10px;height:10px;border-radius:3px;display:inline-block}
+.seg{margin-left:auto;display:flex}
+.seg button{border-radius:0;margin-left:-1px}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+.seg [aria-pressed=true],.tog[aria-pressed=true]{background:var(--sel);border-color:var(--link);position:relative}
+.plot{position:relative;margin-top:12px}
+svg{display:block;width:100%;height:190px}
+svg text{fill:var(--dim);font-size:12px}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover,.hit:focus-visible{fill:var(--fg);fill-opacity:.05;outline:none}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0003;padding:8px 12px;font-size:13px;white-space:nowrap;top:0}
+.cfoot{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--dim);font-size:13px;margin-top:6px}
+summary{cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bar input{flex:0 1 320px;min-width:0}
+.list{overflow:hidden}
+.day{background:var(--soft);padding:8px 16px;font-weight:600;font-size:14px;color:var(--dim);border-top:1px solid var(--line)}
+.day:first-child{border-top:0}
+.row{display:grid;grid-template-columns:20px 44px 56px minmax(0,1fr) 40px 84px 76px 84px 72px;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line)}
+.row.has{cursor:pointer}
+.row:hover{background:var(--hover)}
+.ar{background:none;border:0;padding:0;height:20px;width:20px;display:grid;place-items:center}
+.ar svg{width:14px;height:14px;transition:transform .15s}
+.ar[aria-expanded=true] svg{transform:rotate(90deg)}
+.ti{font-weight:600;overflow-wrap:anywhere}
+.dimt{color:var(--dim);font-size:14px}
+.bk{color:var(--warn);font-size:14px}
+.tag{font-size:12px;border:1px solid currentColor;border-radius:5px;padding:0 6px;margin-left:8px;font-weight:600;white-space:nowrap}
+.tag.hi{color:var(--warn)}
+.no .ti{color:var(--dim)}
+.no .tag.x{color:var(--dim)}
+.kid{background:var(--soft)}
+.kid .ti{font-weight:400}
+.empty{padding:32px;text-align:center;color:var(--dim)}
+.pager{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:16px}
+.pager b{min-width:150px;text-align:center}
+.meta{display:contents}
+@media(max-width:700px){
+  main{padding:16px 12px 40px}
+  .chart{padding:14px 12px 10px}
+  .seg{margin-left:0;width:100%}
+  .seg button{flex:1}
+  button,input,select{height:44px}
+  .bar input{flex:1 0 100%}
+  .bar select{flex:1 1 40%}
+  .bar button{flex:1 1 40%}
+  .row{display:block;position:relative;padding:12px 12px 12px 36px}
+  .ar{position:absolute;left:8px;top:13px}
+  .row>.num{display:none}
+  .meta{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px}
+  .meta>*:empty{display:none}
+  .meta .mn{display:inline!important}
+  .ar{height:24px}
+}
+.mn{display:none}
+@media(max-width:700px){
+  .tip{white-space:normal;max-width:300px}
+}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start}
+.big{font-size:20px;font-weight:600}
+.big b{font-size:34px;line-height:1.1;margin:0 2px}
+.bar{margin-bottom:16px}
+.hit{outline:none}
+@media(min-width:1240px){
+  .bar input{flex:1 1 200px}
+}
+#zoom button{height:32px}
+.plot svg{touch-action:pan-y;cursor:crosshair;user-select:none}
+.hit{cursor:crosshair}
+.brush{fill:var(--link);fill-opacity:.2;pointer-events:none}
+@media(max-width:700px){
+  #w{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #w button{border-radius:8px;margin:0;padding:0}
+  #zoom button{height:44px}
+}
+.lead{font-size:15px;color:var(--dim);font-weight:400;margin-bottom:6px}
+.two{display:flex;flex-wrap:wrap;gap:10px}
+.two button{height:auto;padding:6px 16px;font-size:16px;font-weight:600}
+.two b{font-size:28px}
+.two [aria-pressed=true]{background:var(--sel);border-color:var(--link)}
+.two .key{background:var(--end);margin-right:8px}
+.two [data-k=s] .key{background:var(--start)}
+.of{font-weight:400;font-size:13px;color:var(--dim);margin-top:1px}
+@media(max-width:700px){
+  .top>div:first-child{width:100%}
+  .two{flex-wrap:nowrap}
+  .two button{flex:1;padding:6px 8px;white-space:nowrap}
+}
+.row.fl{background:var(--sel)}
+.tip{z-index:2}
+/* 這一次改的：時段自己一列，旁邊是實際的起訖 */
+.when{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;position:relative}
+.bar{margin-bottom:8px}
+.when .seg{margin-left:0}
+#rg{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#rg svg{width:16px;height:16px;flex:none}
+#rg.on{background:var(--sel);border-color:var(--link)}
+#pn{position:absolute;top:44px;left:0;z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0003;padding:16px;width:min(420px,100%)}
+#pn[hidden]{display:none}
+#pn .f{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px;align-items:center;margin-bottom:10px}
+#pn .f input[type=datetime-local]{width:100%;min-width:0}
+#pn .ck{display:flex;align-items:center;gap:8px;margin:0 0 12px calc(3em + 8px);cursor:pointer}
+#pn .ck input{width:18px;height:18px}
+#pn .qk{display:flex;gap:8px;align-items:center;color:var(--dim);font-size:14px;margin-bottom:14px}
+#pn .qk button{color:var(--fg);height:32px}
+#pn .ft{display:flex;justify-content:flex-end;gap:8px;align-items:center}
+#pn .er{margin-right:auto;color:var(--warn);font-size:14px}
+#pn .ok{background:var(--link);border-color:var(--link);color:var(--bg);font-weight:600}
+@media(max-width:700px){
+  .when .seg{width:100%}
+  #rg{width:100%;justify-content:center}
+  #pn{position:static;width:100%;box-shadow:none}
+  #pn .qk button{height:44px;flex:1}
+  #pn .ft button{flex:1}#pn .ft{flex-wrap:wrap}#pn .er{flex:1 0 100%}
+}
+</style></head><body><main><h1>已完成</h1>
+<div class="bar"><input id="q" type="search" placeholder="搜尋標題、編號（含子任務）" aria-label="搜尋標題、編號（含子任務）"><select id="k" aria-label="類型"><option value="">類型：全部</option><option value="feature">功能</option><option value="bug">修錯</option><option value="copy">文案</option><option value="chore">雜務</option></select><select id="v" aria-label="等級"><option value="">等級：全部</option><option value="major">重大</option><option value="important">重要</option><option value="notice">留意</option><option value="normal">一般</option></select><button class="tog" id="fb" aria-pressed="false">退回過</button><button class="tog" id="fn" aria-pressed="false">不做</button></div>
+<div class="when"><div class="seg" id="w" role="group" aria-label="時段"></div><button id="rg" aria-expanded="false" aria-controls="pn"></button><div id="pn" role="group" aria-label="自訂時段" hidden></div></div>
+<section class="card chart" aria-label="結束的任務"><div class="top"><div><div class="big" id="big" aria-live="polite"></div></div><div id="zoom"></div></div><div class="plot" id="plot"></div><div class="cfoot" id="hint"></div></section>
+<section class="card list" id="list" aria-label="任務"></section><div class="pager" id="more"></div></main>
+<script src="../done-page/data.js"></script>
+<script>
+const $=i=>document.getElementById(i),GH="https://github.com/chaols-factory-kit/factory-console/";
+const K={feature:"功能",bug:"修錯",copy:"文案",chore:"雜務"},SV={major:"重大",important:"重要"},WK="日一二三四五六";
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const DAY=864e5,dn=s=>Math.floor((Date.parse(s)+288e5)/DAY),dt=n=>new Date(n*DAY),md=n=>`${dt(n).getUTCMonth()+1}/${dt(n).getUTCDate()}`,lab=n=>`${dt(n).getUTCMonth()+1} 月 ${dt(n).getUTCDate()} 日（${WK[dt(n).getUTCDay()]}）`,mon=n=>n-(dt(n).getUTCDay()+6)%7;
+const CUT=Date.parse("2026-12-30T13:47:23Z");for(const y of D)for(const x of [y,...y.ch])if(x.c&&Date.parse(x.c)>CUT)x.c=null;
+for(const x of D){x.sd=x.s?dn(x.s):null;x.cd=x.c?dn(x.c):null;x.back=x.b+x.ch.reduce((a,c)=>a+c.b,0);x.prs=[...new Set([...x.p,...x.ch.flatMap(c=>c.p)])].sort((a,b)=>a-b)}
+const T=s=>Date.parse(s),Z=288e5,H1=36e5,NOW=CUT,d0=Math.floor((NOW+Z)/DAY),at=d=>d*DAY-Z,MIN=Math.min(...D.filter(x=>x.c).map(x=>T(x.c))),open=new Set();
+const p2=n=>String(n).padStart(2,"0"),hm=ms=>{const d=new Date(ms+Z);return`${d.getUTCHours()}:${p2(d.getUTCMinutes())}`},dd=ms=>md(Math.floor((ms+Z)/DAY));
+const R=[["1 小時",1],["3 小時",3],["8 小時",8],["24 小時",24],["48 小時",48],["7 天",168],["30 天",720]].map(([l,h])=>[l,"最近 "+l,NOW-h*H1,NOW]).concat([["全部","全部時間",at(Math.floor((MIN+Z)/DAY)),NOW]]);
+const SUB=D.flatMap(p=>p.ch.map(c=>Object.assign(c,{par:p,k:c.k||p.k,back:c.b,ch:[],cd:c.c?dn(c.c):null})));
+let ri=3,cus=null,zoom=null,cap=100,mode="m";
+const base=()=>cus||{a:R[ri][2],b:R[ri][3]},rng=()=>zoom||base(),pressed=i=>$(i).getAttribute("aria-pressed")==="true";
+const span=(a,b)=>{const same=Math.floor((a+Z)/DAY)===Math.floor((b-1+Z)/DAY),whole=(a+Z)%DAY===0&&(b+Z)%DAY===0;return whole?(same?dd(a):`${dd(a)} – ${dd(b-1)}`):same?`${dd(a)} ${hm(a)} – ${hm(b)}`:`${dd(a)} ${hm(a)} – ${dd(b)} ${hm(b)}`};
+const rowS=x=>`<div class="row${x.no?" no":""}" data-n="${x.n}"><span class="num"></span><span class="num dimt">${hm(T(x.c))}</span><a class="num" href="${GH}issues/${x.n}">#${x.n}</a><div class="ti">${esc(x.t)}${x.no?`<span class="tag x">不做</span>`:""}<div class="of">屬於 <a href="${GH}issues/${x.par.n}">#${x.par.n}</a> ${esc(x.par.t)}${x.par.c?"":"（還在做）"}</div></div><div class="meta"><span class="mn dimt">${hm(T(x.c))}</span><a class="mn" href="${GH}issues/${x.n}">#${x.n}</a><span class="dimt">${K[x.k]||""}</span><span></span><span class="bk">${x.b?`退回 ${x.b} 次`:""}</span><span class="dimt">${prt(x.p)}</span><span></span></div></div>`;
+function match(){const q=$("q").value.trim().toLowerCase().replace(/^#/,""),k=$("k").value,v=$("v").value,fb=pressed("fb"),fn=pressed("fn"),hit=t=>t.t.toLowerCase().includes(q)||String(t.n).includes(q);return{q,hit,ok:x=>(!q||hit(x)||x.ch.some(hit)||(x.par&&hit(x.par)))&&(!k||x.k===k)&&(!v||x.v===v)&&(!fb||x.back)&&(!fn||x.no)}}
+const prt=p=>p.map(n=>`<a href="${GH}pull/${n}">PR #${n}</a>`).join(" ");
+function row(x,kid,cd){const bk=kid?x.b:x.back,ps=x.p,has=!kid&&x.ch.length>0,o=open.has(x.n);return`<div class="row${kid?" kid":""}${has?" has":""}${x.no?" no":""}" data-n="${x.n}">${has?`<button class="ar" aria-expanded="${o}" aria-label="子任務"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 2l5 5-5 5"/></svg></button>`:`<span class="num"></span>`}<span class="num dimt">${hm(T(x.c||x.s||NOW))}</span><a class="num" href="${GH}issues/${x.n}">#${x.n}</a><div class="ti">${esc(x.t)}${SV[x.v]&&!kid?`<span class="tag hi">${SV[x.v]}</span>`:""}${x.no?`<span class="tag x">不做</span>`:""}</div><div class="meta"><span class="mn dimt">${x.c?hm(T(x.c)):""}</span><a class="mn" href="${GH}issues/${x.n}">#${x.n}</a><span class="dimt">${kid?"":K[x.k]||""}</span><span class="dimt">${has?x.ch.length+" 筆子任務":""}</span><span class="bk">${bk?`退回 ${bk} 次`:""}</span><span class="dimt">${prt(ps)}</span><span class="dimt">${!kid&&x.log?`<a href="#log">更新日誌</a>`:""}</span></div></div>`}
+
+function render(){const {a,b}=rng(),m=match(),inn=s=>s&&T(s)>=a&&T(s)<b+(b===NOW?1:0),pools={m:D.filter(m.ok),s:SUB.filter(m.ok)},got=k=>pools[k].filter(x=>inn(x.c)),cnt=k=>got(k).filter(x=>!x.no).length,pool=pools[mode],rows=got(mode).sort((x,y)=>T(y.c)-T(x.c));
+$("w").innerHTML=R.map((o,i)=>`<button data-i="${i}" aria-pressed="${!zoom&&!cus&&i===ri}">${o[0]}</button>`).join("");
+$("w").querySelectorAll("button").forEach(e=>e.onclick=()=>{ri=+e.dataset.i;zoom=cus=null;$("pn").hidden=true;cap=100;render();$("w").children[ri].focus()});
+$("big").innerHTML=`<div class="lead">${zoom||cus?cusT(a,b)+" ":R[ri][1]}完成</div><div class="two" role="group" aria-label="看哪一種">${[["m","主任務"],["s","子任務"]].map(([k,l])=>`<button data-k="${k}" aria-pressed="${mode===k}"><i class="key"></i>${l} <b>${cnt(k)}</b> 筆</button>`).join("")}</div>`;
+$("big").querySelectorAll("button").forEach(e=>e.onclick=()=>{mode=e.dataset.k;cap=100;render();$("big").querySelector(`[data-k="${mode}"]`).focus()});
+$("zoom").innerHTML=zoom?`<button>回到${cus?"自訂的時段":R[ri][1]}</button>`:"";if(zoom)$("zoom").firstChild.onclick=()=>{zoom=null;render()};
+$("rg").innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16"/></svg>${cusT(a,b)}`;$("rg").className=zoom||cus?"on":"";$("rg").setAttribute("aria-expanded",!$("pn").hidden);$("rg").setAttribute("aria-label","自訂時段，現在是 "+cusT(a,b));
+plot(a,b,rows);list(rows,m,pool)}
+const cusT=(a,b)=>`${dd(a)} ${hm(a)} → ${b===NOW?"現在":Math.floor((a+Z)/DAY)===Math.floor((b+Z)/DAY)?hm(b):dd(b)+" "+hm(b)}`;
+const iso=t=>new Date(t+Z).toISOString().slice(0,16),un=v=>Date.parse(v+":00Z")-Z;
+function panel(){const {a,b}=rng();$("pn").innerHTML=`<label class="f"><span>開始</span><input type="datetime-local" id="fa" max="${iso(NOW)}" value="${iso(a)}"></label><label class="f"><span>結束</span><input type="datetime-local" id="fz" max="${iso(NOW)}" value="${iso(b)}"></label><label class="ck"><input type="checkbox" id="fn2"${b===NOW?" checked":""}>到現在</label><div class="qk">快速填入<button data-q="t">今天</button><button data-q="y">昨天</button></div><div class="ft"><span class="er" role="alert"></span><button id="no">取消</button><button class="ok" id="ok">套用</button></div>`;
+const ck=()=>{$("fz").disabled=$("fn2").checked;const A=un($("fa").value),B=$("fn2").checked?NOW:un($("fz").value),e=isNaN(A)||isNaN(B)?"日期時間沒填完":A>=B?"開始要早於結束":B>NOW?"結束不能晚於現在":"";$("pn").querySelector(".er").textContent=e;$("ok").disabled=!!e;return{a:A,b:B}};
+["fa","fz","fn2"].forEach(i=>$(i).oninput=ck);$("pn").querySelectorAll("[data-q]").forEach(e=>e.onclick=()=>{const y=e.dataset.q==="y";$("fa").value=iso(at(d0-(y?1:0)));$("fz").value=iso(y?at(d0):NOW);$("fn2").checked=!y;ck()});
+const shut=()=>{$("pn").hidden=true;$("rg").setAttribute("aria-expanded","false");$("rg").focus()};$("no").onclick=shut;$("ok").onclick=()=>{cus=ck();zoom=null;cap=100;shut();render()};$("pn").onkeydown=e=>{if(e.key==="Escape")shut()};ck()}
+$("rg").onclick=()=>{const h=$("pn").hidden;$("pn").hidden=!h;$("rg").setAttribute("aria-expanded",h);if(h){$("pn").style.left=innerWidth>700?$("rg").offsetLeft+"px":"";panel();$("fa").focus()}};
+function plot(a,b,rows){const W=$("plot").clientWidth,H=132,L=26,RP=8,top=8,base=H-24,M=6e4,want=W<500?16:32,st=[5*M,10*M,15*M,30*M,H1,2*H1,3*H1,6*H1,12*H1,DAY,7*DAY].find(s=>(b-a)/s<=want)||7*DAY,off=st===7*DAY?4*DAY:0,fl=v=>Math.floor((v+Z-off)/st)*st-Z+off,B=[];
+for(let v=fl(a);v<b;v+=st)B.push({a:Math.max(a,v),b:Math.min(b,v+st),l:v,n:0,no:0});const f0=fl(a);for(const x of rows){const c=B[Math.min(B.length-1,Math.floor((T(x.c)-f0)/st))];c.n++;if(x.no)c.no++}
+const mx=Math.max(1,...B.map(c=>c.n)),g0=[1,2,5,10,20,50,100,200].find(s=>mx/s<=3)||500,tp=Math.ceil(mx/g0)*g0,y=v=>base-v/tp*(base-top),bw=(W-L-RP)/B.length,w=Math.max(2,Math.min(24,bw-2));let g="";
+for(let v=0;v<=tp;v+=g0)g+=`<line x1="${L}" x2="${W-RP}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-7}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+const days=st>=DAY,ev=Math.ceil((days?46:50)/bw);B.forEach((c,i)=>{const X=L+bw*i+bw/2,h=base-y(c.n),r=Math.min(4,w/2,h);if(c.n)g+=`<path fill="var(--${mode==="m"?"end":"start"})" d="M${X-w/2},${base}V${y(c.n)+r}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}V${base}z"/>`;if(i%ev===0&&X+18<W)g+=`<text x="${X}" y="${H-6}" text-anchor="middle">${days?dd(c.a):b-a>DAY&&hm(c.l)==="0:00"?dd(c.l):hm(c.l)}</text>`});
+B.forEach((c,i)=>g+=`<rect class="hit" data-i="${i}" tabindex="${c.n?0:-1}" role="button" aria-label="${span(c.a,c.b)}，${c.n} 筆，按下只看這一段" x="${L+bw*i}" y="${top}" width="${bw}" height="${base-top}"/>`);
+$("plot").innerHTML=`<svg style="height:${H}px" viewBox="0 0 ${W} ${H}">${g}<rect class="brush" y="${top}" height="${base-top}" hidden/></svg><div class="tip" hidden></div>`;
+const svg=$("plot").firstChild,tip=$("plot").querySelector(".tip"),br=svg.querySelector(".brush"),idx=e=>Math.max(0,Math.min(B.length-1,Math.floor((e.clientX-svg.getBoundingClientRect().left-L)/bw)));
+const show=(i,j)=>{const n=B.slice(i,j+1).reduce((s,c)=>s+c.n,0),nn=B.slice(i,j+1).reduce((s,c)=>s+c.no,0);tip.hidden=false;tip.innerHTML=`<b>${span(B[i].a,B[j].b)}</b><br>${n-nn} 筆完成${nn?`，${nn} 筆不做`:""}`;tip.style.top=H+"px";tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,L+bw*(i+j+1)/2-tip.offsetWidth/2))+"px"};
+const go=(i,j)=>{if(B.length<2||(i===0&&j===B.length-1)){render();return}zoom={a:B[i].a,b:B[j].b};cap=100;render()};let s0=null;
+svg.onpointerdown=e=>{if(e.button)return;s0=idx(e);svg.setPointerCapture(e.pointerId)};
+svg.onpointermove=e=>{const i=idx(e);if(s0===null){show(i,i);return}const p=Math.min(s0,i),q=Math.max(s0,i);br.removeAttribute("hidden");br.setAttribute("x",L+bw*p);br.setAttribute("width",bw*(q-p+1));show(p,q)};
+svg.onpointerup=e=>{if(s0===null)return;const i=idx(e),p=Math.min(s0,i),q=Math.max(s0,i);s0=null;go(p,q)};svg.onpointercancel=()=>{s0=null;br.setAttribute("hidden","");tip.hidden=true};svg.onpointerleave=()=>{if(s0===null)tip.hidden=true};
+svg.querySelectorAll(".hit").forEach(h=>{h.onfocus=()=>{if(h.matches(":focus-visible"))show(+h.dataset.i,+h.dataset.i)};h.onblur=()=>tip.hidden=true;h.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go(+h.dataset.i,+h.dataset.i)}}});
+$("hint").textContent="在圖上拖一段，或點一根長條，只看那一段。"}
+function list(rows,{q,hit},pool){let h="",d=null;for(const x of rows.slice(0,cap)){if(x.cd!==d){d=x.cd;h+=`<div class="day">${lab(d)}　${rows.filter(y=>y.cd===d).length} 筆${mode==="s"?"子任務":""}</div>`}h+=mode==="s"?rowS(x):row(x);const ks=mode==="s"?[]:q&&!hit(x)?x.ch.filter(hit):open.has(x.n)?x.ch:[];h+=ks.map(c=>row(c,true)).join("")}
+const all=pool.filter(x=>x.c).length;$("list").innerHTML=h||`<div class="empty">這段時間沒有符合的任務${all?`<br><br><button>全部時間有 ${all} 筆，看全部</button>`:""}</div>`;
+if(!h&&all)$("list").querySelector("button").onclick=()=>{ri=7;zoom=cus=null;render()};
+$("more").innerHTML=rows.length>cap?`<button>再列 100 筆（還有 ${rows.length-cap} 筆）</button>`:"";if(rows.length>cap)$("more").firstChild.onclick=()=>{cap+=100;render()};
+$("list").querySelectorAll(".has").forEach(r=>r.onclick=e=>{if(e.target.closest("a"))return;const n=+r.dataset.n;open.has(n)?open.delete(n):open.add(n);render();const z=$("list").querySelector(`[data-n="${n}"] .ar`);if(z)z.focus({preventScroll:true})})}
+["q","k","v"].forEach(i=>$(i).oninput=()=>{cap=100;render()});["fb","fn"].forEach(i=>$(i).onclick=()=>{$(i).setAttribute("aria-pressed",!pressed(i));cap=100;render()});
+let lw=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lw){lw=innerWidth;render()}});render();
+</script></body></html>

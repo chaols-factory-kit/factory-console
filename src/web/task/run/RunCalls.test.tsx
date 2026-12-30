@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { RunCall, RunRecord, RunSaid, RunStep } from "../../../shared/run-record.ts";
+import type { RunCall, RunGap, RunRecord, RunSaid, RunStep } from "../../../shared/run-record.ts";
 import { cleanupTestRoots, createTestRoot } from "../../testRoots.ts";
 import { RunCalls } from "./RunCalls.tsx";
 
@@ -317,6 +317,126 @@ describe("RunCalls 空與其他", () => {
     const h = await render([step([call()])], record({ alive: "running", outcome: null }));
     expect(h.textContent).not.toContain("工人最後說");
     expect(h.textContent).toContain("token 還在算");
+  });
+});
+
+describe("RunCalls 空檔時間", () => {
+  const cmds = (...names: string[]): RunCall[] => names.map((n) => call({ input: JSON.stringify({ command: n }) }));
+  const said = (after_calls: number, text: string): RunSaid => ({ at_ms: null, text, after_calls });
+  const prep = (after_calls: number, said_before = 0): RunGap => ({ kind: "prep", duration_ms: 12_000, after_calls, said_before });
+  const wait = (after_calls: number, said_before = 0): RunGap => ({ kind: "wait", duration_ms: 581_000, after_calls, said_before });
+  const times = { wait_ms: 1_320_000, action_ms: 960_000, prep_ms: 840_000 };
+  const TIMES = "等背景 22m · 動作 16m · 準備 14m";
+  // 清單每一列：動作寫目標，說的話寫「說:第一行」，空檔與轉圈寫整列的字。
+  const order = (h: HTMLElement): string[] =>
+    [...h.querySelectorAll(".run-call-list > li")].map((li) =>
+      li.hasAttribute("data-gap")
+        ? (li.textContent ?? "")
+        : `${li.classList.contains("run-said") ? "說:" : ""}${li.querySelector(".run-call-target")?.textContent ?? ""}`,
+    );
+  const running = (over: Partial<RunRecord> = {}): RunRecord => record({ alive: "running", outcome: null, summary: null, ...over });
+  const expand = async (steps: RunStep[], rec: RunRecord): Promise<HTMLElement> => {
+    const h = await render(steps, rec);
+    await click(button(h, "展開動作"));
+    return h;
+  };
+
+  it("空檔插在「工人說」下面；同一段兩種都有時等背景在前", async () => {
+    const h = await expand([step(cmds("a", "b"))], record({ said: [said(1, "停一下")], gaps: [wait(1, 1), prep(1, 1)] }));
+    expect(order(h)).toEqual(["a", "說:停一下", "等背景工作9m41s", "準備下一步12s", "b"]);
+  });
+
+  it("那一次沒有「工人說」也寫在原位", async () => {
+    const h = await expand([step(cmds("a", "b"))], record({ gaps: [wait(1)] }));
+    expect(order(h)).toEqual(["a", "等背景工作9m41s", "b"]);
+  });
+
+  it("空檔那一行不能點，沒有開始時間與費用", async () => {
+    const h = await expand([step(cmds("a", "b"), { cost_usd: 0.09 })], record({ gaps: [prep(1)] }));
+    const row = h.querySelector("li[data-gap]")!;
+    expect(row.querySelector("button")).toBeNull();
+    expect(row.querySelector(".run-call-time")).toBeNull();
+    expect(row.textContent).toBe("準備下一步12s");
+    expect(row.querySelector("[data-warn]")).toBeNull();
+    expect(row.classList.contains("run-call")).toBe(false);
+  });
+
+  it("篩選不是「全部」：沒有空檔；切回「全部」又有", async () => {
+    const calls = nCalls(13, (i) => (i === 3 ? { status: "failed" as const } : {}));
+    const h = await expand([step(calls)], record({ gaps: [prep(4)] }));
+    expect(h.querySelectorAll("li[data-gap]")).toHaveLength(1);
+    await click(button(h, /^失敗/));
+    expect(h.querySelectorAll("li[data-gap]")).toHaveLength(0);
+    await click(button(h, /^讀/));
+    expect(h.querySelectorAll("li[data-gap]")).toHaveLength(0);
+    await click(button(h, /^全部/));
+    expect(h.querySelectorAll("li[data-gap]")).toHaveLength(1);
+  });
+
+  it("「N 個動作」、篩選數量與要不要出現篩選，跟沒有空檔時一樣", async () => {
+    const steps = [step(nCalls(13, (i) => (i === 3 ? { status: "failed" as const } : {})))];
+    const plain = await expand(steps, record());
+    const expected = { chips: chips(plain), overview: plain.querySelector(".run-overview-line")?.textContent };
+    document.body.innerHTML = "";
+    const h = await expand(steps, record({ gaps: [prep(1), prep(2), wait(3)], times }));
+    expect(chips(h)).toEqual(expected.chips);
+    expect(h.querySelector(".run-overview-line")?.textContent).toBe(expected.overview);
+    expect(expected.overview).toContain("13 個動作");
+    document.body.innerHTML = "";
+    const twelve = await expand([step(nCalls(12))], record({ gaps: [prep(1), wait(3)] }));
+    expect(twelve.querySelector(".run-filter")).toBeNull();
+  });
+
+  it("總計在總覽下面，縮著與展開都有", async () => {
+    const h = await render([step(cmds("a"))], record({ times }));
+    const line = (): Element | null | undefined => h.querySelector(".run-overview-line")?.nextElementSibling;
+    expect(line()?.textContent).toBe(TIMES);
+    await click(button(h, "展開動作"));
+    expect(line()?.textContent).toBe(TIMES);
+    expect(h.querySelectorAll(".run-overview-line")).toHaveLength(1);
+  });
+
+  it("times 是 null：不寫總計", async () => {
+    const h = await render([step(cmds("a"))], record({ times: null }));
+    expect(h.textContent).not.toContain("準備 ");
+    expect(h.querySelector("[data-part=times]")).toBeNull();
+  });
+
+  it("展開：轉圈在清單最下面，不寫秒數", async () => {
+    const h = await expand([step(cmds("a", "b"))], running({ idle: "prep" }));
+    expect(order(h)).toEqual(["a", "b", "準備下一步"]);
+    const last = h.querySelector(".run-call-list > li:last-child")!;
+    expect(last.querySelector(".run-call-spin")).not.toBeNull();
+  });
+
+  it("縮著：轉圈在留著的那一列下面", async () => {
+    const h = await render([step(cmds("a", "b"))], running({ idle: "wait" }));
+    expect(order(h)).toEqual(["b", "等背景工作"]);
+    expect(h.querySelector(".run-call-list .run-call-spin")).not.toBeNull();
+  });
+
+  it("只有「工人說」、沒有動作：照樣寫轉圈", async () => {
+    const h = await render([], running({ said: [said(0, "停著")], idle: "wait" }));
+    expect(order(h)).toEqual(["等背景工作"]);
+  });
+
+  it("idle 是 null：不寫轉圈", async () => {
+    const h = await expand([step(cmds("a"))], running({ idle: null }));
+    expect(h.querySelectorAll("li[data-gap]")).toHaveLength(0);
+  });
+
+  it("篩選不是「全部」：沒有轉圈", async () => {
+    const calls = nCalls(13, (i) => (i === 3 ? { status: "failed" as const } : {}));
+    const h = await expand([step(calls)], running({ idle: "prep" }));
+    await click(button(h, /^失敗/));
+    expect(h.querySelectorAll("li[data-gap]")).toHaveLength(0);
+  });
+
+  it("沒有動作也沒有「工人說」：照舊只寫「工人起來了，還沒有動作」", async () => {
+    const h = await render([], running({ idle: "prep", times }));
+    expect(h.querySelector(".run-starting")?.textContent?.trim()).toBe("工人起來了，還沒有動作");
+    expect(h.querySelector("li[data-gap]")).toBeNull();
+    expect(h.querySelector("[data-part=times]")).toBeNull();
   });
 });
 
