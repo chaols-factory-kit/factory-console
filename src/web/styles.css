@@ -317,6 +317,12 @@
     justify-self: end;
   }
 }
+/* 1100 到 1200：右邊那一組有外迴圈 icon 時會放不下一行、頂端變高，收窄間距。 */
+@media (min-width: 1100px) and (max-width: 1199.98px) {
+  .top-bar .top-right {
+    column-gap: 0.375rem;
+  }
+}
 /* Console 字樣。字體由 @fontsource/space-grotesk 隨建置一起出，不連外部網址。 */
 .top-bar .wordmark {
   margin: 0;

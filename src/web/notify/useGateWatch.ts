@@ -3,7 +3,9 @@ import { arrivals, pendingGates, type PendingGate } from "../../shared/gate-noti
 import { type HandlingCtx, isParked, isQueueChecking, NO_HANDLING_CTX, taskHandling } from "../../shared/handling.ts";
 import type { Console, Task } from "../../shared/model.ts";
 import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
+import type { OuterStatus } from "../../shared/outer-loop.ts";
 import { parseSeedPollMs, parseSeedPollScript, POLL_INTERVAL_MS } from "../../shared/poll.ts";
+import { outerOf } from "../outer/OuterStatusContext.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { sendDesktop } from "./desktop.ts";
 import type { ToastBatch } from "./matchToast.ts";
@@ -32,6 +34,8 @@ export function useGateWatch(input: {
   handling?: HandlingCtx;
   // 載入的那一份清單還在等合併佇列。背景讀取的清單不知道這件事，這段時間用 homeTasks。
   queuePending?: boolean;
+  // 外迴圈的狀況交出去：每次讀取開始時叫它，讀完把 outer 或「讀不到」給它回的函式。
+  takeOuter?: () => (status: OuterStatus) => void;
 }): GateWatch {
   const { info, homeTasks } = input;
   const search = input.search ?? globalThis.location?.search ?? "";
@@ -47,6 +51,8 @@ export function useGateWatch(input: {
   const known = useRef<Set<string> | null>(null);
   const knownProblems = useRef<Set<string> | null>(null);
   const step = useRef(0);
+  const takeOuter = useRef(input.takeOuter);
+  takeOuter.current = input.takeOuter;
 
   useEffect(() => {
     if (SHOWCASE || !ready) return;
@@ -62,16 +68,27 @@ export function useGateWatch(input: {
       const mine = new AbortController();
       ctl = mine;
       step.current += 1;
+      const giveOuter = takeOuter.current?.();
       try {
         const seedQ = seed ? `?step=${step.current}${script === null ? "" : `&seed-script=${encodeURIComponent(script)}`}` : "";
         const res = await fetch(`/api/notify-watch${seedQ}`, { signal: mine.signal });
-        if (!res.ok) return;
+        if (!res.ok) {
+          giveOuter?.({ ok: false });
+          return;
+        }
         const body = (await res.json()) as Partial<NotifyWatchResponse> | null;
-        if (stopped || body === null || !Array.isArray(body.tasks)) return;
+        if (stopped) return;
+        if (body === null || !Array.isArray(body.tasks)) {
+          giveOuter?.({ ok: false });
+          return;
+        }
+        const outer = outerOf(body);
+        if (outer !== undefined) giveOuter?.(outer);
         setOwn(body.tasks);
         setReads((n) => n + 1);
       } catch {
-        // 讀取失敗：不通知，標題與提示照舊，下一輪再試。
+        // 讀取失敗：不通知，標題與提示照舊，下一輪再試。外迴圈的 icon 寫讀不到。
+        if (!stopped) giveOuter?.({ ok: false });
       } finally {
         if (ctl === mine) ctl = null;
         if (!stopped) schedule();

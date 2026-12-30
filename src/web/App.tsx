@@ -16,6 +16,7 @@ import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
 import { ScaffoldDiffPage } from "./scaffold/ScaffoldDiffPage.tsx";
 import { OuterLoopPage } from "./outer/OuterLoopPage.tsx";
 import { ToOuterLoop } from "./outer/ToOuterLoop.tsx";
+import { OuterStatusContext, useOuterStatus } from "./outer/OuterStatusContext.tsx";
 import { DonePage } from "./done/DonePage.tsx";
 import { GithubLinks } from "./mobile/GithubLinks.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
@@ -432,11 +433,14 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   // 待決定的通知。首頁用 usePoll 的輸出；其他頁（含手機）自己讀，不換掉頁面的 tasks。
   const handling = useHandlingCtx(pageTasks, relations);
   const reviewGate = useReviewGate(relations);
+  // 外迴圈的狀況：頁首 icon 用。定時的那一份跟著下面的通知讀取回來。
+  const outerStatus = useOuterStatus(ready?.info ?? null);
   const watch = useGateWatch({
     info: ready?.info ?? null,
     homeTasks: onHome ? (poll.tasks ?? ready?.tasks ?? null) : (ready?.tasks ?? null),
     handling,
     queuePending,
+    takeOuter: outerStatus.take,
   });
   // 手機泡泡的任務：會重讀的頁用 pageTasks（跟清單同一份），其他頁用背景讀取的 watch.tasks。
   // 都過 useQueuedLocal，送進佇列立刻反映。hook 不放在條件裡。
@@ -831,6 +835,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   };
   // 規格頁只知道任務編號，靠這份清單找那一筆的 PR。包在最外面，電腦、手機、抽屜都在裡面。
   return (
+    <OuterStatusContext.Provider value={outerStatus}>
     <DispatchHaltContext.Provider value={dispatchHalt}>
     <TaskPullsProvider tasks={ready === null ? directTasks : pageTasks}>
     <VersionProvider value={version}>
@@ -872,5 +877,6 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
     </VersionProvider>
     </TaskPullsProvider>
     </DispatchHaltContext.Provider>
+    </OuterStatusContext.Provider>
   );
 }
