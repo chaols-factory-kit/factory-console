@@ -274,8 +274,199 @@ describe("外迴圈紀錄頁：清單", () => {
   });
 });
 
+// specs/outer-loop-filters 子任務 4。畫面照 docs/design/outer-filters。
+const searchBox = (host: ParentNode): HTMLInputElement | null => host.querySelector<HTMLInputElement>('input[type="search"]');
+const type = async (host: ParentNode, value: string): Promise<void> => {
+  const el = searchBox(host);
+  expect(el, "沒有搜尋框").toBeTruthy();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+    el!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const groupOf = (host: ParentNode, name: string): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>(`[role="group"][aria-label="${name}"] button`)];
+const chipOf = (host: ParentNode, group: string, label: string): HTMLButtonElement | undefined => groupOf(host, group).find((b) => b.textContent?.startsWith(`${label} `));
+const titles = (host: ParentNode): string[] => texts(host, "button[aria-expanded] b");
+const drawn = (host: ParentNode): number => host.querySelectorAll("[data-entry]").length;
+const status = (host: ParentNode): string | undefined => host.querySelector('[role="status"]')?.textContent ?? undefined;
+const many = (n: number, over: Partial<Extract<LedgerEntry, { kind: "change" }>> = {}): LedgerEntry[] =>
+  Array.from({ length: n }, (_, i) => change(n - i, { stations: "實作", ...over }));
+
+describe("外迴圈紀錄頁：搜尋與篩選", () => {
+  it("8 列以下不畫篩選與搜尋", async () => {
+    stubEntries(many(8));
+    const host = await mount(<FactoryLogPage />);
+    expect(searchBox(host)).toBeNull();
+    expect(host.querySelector('[role="group"]')).toBeNull();
+    expect(buttonOf(host, "篩選")).toBeUndefined();
+    expect(drawn(host)).toBe(8);
+  });
+
+  it("超過 8 列：搜尋、影響哪一站、種類依序排在升級入口下面、清單的框上面", async () => {
+    stubEntries([...many(8), upgrade]);
+    const host = await mount(<FactoryLogPage />);
+    expect(searchBox(host)?.placeholder).toBe("找標題或內容");
+    expect(searchBox(host)?.getAttribute("aria-label")).toBe("搜尋外迴圈紀錄");
+    expect([...host.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["影響哪一站", "種類"]);
+    const section = host.querySelector("section")!;
+    expect(section.querySelector("input")).toBeNull();
+    expect(searchBox(host)!.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector("h1 + p")!.compareDocumentPosition(searchBox(host)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 沒有篩選也沒有搜尋時不寫「符合」。
+    expect(status(host)).toBeUndefined();
+  });
+
+  it("站照固定順序、只列紀錄裡有的；七站、全部、驗證站與認不得的照規則算", async () => {
+    const special = [
+      change(1, { stations: "對話、CI" }),
+      change(2, { stations: "驗證站" }),
+      change(3, { stations: "全部" }),
+      change(4, { stations: "七站" }),
+      change(5, { stations: null }),
+    ];
+    stubEntries([...special, ...many(4).map((e) => ({ ...e, id: `x-${e.id}` }))]);
+    const host = await mount(<FactoryLogPage />);
+    expect(groupOf(host, "影響哪一站").map((b) => b.textContent)).toEqual([
+      "全部 9",
+      "分辨 2",
+      "規格 2",
+      "實作 6",
+      "審查 2",
+      "驗證 3",
+      "上線 2",
+      "監控 2",
+      "派工 1",
+      "其他 1",
+    ]);
+    await click(chipOf(host, "影響哪一站", "驗證"));
+    expect(titles(host)).toEqual(["改動2", "改動3", "改動4"]);
+  });
+
+  it("種類是「工廠自己改的」與「腳手架更新」；壞列只在「全部」裡", async () => {
+    stubEntries([...many(8), upgrade, { kind: "raw", id: "raw-1", date: "2026-12-27", text: "| 壞掉的一列 |" }]);
+    const host = await mount(<FactoryLogPage />);
+    expect(groupOf(host, "種類").map((b) => b.textContent)).toEqual(["全部 10", "工廠自己改的 8", "腳手架更新 1"]);
+    await click(chipOf(host, "種類", "腳手架更新"));
+    expect(titles(host)).toEqual(["腳手架更新 2 項"]);
+    expect(drawn(host)).toBe(1);
+  });
+
+  it("找整份紀錄，不只已經顯示的 20 條；不分英文大小寫；打字不多發請求", async () => {
+    const calls = stubEntries([...many(30), change(99, { title: "很舊的 Cache 改動" })]);
+    const host = await mount(<FactoryLogPage />);
+    expect(drawn(host)).toBe(20);
+    await type(host, "cACHE");
+    expect(titles(host)).toEqual(["很舊的 Cache 改動"]);
+    expect(texts(host, "mark")).toEqual(["Cache"]);
+    // 標題裡有的，只標標題，不帶出內容。
+    expect(host.querySelector("[data-hit]")).toBeNull();
+    expect(status(host)).toBe("符合 1 個，共 31 個清除篩選");
+    // 那一行在清單的框裡最上面。
+    expect(host.querySelector("section")!.firstElementChild?.getAttribute("role")).toBe("status");
+    expect(calls).toEqual(["/api/scaffold-diff", "/api/factory-log"]);
+  });
+
+  it("只有內容符合時，站名下面帶出那一句並標色；前後切掉的加「…」", async () => {
+    const long = `${"前".repeat(20)}關鍵字${"後".repeat(60)}關鍵字`;
+    stubEntries([change(99, { why: "沒有", what: long, quote: "另一個關鍵字" }), ...many(8)]);
+    const host = await mount(<FactoryLogPage />);
+    await type(host, " 關鍵字 ");
+    const hit = host.querySelector("[data-hit]")!;
+    expect(hit.textContent).toBe(`…${"前".repeat(16)}關鍵字${"後".repeat(47)}…`);
+    expect(texts(host, "mark")).toEqual(["關鍵字"]);
+    expect(hit.previousElementSibling?.tagName).toBe("SMALL");
+    expect(host.querySelector("b mark")).toBeNull();
+  });
+
+  it.each([
+    ["為什麼改", { why: "針在這裡" }],
+    ["改了什麼", { what: "針在這裡" }],
+    ["你怎麼說", { quote: "針在這裡" }],
+    ["改哪個檔案", { files: "針在這裡" }],
+    ["來源", { links: [{ text: "針在這裡", href: null }] }],
+  ])("「%s」的字算內容", async (_name, over) => {
+    stubEntries([change(99, over), ...many(8)]);
+    const host = await mount(<FactoryLogPage />);
+    await type(host, "針在");
+    expect(titles(host)).toEqual(["改動99"]);
+    expect(host.querySelector("[data-hit]")?.textContent).toBe("針在這裡");
+  });
+
+  it("升級的條列與壞列的原文找得到、有標色", async () => {
+    stubEntries([...many(8), { ...upgrade, items: ["帶進針線", null] }, { kind: "raw", id: "raw-1", date: null, text: "| 針腳 |" }]);
+    const host = await mount(<FactoryLogPage />);
+    await type(host, "針");
+    expect(drawn(host)).toBe(2);
+    expect(host.querySelector("[data-hit]")?.textContent).toBe("帶進針線");
+    expect(texts(host, "mark")).toEqual(["針", "針"]);
+    expect(host.querySelector('[data-entry="raw"] mark')).not.toBeNull();
+  });
+
+  it("欄名、「當時沒有記」、「另有 N 項，帳本沒有記」與站名不算內容", async () => {
+    stubEntries([
+      ...many(8, { why: null }),
+      { ...upgrade, items: ["甲", "乙", "丙", "丁", null], count: 8 },
+    ]);
+    const host = await mount(<FactoryLogPage />);
+    for (const word of ["當時沒有記", "帳本沒有記", "為什麼改", "規格站"]) {
+      await type(host, word);
+      expect(status(host), word).toBe("沒有符合的清除篩選");
+      expect(drawn(host), word).toBe(0);
+    }
+  });
+
+  it("沒有符合的：按「清除篩選」清掉搜尋與篩選，回到全部", async () => {
+    stubEntries([...many(8), upgrade]);
+    const host = await mount(<FactoryLogPage />);
+    await click(chipOf(host, "種類", "工廠自己改的"));
+    await type(host, "找不到的字");
+    expect(status(host)).toBe("沒有符合的清除篩選");
+    await click(buttonOf(host, "清除篩選"));
+    expect(searchBox(host)?.value).toBe("");
+    expect(chipOf(host, "種類", "全部")?.getAttribute("aria-pressed")).toBe("true");
+    expect(drawn(host)).toBe(9);
+    expect(status(host)).toBeUndefined();
+  });
+
+  it("改篩選或搜尋：從最近 20 條重新顯示，打開的列收起；篩過點開的是那一列自己的內容", async () => {
+    stubEntries([upgrade, ...many(45)]);
+    const host = await mount(<FactoryLogPage />);
+    await click(buttonOf(host, "看更早的"));
+    await click(rowOf(host, "改動45"));
+    expect(drawn(host)).toBe(40);
+    await click(chipOf(host, "種類", "工廠自己改的"));
+    expect(drawn(host)).toBe(20);
+    expect(host.querySelector("dl")).toBeNull();
+    expect(buttonOf(host, "看更早的")).toBeDefined();
+
+    await click(buttonOf(host, "看更早的"));
+    await click(rowOf(host, "改動45"));
+    await type(host, "改動1");
+    expect(host.querySelector("dl")).toBeNull();
+    await click(rowOf(host, "改動12"));
+    expect(texts(host, "dd")[0]).toBe("原因12");
+
+    await type(host, "");
+    expect(drawn(host)).toBe(20);
+    expect(host.querySelector("dl")).toBeNull();
+  });
+
+  it("手機一樣有搜尋與「篩選」", async () => {
+    stubEntries(many(9));
+    const host = await mount(<FactoryLogPage mobile />);
+    expect(searchBox(host)).not.toBeNull();
+    await click(chipOf(host, "影響哪一站", "實作"));
+    expect(buttonOf(host, "篩選 1")?.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("外迴圈紀錄頁：樣式", () => {
   const css = (): string => readFileSync("src/web/factorylog/FactoryLogPage.module.css", "utf8");
+
+  it("標色用主題的黃色，深色也跟著主題；帶出的那一句自己一行", () => {
+    expect(css()).toMatch(/^\.card mark\s*\{[^}]*background:\s*var\(--mantine-color-yellow-light\);[^}]*color:\s*var\(--mantine-color-yellow-light-color\)/m);
+    expect(css()).toMatch(/^\.hit\s*\{[^}]*display:\s*block/m);
+  });
 
   it("寬 700 以下欄位名與內容上下排；長字換行", () => {
     expect(css()).toMatch(/@media\s*\(max-width:\s*700px\)\s*\{[\s\S]*\.detail\s*\{[^}]*grid-template-columns:\s*(1fr|minmax\(0,\s*1fr\))/);

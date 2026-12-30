@@ -46,9 +46,9 @@
   - _Requirements: 1.2, 1.3, 1.4, 3.1, 3.2, 3.3_
   - _Boundary: 三張表_
 
-- [ ] 4. 紀錄頁
+- [x] 4. 紀錄頁
   - _Depends: 1, 2_
-- [ ] 4.1 外迴圈紀錄頁接上搜尋與兩排篩選
+- [x] 4.1 外迴圈紀錄頁接上搜尋與兩排篩選
   - 電腦版與手機版一起做
   - 搜尋的範圍、標色與帶出的那一句照 `design.md` B4
   - 畫面照 `docs/design/outer-filters/` 的 `log.png`、`log-search.png`、`empty.png`、`phone-log.png`、`phone-log-picked.png`、`phone-log-open.png`。這一項負責需求 4.1、4.4、4.9
