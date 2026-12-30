@@ -2,9 +2,9 @@
 
 順序：1 與 2 可以並行。3 等 1。4 等 1、2、3。5 等 4。
 
-- [ ] 1. 完成頁的資料與計算
+- [x] 1. 完成頁的資料與計算
   - _Depends: none_
-- [ ] 1.1 任務多一個「不做」欄位
+- [x] 1.1 任務多一個「不做」欄位
   - `src/shared/model.ts` 的 `Task` 加選填的 `wont_do?: true`
   - `src/server/source/types.ts` 的 `IssueRef` 加選填的 `state_reason?: string`，`src/server/source/github.ts` 的 `toIssueRef` 帶出來
   - `src/server/routes/read.ts` 的 `toTask`：已關的任務帶 `fac-wont-do`，或 `state_reason` 是 `not_planned`，就設 `wont_do: true`。`duplicate` 不算，開著的不帶
@@ -12,7 +12,7 @@
   - 可觀察完成狀態：測試看得到四種結果。已關帶 `fac-wont-do`、已關且 `not_planned` 有 `wont_do`；已關且 `duplicate`、開著帶 `fac-wont-do` 沒有。瘦版任務保留這個欄位
   - _Requirements: 3.6, 3.7_
   - _Boundary: 完成頁的資料與計算_
-- [ ] 1.2 完成頁的純函式
+- [x] 1.2 完成頁的純函式
   - 新增 `src/web/done/model.ts` 與 `model.test.ts`：型別與 `toDoneTasks`、`intervalOf`、`buildView`、`spanText`，照 `design.md` 第 6 節 B1 的兩張規則表
   - `now` 由呼叫端給，不讀時鐘。分日用年月日組
   - 沿用 `listable`、`splitBlockTitle`，不另寫
@@ -20,6 +20,7 @@
   - _Requirements: 1.5, 2.2, 2.3, 2.4, 2.5, 2.6, 2.9, 3.3, 3.4, 3.8, 3.9, 4.2, 4.3, 4.4, 4.5, 6.1, 6.2, 6.3, 6.5, 6.6, 6.7, 6.8, 6.9, 7.1, 9.4, 10.6, 10.7_
   - _Boundary: 完成頁的資料與計算_
   - 驗證：沒有可操作的畫面
+  - _偏離原計畫：design 把 `src/web/poll/mergeSlim.test.tsx` 排在換掉頁面那一筆才改。新的 `done/model.ts` 讀 `line`，清單不登記 CI 就紅，所以這一筆先加 `done/model.ts` 那一行；`history/threads.ts` 那一行照舊留給換掉頁面_
 
 - [ ] 2. 初始資料
   - _Depends: none_

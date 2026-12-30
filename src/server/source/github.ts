@@ -324,6 +324,7 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
       labels: ((i.labels ?? []) as (string | Json)[]).map((l) => (typeof l === "string" ? l : String(l.name))),
       created_at: String(i.created_at),
       ...(i.closed_at ? { closed_at: String(i.closed_at) } : {}),
+      ...(i.state_reason ? { state_reason: String(i.state_reason) } : {}),
       ...(parent !== undefined ? { parent } : {}),
       ...(i.updated_at ? { updated_at: String(i.updated_at) } : {}),
     };
