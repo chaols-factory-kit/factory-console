@@ -4,6 +4,7 @@ import type { PullRequest, Task } from "../../../shared/model.ts";
 import type { BlockView } from "../../../shared/waiting-on.ts";
 import type { PullDetailErrorKind, PullDetailResult } from "../../../shared/pull-detail.ts";
 import { runRows, type RunRow } from "../../../shared/run-rows.ts";
+import { useHaltRounds } from "../../halt/HaltWaitStep.tsx";
 import { HelpButton } from "../../help/HelpButton.tsx";
 import { BoxIcon, StateDispatchWait, StateRunning, Warn } from "../../icons/index.ts";
 import { Icon } from "../../icons/Icon.tsx";
@@ -188,8 +189,12 @@ export function Implement({
   }, [list, task]);
   const { rounds } = useMemo(() => implementSteps(task, rows), [task, rows]);
   const running = stationRunning(task, "implement");
+  const withHalt = useHaltRounds(task, "implement");
+  const specs: RoundSpec[] = withHalt(
+    rounds.map((r) => ({ n: r.n, time: r.time, steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, view, s)) })),
+  );
 
-  if (rounds.length === 0) {
+  if (specs.length === 0) {
     return (
       <div className="station-panel-body" data-station-panel="implement">
         {running ? (
@@ -203,11 +208,6 @@ export function Implement({
       </div>
     );
   }
-  const specs: RoundSpec[] = rounds.map((r) => ({
-    n: r.n,
-    time: r.time,
-    steps: r.steps.map((s) => stepSpec(task, repo, share, pulls, view, s)),
-  }));
   return (
     <div className="station-panel-body" data-station-panel="implement">
       <Stepper rounds={specs} />

@@ -23,6 +23,9 @@ import { DoneDecision, DoneRun, OnOpen, WritingLog } from "./SpecSteps.tsx";
 import { WaitBody } from "./WaitBody.tsx";
 import { waitLine } from "./waitLine.ts";
 import { WaitViewContext } from "./WaitViewContext.ts";
+import { HaltWaitStep, useHaltRounds } from "../../halt/HaltWaitStep.tsx";
+import { TaskHaltContext } from "../../halt/TaskHaltContext.ts";
+import { specDocStep } from "../specStep.ts";
 import { specSteps, type SpecDoc, type SpecStep, type SpecSteps, type SpecVersionLike } from "./specSteps.ts";
 import { useSpecVersions, type SpecVersionsCache, type SpecVersionsState } from "./useSpecVersions.ts";
 import { decisionKey } from "../decisionKey.ts";
@@ -142,6 +145,9 @@ export function Spec({
   share?: RunShare | null;
 }): ReactNode {
   const waitView = useContext(WaitViewContext);
+  // 派工暫停中：還沒起工人，不放空的執行紀錄，放「待派工」與原因。
+  const paused = useContext(TaskHaltContext) !== null;
+  const withHalt = useHaltRounds(task, "spec");
   const reqJump = useContext(ReqJumpContext);
   const feature = spec.phase === "loaded" ? spec.feature : null;
   const tab: DocTab = doc ?? (feature === null ? "requirements" : defaultTab(feature));
@@ -175,11 +181,18 @@ export function Spec({
   const bar =
     waiting && feature !== null && gateOf(tab) === approvableGate(feature) ? <SpecBar feature={feature} task={task} onDone={onSpecDone} /> : null;
 
+  // 正在寫、還沒有東西可排：這一輪的執行紀錄。
+  const pending = paused ? (
+    <HaltWaitStep task={task} />
+  ) : (
+    <Stepper rounds={[{ n: 1, steps: [{ key: "執行紀錄", title: "執行紀錄", state: "current", icon: <Icon of={StateRunning} size={16} />, children: <WritingLog share={share} /> }] }]} />
+  );
+
   if (feature === null) {
     return (
       <section data-block="spec-docs" aria-label="規格文件">
         {writing ? (
-          <Stepper rounds={[{ n: 1, steps: [{ key: "執行紀錄", title: "執行紀錄", state: "current", icon: <Icon of={StateRunning} size={16} />, children: <WritingLog share={share} /> }] }]} />
+          pending
         ) : spec.phase === "failed" ? (
           <MText role="alert" className="round-none">{`讀不到規格：${spec.reason}`}</MText>
         ) : spec.phase === "none" ? (
@@ -303,11 +316,13 @@ export function Spec({
     }
   };
 
-  const specs: RoundSpec[] = built.rounds.map((r, k) => ({
+  const rounds: RoundSpec[] = built.rounds.map((r, k) => ({
     n: r.n,
     steps: r.steps.map((s) => stepSpec(r, k, s)),
     ...(r.time === undefined ? {} : { time: r.time }),
   }));
+  // 派工暫停中：原因只寫在正在寫的那一份，或跟隨中預設開的那一份。
+  const specs = withHalt(rounds, writing || specDocStep(feature, "follow") === `spec-${tab}`);
   const empty = specs.length === 0;
   // 跳到需求、或剛回到拆單：最後一輪那一份文件的那一步要打開。
   const jumping = (tab === "requirements" && reqJump?.active != null) || (tab === "tasks" && reqJump?.restore != null);
@@ -321,7 +336,7 @@ export function Spec({
       ) : null}
       {empty ? (
         writing ? (
-          <Stepper rounds={[{ n: 1, steps: [{ key: "執行紀錄", title: "執行紀錄", state: "current", icon: <Icon of={StateRunning} size={16} />, children: <WritingLog share={share} /> }] }]} />
+          pending
         ) : !written(feature, tab) ? (
           <MText className="round-none" data-doc-empty="">還沒寫</MText>
         ) : null
