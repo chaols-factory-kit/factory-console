@@ -128,6 +128,56 @@ function events(isError: boolean): string {
   return lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
 }
 
+describe("存 .jsonl", () => {
+  const token = `ghp_${body}`;
+
+  function run(lines: unknown[]) {
+    const jsonl = join(mkdtempSync(join(tmpdir(), "runlog-")), "x.jsonl");
+    const input = lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
+    const r = spawnSync("python3", ["-I", VIEW, jsonl], { input, encoding: "utf-8" });
+    expect(r.status).toBe(0);
+    const text = readFileSync(jsonl, "utf-8");
+    const events = text
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+    return { text, events };
+  }
+
+  const toolUse = (input: unknown) => ({
+    type: "assistant",
+    message: { id: "a", content: [{ type: "tool_use", id: "t1", name: "Bash", input }] },
+  });
+  const result = (text: string) => ({ type: "result", subtype: "success", is_error: false, num_turns: 1, result: text });
+
+  it("指令與最後的報告：權杖遮掉，欄位與其他值不變", () => {
+    const { text, events } = run([
+      toolUse({ command: `curl -H "Authorization: Bearer ${token}" x`, timeout: 5, run_in_background: true }),
+      result(`完成 ${token}`),
+    ]);
+    expect(text).not.toMatch(/ghp_|Ab1Cd/);
+    expect(events[0].input).toEqual({
+      command: 'curl -H "Authorization: Bearer [已遮] x',
+      timeout: 5,
+      run_in_background: true,
+    });
+    expect(Object.keys(events[0])).toEqual(["type", "t", "id", "name", "input"]);
+    expect(events[1].result).toBe("完成 [已遮]");
+    expect(events[1].num_turns).toBe(1);
+  });
+
+  it("輸入裡一層一層包著的值也遮，被換行切開的也遮", () => {
+    const { text, events } = run([
+      toolUse({ edits: [{ new_string: `GH_TOKEN=${token}\n下一行`, replace_all: false, note: null }] }),
+      toolUse({ command: "echo ghp_Ab1Cd2Ef3Gh4\nIj5Kl6Mn7Op8" }),
+      result("好"),
+    ]);
+    expect(text).not.toMatch(/ghp_|Ab1Cd|Ij5Kl/);
+    expect(events[0].input).toEqual({ edits: [{ new_string: "GH_TOKEN=[已遮]\n下一行", replace_all: false, note: null }] });
+    expect(events[1].input).toEqual({ command: "echo [已遮]" });
+  });
+});
+
 describe("存 .log", () => {
   it(".log 與 stdout 相同，含結果與 fac-blocked，權杖兩邊都被遮", () => {
     const dir = mkdtempSync(join(tmpdir(), "runlog-"));

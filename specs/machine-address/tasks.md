@@ -8,10 +8,10 @@
 
 比技術設計第 5 節多一個檔案：`.factory/scenarios/3272-settings-helpers-two.json`。第 2 項新增了一個預覽情境，要登記。
 
-- [ ] 1. 位址來源
+- [x] 1. 位址來源
   - _Depends: none_
   - 子任務內文單獨一行寫 `驗證：沒有可操作的畫面`
-- [ ] 1.1 讀位址並開 `GET /api/machines/addresses`
+- [x] 1.1 讀位址並開 `GET /api/machines/addresses`
   - `src/shared/machines.ts` 加 `AddressesResponse`
   - 新增 `src/server/local/addresses.ts`：主機與輔機的判法、60 秒暫存、同時進來的請求共用一次讀取。網路介面、WSL 判斷、`ssh -G`、名稱查詢都從參數給
   - 新增 `src/server/routes/addresses.ts`，`Cache-Control: no-store`。`src/server/app.ts` 掛上，`src/server/main.ts` 只在 github 模式建真的讀取器
@@ -19,13 +19,13 @@
   - 可觀察完成狀態：`design.md` 第 9 節「有 `ProxyJump`」「沒有 `ProxyJump`」「本機位址與查不到」「主機在 WSL」「不外流」「預覽」「請求預算（server）」七列的測試通過；沒有登記輔機回 `{ "addresses": {} }`，什麼都沒讀
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.11, 4.12_
   - _Boundary: 位址來源_
-- [ ] 1.2 前端讀取與兩行的名稱元件
+- [x] 1.2 前端讀取與兩行的名稱元件
   - 新增 `src/web/machines/useAddresses.ts`：`useAddresses(enabled)` 與 `addressText`，網址上的 `seed-address` 帶給介面，展示版不發請求
   - 新增 `src/web/machines/MachineName.tsx` 與 `MachineName.module.css`：名稱加灰色小字一行，行高固定，不折行、不截斷
   - 可觀察完成狀態：`src/web/machines/addresses.test.tsx` 通過。沒有位址那一行、空著而高度照留、「位址讀取失敗」、有值四種各畫得對；展示版一次請求都沒有；開著期間畫面重畫好幾輪，介面只被叫 1 次
   - _Requirements: 1.3, 1.11, 2.2, 2.7, 3.3, 3.4, 4.13, 4.14_
   - _Boundary: 位址來源_
-- [ ] 1.3 預覽的假位址與展示版排除
+- [x] 1.3 預覽的假位址與展示版排除
   - 新增 `seed/addresses/` 四份：`default`、`fail`（第一台輔機讀不到）、`fail-main`（主機讀不到）、`long`（全部 `255.255.255.255`）。每一份都有 `main`、`h0`、`h1`
   - `scripts/seed-verify.mjs` 檢查四份齊全
   - `scripts/showcase/allowlist.mjs` 明列不收這個介面與理由；`scripts/showcase/snapshot.test.mjs` 驗快照裡沒有任何位址

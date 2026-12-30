@@ -6,6 +6,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readSeedIssues } from "../../src/server/source/seed-data.ts";
 import { createApp } from "../../src/server/app.ts";
+import { createDispatchRunner } from "../../src/server/dispatch/run.ts";
+import { readSeedNow } from "../../src/server/local/now.ts";
+import {
+  buildReader,
+  createLineContext,
+  factoryLogFile,
+  haltFiles,
+  machineFiles,
+  outerDir,
+  reportsDirs,
+  standingDirs,
+  usageDirs,
+} from "../../src/server/main.ts";
+import { createConsoleApp } from "../../src/server/scoped-app.ts";
 import { scanDir } from "../check-secrets.mjs";
 import { FIXED_PATHS, isDenied, reasonFor, SECRET_PATTERN, FIELD_PATTERNS } from "./allowlist.mjs";
 import { filterValue, REMOVED } from "./filter.mjs";
@@ -361,6 +375,75 @@ describe("takeSnapshot", () => {
     it("沒有輔機時是空清單", async () => {
       expect(JSON.parse(await snapshotOf([]))).toEqual({ machines: [], tasks: [] });
     });
+  });
+
+  describe("位址（machine-address 1.3）", () => {
+    const ROOT = join(import.meta.dirname, "..", "..");
+    const FAKE = [
+      ...new Set(
+        ["default", "fail", "fail-main", "long"].flatMap((name) =>
+          Object.values(JSON.parse(readFileSync(join(ROOT, "seed", "addresses", `${name}.json`), "utf8")).addresses).filter((v) => v !== null),
+        ),
+      ),
+    ];
+
+    // 預覽那一份控制台，同程序：建快照的腳本讀的就是它。
+    function seedConsole() {
+      const config = { source: "seed", local_path: ROOT };
+      const seedDir = join(ROOT, "seed");
+      const now = readSeedNow(seedDir);
+      const { reader, scopedReader } = buildReader({ source: "seed", seedDir, seedDelayMs: 0, owner: "a", repo: "b", now: () => 0 });
+      const app = createConsoleApp({
+        port: 4870,
+        repo: "a/b",
+        source: "seed",
+        hasCredential: () => false,
+        webRoot: join(ROOT, "nonexistent"),
+        reader,
+        scopedReader,
+        seedDir,
+        glossaryDir: ROOT,
+        now: () => now,
+        startedAt: now,
+        line: createLineContext(config, ROOT, null),
+        standing: standingDirs(config, ROOT),
+        machineFiles: machineFiles(config, ROOT),
+        haltFiles: haltFiles(config, ROOT),
+        usage: usageDirs(config, ROOT),
+        reports: reportsDirs(config, ROOT),
+        factoryLogFile: factoryLogFile(config, ROOT),
+        outerDir: outerDir(config, ROOT),
+        dispatch: createDispatchRunner({ source: "seed", localPath: ROOT }),
+      });
+      const get = (path, headers = {}) => app.request(path, { headers: { ...headers, Host: "127.0.0.1:4870" } });
+      return { get, now };
+    }
+
+    it("不收 /api/machines/addresses，寫明理由", () => {
+      expect(isDenied("/api/machines/addresses")).toBe(true);
+      expect(isDenied("/api/machines/addresses?seed-address=long")).toBe(true);
+      expect(reasonFor("/api/machines/addresses")).toMatch(/位址/);
+      expect(FIXED_PATHS).not.toContain("/api/machines/addresses");
+    });
+
+    it("整份快照的任何檔案都沒有那幾個假位址", async () => {
+      const { get, now } = seedConsole();
+      // 先確認這個預覽真的答得出假位址，下面的「找不到」才算數。
+      expect(await (await get("/api/machines/addresses?seed-address=long")).text()).toContain("255.255.255.255");
+      expect(FAKE.length).toBeGreaterThan(3);
+      const fetch = async (url, init) => {
+        const u = new URL(url);
+        return get(`${u.pathname}${u.search}`, init.headers);
+      };
+      const out = join(tmp(), "out");
+      const r = await runSnapshot({ base: BASE, fetch, ctx: CTX, outDir: out, clock: () => Date.parse(now) });
+      expect(r.status).toBe("changed");
+      const hits = readdirSync(join(out, "api")).flatMap((file) => {
+        const text = readFileSync(join(out, "api", file), "utf8");
+        return FAKE.filter((address) => text.includes(address)).map((address) => `${file}：${address}`);
+      });
+      expect(hits).toEqual([]);
+    }, 60_000);
   });
 
   describe("設定", () => {
