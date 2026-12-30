@@ -210,6 +210,15 @@ describe("歷史頁：展開", () => {
     expect(host.querySelector('[data-history-failure="ok"]')!.textContent).toBe("FAIL a.test.ts");
   });
 
+  it("成功的 CI 展開時不去抓失敗紀錄", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    const { host } = await mount(loaded({ entries: [PASSED] }));
+    await click(toggle(rows(host)[0]!)!);
+    expect(parts(rows(host)[0]!)).not.toBeNull();
+    expect(f).not.toHaveBeenCalled();
+  });
+
   it("只有一個失敗的 job 也展開得了", async () => {
     const one = e(AT, "ci", "test：失敗", { parts: [{ at: AT, text: "test：失敗", ref: gh("https://github.com/o/r/actions/runs/2/job/7") }] });
     const { host } = await mount(loaded({ entries: [one] }));
@@ -348,8 +357,10 @@ describe("歷史頁：篩選與狀態", () => {
 
   it("全部都讀不到：整頁寫讀不到並給重試", async () => {
     const all = HISTORY_SOURCES.map((source) => ({ source, reason: "壞了" }));
-    const { host } = await mount(loaded({ failed: all }));
+    const { host, retry } = await mount(loaded({ failed: all }));
     expect(host.querySelector("[role=alert]")?.textContent).toBe("讀不到：壞了");
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "重試")!);
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });
 

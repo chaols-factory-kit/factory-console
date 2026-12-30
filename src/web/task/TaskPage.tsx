@@ -110,6 +110,8 @@ export interface TaskPageProps {
   run?: number | "latest";
   // 網址有 history 段時中間換成歷史頁，左欄右欄不動。
   history?: boolean;
+  // 歷史頁畫成手機版。手機寬度的任務抽屜用；手機整頁走自己的 MobileHistory。
+  mobileHistory?: boolean;
   // 網址有 at 段時中間換成定位畫面，左欄右欄不動。
   at?: RunAt;
 }
@@ -133,6 +135,7 @@ export function TaskPage({
   settled = true,
   run,
   history = false,
+  mobileHistory = false,
   at,
 }: TaskPageProps): ReactNode {
   const refreshTask = useRefreshTask();
@@ -204,6 +207,7 @@ export function TaskPage({
           settled={settled}
           run={run}
           history={history}
+          mobileHistory={mobileHistory}
           at={at}
         />
       </DraftProvider>
@@ -238,11 +242,13 @@ function TaskPageBody({
   settled,
   run,
   history,
+  mobileHistory,
   at,
 }: {
   settled: boolean;
   run: number | "latest" | undefined;
   history: boolean;
+  mobileHistory: boolean;
   at: RunAt | undefined;
   task: Task;
   tasks: Task[];
@@ -452,7 +458,7 @@ function TaskPageBody({
             {at !== undefined ? (
               <PositionView number={task.number} at={at} />
             ) : history ? (
-              <HistoryPage number={task.number} history={taskHistory} back={back} target={historyTarget} />
+              <HistoryPage number={task.number} history={taskHistory} back={back} target={historyTarget} mobile={mobileHistory} />
             ) : run !== undefined ? (
               <RunView number={task.number} run={run} share={share} />
             ) : selected === "subtasks" ? (

@@ -89,6 +89,8 @@ export function HistoryPage({
   const landed = useRef<string | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const page = mobile ? `${css.page} ${css.mobile}` : css.page;
+  // mobile.css 靠它給按得到的地方 44px：任務抽屜不在手機外殼裡。
+  const hit = mobile ? { "data-history-mobile": true } : {};
   const response = history.phase === "loaded" ? history.response : null;
   const rows = useMemo(() => (response === null ? [] : toRows(response.entries)), [response]);
 
@@ -126,7 +128,7 @@ export function HistoryPage({
 
   if (history.phase === "loading") {
     return (
-      <section className={page} data-history="loading">
+      <section className={page} data-history="loading" {...hit}>
         {backLink}
         {title}
         <Busy><p className={css.empty} role="status">讀取中</p></Busy>
@@ -138,7 +140,7 @@ export function HistoryPage({
   if (failedAll) {
     const reason = history.phase === "failed" ? history.reason : (history.response.failed[0]?.reason ?? "");
     return (
-      <section className={page} data-history="failed">
+      <section className={page} data-history="failed" {...hit}>
         {backLink}
         {title}
         <p className={css.warn} role="alert">{`讀不到：${reason}`}</p>
@@ -154,7 +156,7 @@ export function HistoryPage({
   );
 
   return (
-    <section className={page} data-history="ready" ref={sectionRef}>
+    <section className={page} data-history="ready" ref={sectionRef} {...hit}>
       {backLink}
       <div className={css.head}>
         {title}

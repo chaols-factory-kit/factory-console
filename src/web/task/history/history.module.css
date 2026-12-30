@@ -224,7 +224,7 @@
 }
 
 /* 手機歷史頁（specs/mobile-task-history）。差別全部放在 .mobile 底下，上面電腦版的規則不動。
-   按鈕與連結的 44 像素由手機外殼（mobile.css 的 .m-shell）給。 */
+   按鈕與連結的 44 像素由 mobile.css 給：手機外殼裡認 .m-shell，任務抽屜裡認 data-history-mobile。 */
 .mobile {
   overflow-wrap: anywhere;
 }

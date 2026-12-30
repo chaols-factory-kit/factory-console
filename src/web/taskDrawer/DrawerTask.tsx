@@ -120,6 +120,7 @@ export function DrawerTask({
             station={pos.station}
             {...(pos.run === undefined ? {} : { run: pos.run })}
             {...(pos.history ? { history: true } : {})}
+            mobileHistory={mobile}
             tasks={tasks}
             now={now}
             relations={relations}

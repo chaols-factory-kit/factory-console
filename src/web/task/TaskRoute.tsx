@@ -18,6 +18,7 @@ export function TaskRoute(props: {
   station: Extract<Route, { page: "task" }>["station"];
   run?: number | "latest";
   history?: boolean;
+  mobileHistory?: boolean;
   at?: RunAt;
   tasks: Task[];
   now: string;
@@ -60,6 +61,7 @@ export function TaskRoute(props: {
       settled={props.settled}
       {...(props.run === undefined ? {} : { run: props.run })}
       {...(props.history === true ? { history: true } : {})}
+      {...(props.mobileHistory === true ? { mobileHistory: true } : {})}
       {...(props.at === undefined ? {} : { at: props.at })}
     />
   );

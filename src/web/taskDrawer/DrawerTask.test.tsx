@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -128,6 +129,64 @@ describe("抽屜裡的完整歷史", () => {
     await click(tab);
     expect(host.querySelector("[data-history]")).toBeNull();
     expect(window.location.hash).toBe("");
+  });
+});
+
+describe("抽屜裡的完整歷史：手機寬度", () => {
+  const AT = "2026-01-01T01:00:00Z";
+  const HISTORY = {
+    entries: [{ at: AT, source: "run", text: "實作站第 1 輪，成功", run: 1, parts: [{ at: AT, text: "實作站第 1 輪，成功", ref: { kind: "github", href: "https://github.com/o/r/pull/9" } }] }],
+    failed: [],
+  };
+  const css = readFileSync(join(import.meta.dirname, "..", "mobile", "mobile.css"), "utf8");
+  let style: HTMLStyleElement;
+  let desktopMatchMedia: typeof window.matchMedia;
+
+  beforeEach(() => {
+    style = document.createElement("style");
+    style.textContent = css;
+    document.head.append(style);
+    desktopMatchMedia = window.matchMedia;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) =>
+        String(url).includes("/history") ? new Response(JSON.stringify(HISTORY), { status: 200 }) : new Response("{}", { status: 404 }),
+      ),
+    );
+  });
+  afterEach(() => {
+    style.remove();
+    window.matchMedia = desktopMatchMedia;
+  });
+
+  const phone = (): void => {
+    window.matchMedia = ((query: string) => ({ ...desktopMatchMedia(query), matches: query.includes("max-width: 639") })) as typeof window.matchMedia;
+  };
+  const openHistory = async (): Promise<HTMLElement> => {
+    const host = await mount(seedTasks, running.number);
+    await click(host.querySelector("a[data-history-link]")!);
+    await act(async () => {});
+    expect(host.querySelectorAll("[data-history-row]")).toHaveLength(1);
+    return host;
+  };
+
+  it("照手機歷史頁畫：沒有「看這一輪」，篩選與連結高 44 像素", async () => {
+    phone();
+    const host = await openHistory();
+    const history = host.querySelector<HTMLElement>("[data-history]")!;
+    expect(history.querySelector("[data-history-run]")).toBeNull();
+    expect(history.textContent).not.toContain("看這一輪");
+    for (const selector of ["[data-history-back]", "[data-history-filter]", 'a[data-source-kind="github"]']) {
+      const el = history.querySelector<HTMLElement>(selector)!;
+      expect(getComputedStyle(el).minHeight, selector).toBe("44px");
+    }
+  });
+
+  it("電腦寬度的抽屜照舊：有「看這一輪」，不加高", async () => {
+    const host = await openHistory();
+    const history = host.querySelector<HTMLElement>("[data-history]")!;
+    expect(history.querySelector("[data-history-run]")?.textContent).toBe("看這一輪");
+    expect(getComputedStyle(history.querySelector<HTMLElement>("[data-history-filter]")!).minHeight).not.toBe("44px");
   });
 });
 
