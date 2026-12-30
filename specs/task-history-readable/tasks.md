@@ -2,27 +2,29 @@
 
 先做收合時的句子，再做展開的留言。兩筆改同一個合成歷史的檔案與同一筆初始資料，不並行。
 
-- [ ] 1. 收合時的句子
+- [x] 1. 收合時的句子
   - _Depends: none_
-- [ ] 1.1 中文名稱與代號替換
-  - 新增 `src/server/history/names.ts`：`labelName`、`replaceCodes`，照 design 第 6 節的兩張表
+- [x] 1.1 中文名稱與代號替換
+  - _偏離原計畫：對照表寫「看過風險說明」「看風險說明」，而 `specs/check-result-rename/` 定了控制台自己寫的字（含歷史的列）一律叫「程式檢查結果」，守門測試會紅。改成「看過程式檢查結果」「看程式檢查結果」_  - 新增 `src/server/history/names.ts`：`labelName`、`replaceCodes`，照 design 第 6 節的兩張表
   - 新增 `src/server/history/names.test.ts`
   - 可觀察完成狀態：測試逐列比對中文名稱表；「換回 `fac-triage`」得到「換回 待分辨」或「換回待分辨」，「`fac-triage` 的工人」得到「分辨站的工人」；`.claude/skills/fac-spec/SKILL.md` 這種路徑原樣不動
   - _Requirements: 2.2, 2.3_
   - _Boundary: 收合時的句子_
-- [ ] 1.2 留言變一句
+- [x] 1.2 留言變一句
   - 新增 `src/server/history/sentence.ts`：`leadLine`、`commentSentence`，照 design 第 6 節的記號表與七條判法
   - 新增 `src/server/history/sentence.test.ts`
   - 可觀察完成狀態：測試裡四種派工固定句子與路線說明各轉成對照表的句子；廠主與工人寫的第一行除了排版記號之外一字不差，裡面的 `fac-` 代號原樣保留；回傳值沒有 `##`、`**`、反引號
   - _Requirements: 2.1, 2.8, 2.9, 2.10, 2.11, 2.12, 2.16_
   - _Boundary: 收合時的句子_
-- [ ] 1.3 合成歷史用新句子，收尾兩句平常不列
+- [x] 1.3 合成歷史用新句子，收尾兩句平常不列
+  - _偏離原計畫：design 以為歷史已經列類型、等級、關卡這些非狀態標籤的事件。實際上任務帶的標籤事件只有狀態標籤，這些事件從來沒列過。改成不新增列（新增的話 `right-column-2` 定的 #9984「還沒有紀錄」就不成立）。「貼上「…」」「拿掉「…」」兩種句型照寫，只有單元測試走得到_
   - 改 `src/server/history/build.ts`：照 design 第 6 節的兩張表。兩句收尾各自一列
   - 跟著改 `src/server/history/build.test.ts`、`src/web/task/history/HistoryPage.test.tsx`
   - 可觀察完成狀態：測試裡合併後撕 `fac-evidence` 是「收尾：不用再看證據了」而且 `extra`；合併前撕是「不再是「等看證據」」而且照列；撕 `fac-needs-spec` 後 60 秒內關掉是「收尾：規格做完了」而且 `extra`，超過就是「不再是「待寫規格」」；收尾跟同一秒的別的事分成兩列；「其他」的那一輪寫「沒有回報結果」
   - _Requirements: 2.4, 2.5, 2.6, 2.7, 2.13, 2.14, 2.15, 3.1, 3.2, 3.3, 4.1_
   - _Boundary: 收合時的句子_
-- [ ] 1.4 初始資料與情境
+- [x] 1.4 初始資料與情境
+  - _偏離原計畫：#9986 同時補上了初始資料檢查要找的幾種情況。`scripts/seed-verify.test.mjs` 照它的慣例把 9986 加進「拿掉這些就要失敗」的清單，檢查本身沒改_
   - 新增 `seed/issues/9986.json`（已關掉）與 `seed/pulls/9899.json`（分支 `task/9986`，已合併），時間線照 design 第 6 節 B1「初始資料」
   - `seed/run-logs/index.json` 加 #9986 的一輪，結果是 `other`
   - 在 `.factory/scenarios/` 登記情境：`.factory/scenarios/3398-history-sentences.json`，`name` 是「完整歷史：收合時的句子」，`tasks` 是 `[9986]`，`how` 寫電腦 `/?seed-tasks=9986#/task/9986/history` 與手機 `/?seed-tasks=9986#/m/task/9986/history`

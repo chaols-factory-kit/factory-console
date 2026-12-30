@@ -64,7 +64,7 @@ describe("buildHistory", () => {
     const t = task({ label_events: [{ label: "fac-kind-bug", action: "labeled", at: "2026-12-01T00:00:00Z", actor: "u" }] });
     const r = buildHistory(input({ task: t, timeline }, { repo: "a/b" }));
     expect(r.entries.map((e) => e.source)).toEqual(["status", "status", "pr", "status", "status"]);
-    expect(r.entries.map((e) => e.text)).toEqual(["任務重開", "任務關掉", "連到 PR #9", `${"長".repeat(80)}…`, "貼上 fac-kind-bug"]);
+    expect(r.entries.map((e) => e.text)).toEqual(["任務重開", "任務關掉", "連到 PR #9", `${"長".repeat(80)}…`, "貼上「類型：錯誤修正」"]);
     expect(r.entries[2]?.parts[0]?.ref).toEqual({ kind: "github", href: "https://github.com/a/b/pull/9" });
     // 一句話只有第一行；全文在 body。
     expect(r.entries[3]?.parts[0]?.body).toBe(`${"長".repeat(100)}\n第二行`);
@@ -81,7 +81,7 @@ describe("buildHistory", () => {
     const r = buildHistory(input({ task: t }));
     expect(r.entries).toHaveLength(1);
     expect(r.entries[0]?.text).toBe("排進實作站");
-    expect(r.entries[0]?.parts.map((p) => p.text)).toEqual(["排進實作站", "貼上 fac-kind-bug"]);
+    expect(r.entries[0]?.parts.map((p) => p.text)).toEqual(["排進實作站", "貼上「類型：錯誤修正」"]);
   });
 
   it("併行：同一秒的標籤與派工留言併成一行，不同秒不併", () => {
@@ -111,7 +111,7 @@ describe("buildHistory", () => {
         { label: "fac-ready", action: "unlabeled", at: "2026-12-01T00:10:00Z", actor: "u" },
       ],
     });
-    expect(buildHistory(input({ task: t })).entries.map((e) => e.text)).toEqual(["撕掉 fac-ready", "排進實作站"]);
+    expect(buildHistory(input({ task: t })).entries.map((e) => e.text)).toEqual(["不再是「待實作」", "排進實作站"]);
   });
 
   it("停手留言不重複：只有一行，白話是停手的理由", () => {
@@ -158,7 +158,7 @@ describe("buildHistory", () => {
     expect(r.entries[0]).toMatchObject({ source: "decision", text: "規格：代你核准需求", also: ["spec"], at: "2026-12-01T00:00:00Z" });
     expect(r.entries[0]?.parts.map((p) => [p.at, p.text])).toEqual([
       ["2026-12-01T00:00:00Z", "規格：代你核准需求"],
-      ["2026-12-01T00:00:08Z", "代設核准：`requirements`"],
+      ["2026-12-01T00:00:08Z", "代設核准：requirements"],
     ]);
     expect(r.entries[0]?.parts[1]?.body).toContain("廠主原話：");
   });
@@ -186,7 +186,93 @@ describe("buildHistory", () => {
         marked("fac-needs-spec", "2026-12-01T01:00:00Z"),
       ],
     });
-    expect(buildHistory(input({ task: t })).entries.map((e) => e.text)).toEqual(["撕掉 fac-in-pr", "進到規格站", "進到審查站"]);
+    expect(buildHistory(input({ task: t })).entries.map((e) => e.text)).toEqual(["不再是「PR 開了」", "進到規格站", "進到審查站"]);
+  });
+
+  it("不是狀態的標籤：貼上與拿掉都寫中文名稱", () => {
+    const t = task({
+      label_events: [marked("fac-sev-notice", "2026-12-01T00:00:00Z"), marked("fac-gate-reviewed", "2026-12-01T01:00:00Z", "unlabeled"), marked("help wanted", "2026-12-01T02:00:00Z")],
+    });
+    expect(buildHistory(input({ task: t })).entries.map((e) => [e.text, e.extra])).toEqual([
+      ["貼上「help wanted」", undefined],
+      ["拿掉「看過程式檢查結果」", undefined],
+      ["貼上「等級：留意」", undefined],
+    ]);
+  });
+
+  const pr = (number: number,state: PullInfo["state"], merged_at?: string): PullInfo => ({ number, state, comments: [], ...(merged_at ? { merged_at } : {}) }) as unknown as PullInfo;
+  const evidenceOff = (pulls: PullInfo[], at = "2026-12-02T00:00:00Z") => {
+    const t = task({ label_events: [marked("fac-evidence", at, "unlabeled")] });
+    return buildHistory(input({ task: t, pulls })).entries.filter((e) => e.source === "status");
+  };
+
+  it("合併之後撕掉等看證據是收尾，平常不列；沒合併就關掉的 PR 不算", () => {
+    const merged = pr(5, "merged", "2026-12-01T23:00:00Z");
+    for (const pulls of [[merged], [merged, pr(8, "closed")]]) {
+      expect(evidenceOff(pulls).map((e) => [e.text, e.extra])).toEqual([["收尾：不用再看證據了", true]]);
+    }
+  });
+
+  it.each([
+    ["沒有 PR", []],
+    ["PR 還開著", [pr(5, "open")]],
+    ["撕掉之後才合併", [pr(5, "merged", "2026-12-02T00:00:01Z")]],
+    ["編號最大的那一個還開著", [pr(5, "merged", "2026-12-01T00:00:00Z"), pr(6, "open")]],
+  ])("合併之前撕掉等看證據照常列：%s", (_, pulls) => {
+    expect(evidenceOff(pulls).map((e) => [e.text, e.extra])).toEqual([["不再是「等看證據」", undefined]]);
+  });
+
+  const specOff = (closedAt: string | null) => {
+    const t = task({ label_events: [marked("fac-needs-spec", "2026-12-02T00:00:00Z", "unlabeled")] });
+    const timeline: TimelineEvent[] = closedAt ? [{ type: "closed", at: closedAt, actor: "u" }] : [];
+    return buildHistory(input({ task: t, timeline })).entries.filter((e) => e.text !== "任務關掉");
+  };
+
+  it("撕掉待寫規格之後 60 秒內關掉是收尾，平常不列；超過或沒關照常列", () => {
+    for (const at of ["2026-12-02T00:00:00Z", "2026-12-02T00:01:00Z"]) {
+      expect(specOff(at).map((e) => [e.text, e.extra])).toEqual([["收尾：規格做完了", true]]);
+    }
+    for (const at of ["2026-12-02T00:01:01Z", "2026-12-01T23:59:00Z", null]) {
+      expect(specOff(at).map((e) => [e.text, e.extra])).toEqual([["不再是「待寫規格」", undefined]]);
+    }
+  });
+
+  it("收尾跟同一秒的別的事分成兩列", () => {
+    const at = "2026-12-02T00:00:00Z";
+    const t = task({ label_events: [marked("fac-needs-spec", at, "unlabeled"), marked("fac-sev-notice", at)] });
+    const timeline: TimelineEvent[] = [said("派工：收掉", at), { type: "closed", at, actor: "u" }];
+    const r = buildHistory(input({ task: t, timeline }));
+    const done = r.entries.find((e) => e.text === "收尾：規格做完了");
+    expect(done).toMatchObject({ extra: true });
+    expect(done?.parts).toHaveLength(1);
+    expect(r.entries.filter((e) => !e.extra).map((e) => e.text).sort()).toEqual(["任務關掉", "貼上「等級：留意」"]);
+  });
+
+  it("結果是「其他」的那一輪寫沒有回報結果", () => {
+    const runs: RunsResult = { status: "ok", more: false, runs: [{ n: 3, station: "上線", started_at: "2026-12-03T00:00:00Z", result: "other", log: "none" }] };
+    expect(buildHistory(input({}, { runs: { ok: true, value: runs } })).entries.map((e) => e.text)).toEqual(["上線站第 3 輪，沒有回報結果"]);
+  });
+
+  it("等待與停手的理由換掉代號", () => {
+    const t = task({
+      status_labels: ["fac-ready"],
+      waiting_note: { code: "x", human: true, reason: "`fac-implement` 的位子滿了" },
+      label_events: [marked("fac-ready", "2026-12-01T00:00:00Z")],
+      dispatch_stopped: { at: "2026-12-01T05:00:00Z", reason: "撕掉 `fac-evidence` 了" },
+    });
+    const texts = buildHistory(input({ task: t })).entries.flatMap((e) => e.parts.map((p) => p.text));
+    expect(texts).toContain("派工停手：撕掉等看證據了");
+    expect(texts).toContain("等待：實作站的位子滿了");
+  });
+
+  it("留言列與決定併進來的第二則，都用轉換過的句子，原文在 body", () => {
+    const route = "類型：fac-kind-feature。等級：好撤銷 × 大範圍";
+    const r = buildHistory(input({ timeline: [said(route, "2026-12-01T00:00:00Z")] }));
+    expect(r.entries[0]?.text).toBe("分辨好了：功能，好撤銷 × 大範圍");
+    expect(r.entries[0]?.parts[0]?.body).toBe(route);
+    const approved = `<!-- fac-station: approve-spec -->\n**代設核准：\`requirements\`**\n\n改 \`fac-spec\``;
+    const d = buildHistory(input({ timeline: [said(proxied("核准需求"), "2026-12-01T00:00:00Z"), said(approved, "2026-12-01T00:00:08Z")] }));
+    expect(d.entries[0]?.parts[1]?.text).toBe("代設核准：requirements");
   });
 
   it.each([
@@ -198,7 +284,7 @@ describe("buildHistory", () => {
     ["fac-evidence", "證據產出了，等看證據"],
     ["fac-needs-info", "停在待補充"],
     ["fac-needs-decision", "停在待裁決"],
-    ["fac-review-flagged", "停在審查關卡"],
+    ["fac-review-flagged", "審查標出了要看的地方"],
     ["fac-wont-do", "判斷不做"],
   ])("貼上 %s 寫「%s」", (label, text) => {
     const t = task({ label_events: [marked(label, "2026-12-01T00:00:00Z")] });
@@ -208,7 +294,7 @@ describe("buildHistory", () => {
   it("派工的被擋次數是省略的；跟換站同一秒併在一起的那一列照常列，出處取留言", () => {
     const blocked = "<!-- fac-station: dispatch -->\n派工：`fac-implement` 的工人做完了，過程中被擋了 3 次。\n\n- `ls`";
     const alone = buildHistory(input({ timeline: [said(blocked, "2026-12-01T00:00:00Z")] }));
-    expect(alone.entries[0]).toMatchObject({ extra: true, text: "派工：`fac-implement` 的工人做完了，過程中被擋了 3 次。" });
+    expect(alone.entries[0]).toMatchObject({ extra: true, text: "派工：實作站的工人做完了，過程中被擋了 3 次。" });
     // 不是派工帳號寫的照常列。
     expect(buildHistory(input({ timeline: [said(blocked, "2026-12-01T00:00:00Z", 1, "someone")] })).entries[0]?.extra).toBeUndefined();
     const t = task({ label_events: [marked("fac-in-pr", "2026-12-01T00:00:00Z")] });
