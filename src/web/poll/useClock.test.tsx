@@ -75,6 +75,38 @@ describe("展示版時鐘凍結", () => {
   });
 });
 
+describe("指定幾毫秒換一次", () => {
+  function Slow(p: { enabled: boolean }): ReactNode {
+    seen = useClock(SERVER_NOW, p.enabled, 1, 60_000);
+    return null;
+  }
+
+  it("60000：過 59 秒不換，滿 60 秒才換", () => {
+    host = document.createElement("div");
+    root = createRoot(host);
+    act(() => root!.render(<Slow enabled={true} />));
+    perf = 59_000;
+    act(() => {
+      vi.advanceTimersByTime(59_000);
+    });
+    expect(seen).toBe(SERVER_NOW);
+    perf = 60_000;
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(seen).toBe("2026-01-01T00:01:00.000Z");
+  });
+
+  it("停著一陣子再打開：馬上是現在，不等下一次", () => {
+    host = document.createElement("div");
+    root = createRoot(host);
+    act(() => root!.render(<Slow enabled={false} />));
+    perf = 600_000;
+    act(() => root!.render(<Slow enabled={true} />));
+    expect(seen).toBe("2026-01-01T00:10:00.000Z");
+  });
+});
+
 describe("useClock 的速度在 ready 之後才定", () => {
   it("先用 1 建好、之後變 60：之後過 60 秒，多 3600 秒", () => {
     host = document.createElement("div");

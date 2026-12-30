@@ -1,10 +1,13 @@
+import type { TimeSelection } from "../lists/time.ts";
 import { EMPTY_FILTER, type Filter } from "./model.ts";
 
 // 更新日誌離開時的樣子，只放在這一個記憶體物件裡。重新整理就沒了，這是對的。
 // 不寫任何瀏覽器儲存（Requirement 3 第 8 條）。從規格頁或任務頁返回時還原（第 9 條）。
+// 時段與週只在更新日誌與它的規格頁之間留著（specs/lists-unified 7.18、8.7）。
 export interface ViewState {
-  // 哪一週。null 是沒選過，用最新的一週
-  week: string | null;
+  time: TimeSelection;
+  // 哪一週：週一 0:00 的毫秒。null 是最新一週
+  week: number | null;
   filter: Filter;
   // 展開說明的則
   expanded: Set<number>;
@@ -13,12 +16,34 @@ export interface ViewState {
   scrollY: number;
 }
 
+const ALL_TIME: TimeSelection = { preset: "all", custom: null, zoom: null };
+
 function fresh(): ViewState {
-  return { week: null, filter: EMPTY_FILTER, expanded: new Set(), minorOpen: new Set(), scrollY: 0 };
+  return { time: ALL_TIME, week: null, filter: EMPTY_FILTER, expanded: new Set(), minorOpen: new Set(), scrollY: 0 };
 }
 
 export const viewState: ViewState = fresh();
 
 export function resetViewState(): void {
   Object.assign(viewState, fresh());
+}
+
+// 手機的分頁窗格不卸載：掛著的清單要自己知道時段與週回到預設了。
+const listeners = new Set<() => void>();
+
+export function onViewLeft(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// 清單元件離開時就卸載了，所以聽網址的是這個模組，不是元件。
+if (typeof window !== "undefined") {
+  window.addEventListener("hashchange", () => {
+    if (/^#\/(?:update-log|m\/specs)/.test(window.location.hash)) return;
+    viewState.time = ALL_TIME;
+    viewState.week = null;
+    for (const listener of listeners) listener();
+  });
 }

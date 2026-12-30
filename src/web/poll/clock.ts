@@ -29,8 +29,8 @@ export function createClock(speed: number): Clock {
   };
 }
 
-// serverNow 換了就對齊；enabled 時每秒更新一次。回傳目前的現在（讀不出來是空字串，AgeBadge 寫「不知道等多久」）。
-export function useClock(serverNow: string | null, enabled: boolean, speed: number): ClockTick {
+// serverNow 換了就對齊；enabled 時每 everyMs 更新一次。回傳目前的現在（讀不出來是空字串，AgeBadge 寫「不知道等多久」）。
+export function useClock(serverNow: string | null, enabled: boolean, speed: number, everyMs = 1000): ClockTick {
   // speed 在 ready 之後才定，所以速度變了要重建；重建後下面那個 effect 會重新對齊。
   const clock = useMemo(() => createClock(speed), [speed]);
   const [now, setNow] = useState<ClockTick>(asClockTick(serverNow ?? ""));
@@ -42,8 +42,11 @@ export function useClock(serverNow: string | null, enabled: boolean, speed: numb
   }, [clock, serverNow]);
   useEffect(() => {
     if (!enabled) return;
-    const id = window.setInterval(() => setNow(asClockTick(clock.read(performance.now()) ?? "")), 1000);
+    const tick = (): void => setNow(asClockTick(clock.read(performance.now()) ?? ""));
+    // 換得慢的：打開時先換一次，停著的那段時間不用再等一輪。
+    if (everyMs > 1000) tick();
+    const id = window.setInterval(tick, everyMs);
     return () => window.clearInterval(id);
-  }, [clock, enabled]);
+  }, [clock, enabled, everyMs]);
   return now;
 }
