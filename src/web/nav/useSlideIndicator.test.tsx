@@ -89,7 +89,7 @@ describe("useSlideIndicator（透過 MainNav）", () => {
     const host = await mount(nav("home"));
     expect(ind(host)?.getAttribute("aria-hidden")).toBe("true");
     expect(ind(host)?.closest("a")).toBeNull();
-    expect(host.querySelectorAll("a")).toHaveLength(4);
+    expect(host.querySelectorAll("a")).toHaveLength(5);
     await rerender(nav("done"));
     const cur = host.querySelectorAll('[aria-current="page"]');
     expect(cur).toHaveLength(1);

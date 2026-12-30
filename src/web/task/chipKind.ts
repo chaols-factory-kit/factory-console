@@ -12,7 +12,7 @@ export const CHIP_KIND: Record<Box, ChipKind> = {
   規格關卡: "wait",
   審查關卡: "wait",
   驗證關卡: "wait",
-  工廠外迴圈: "wait",
+  外迴圈: "wait",
   分辨: "station",
   規格: "station",
   實作: "station",

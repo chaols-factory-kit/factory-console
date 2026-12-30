@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 「工廠外迴圈」頁。specs/outer-loop-page 子任務 2。
+// 「外迴圈」頁。specs/outer-loop-page 子任務 2。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, type ReactNode } from "react";
@@ -210,10 +210,10 @@ describe("標題與六站", () => {
     expect(history(host)).not.toBeNull();
   });
 
-  it("電腦版的路徑由外殼畫；手機版頁面自己畫「產線 / 工廠外迴圈」", async () => {
+  it("手機版頁面自己畫路徑「產線 / 外迴圈」", async () => {
     const host = await open(seedView("decide"), undefined, true);
     const crumbs = host.querySelector('nav[aria-label="麵包屑"]')!;
-    expect(crumbs.textContent).toBe("產線工廠外迴圈");
+    expect(crumbs.textContent).toBe("產線外迴圈");
     expect(crumbs.querySelector("a")!.getAttribute("href")).toBe("#/m/line");
   });
 });
@@ -658,6 +658,7 @@ describe("結束的畫面", () => {
 describe("讀不到", () => {
   it("寫原因，不畫成沒有建議或還沒跑過", async () => {
     const host = await open(null);
+    expect(host.querySelector("h1")!.textContent).toBe("外迴圈");
     expect(host.querySelector('[role="alert"]')!.textContent).toBe("讀不到外迴圈：壞掉了");
     expect(host.textContent).not.toContain("沒有要改的");
     expect(host.textContent).not.toContain("還沒跑過");
@@ -792,7 +793,7 @@ describe("掛在 App 上", () => {
   it.each([
     ["電腦", 1280, "#/outer-loop"],
     ["手機", 390, "#/m/outer-loop"],
-  ])("%s：直接貼網址開得到，路徑是「產線 / 工廠外迴圈」", async (_name, w, hash) => {
+  ])("%s：直接貼網址開得到，電腦版沒有路徑、手機版是「產線 / 外迴圈」", async (_name, w, hash) => {
     width = w;
     window.history.replaceState(null, "", `/${hash}`);
     const s = stub(seedView("decide"));
@@ -816,7 +817,12 @@ describe("掛在 App 上", () => {
       // 電腦版外殼另有自己的 h1。
       expect([...host.querySelectorAll("h1")].map((h) => h.textContent)).toContain("還有 2 個建議等你決定");
     });
-    expect(host.querySelector('nav[aria-label="麵包屑"]')!.textContent).toBe("產線工廠外迴圈");
+    const crumbs = host.querySelector('nav[aria-label="麵包屑"]');
+    if (w === 390) expect(crumbs!.textContent).toBe("產線外迴圈");
+    else {
+      expect(crumbs).toBeNull();
+      expect(host.querySelector('nav[aria-label="主導覽"] [aria-current="page"]')?.textContent).toBe("外迴圈");
+    }
     expect(s.calls).toContain("/api/outer-loop");
   });
 });

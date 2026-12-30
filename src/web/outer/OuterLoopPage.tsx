@@ -26,13 +26,13 @@ import { Stations } from "./Stations.tsx";
 import { DecidePanel } from "./SuggestionCard.tsx";
 import { useOuterLoop } from "./useOuterLoop.ts";
 
-// 「工廠外迴圈」。由上到下：路徑、標題、六站、那一站的內容、以前改過的。
+// 「外迴圈」。由上到下：路徑、標題、六站、那一站的內容、以前改過的。
 // 畫面照 docs/design/factory-outer-loop，規則見 specs/outer-loop-page/design.md 第 6 節。
 
-// 手機外殼沒有麵包屑，頁面自己畫。電腦版的在 navModel。
+// 手機外殼沒有麵包屑，頁面自己畫。電腦版這一頁在主導覽有自己的一格，不畫麵包屑。
 const MOBILE_CRUMBS: Crumb[] = [
   { label: "產線", href: "#/m/line" },
-  { label: "工廠外迴圈", href: null },
+  { label: "外迴圈", href: null },
 ];
 
 function titleOf(view: OuterView): string {
@@ -158,7 +158,7 @@ export function OuterLoopPage({ repo, now, mobile = false }: { repo: string; now
   return (
     <div className={styles.page} data-yield={(drawer?.current ?? null) === null ? undefined : true}>
       {mobile ? <Breadcrumb crumbs={MOBILE_CRUMBS} /> : null}
-      <h1 className={styles.title}>{view === null ? "工廠外迴圈" : titleOf(view)}</h1>
+      <h1 className={styles.title}>{view === null ? "外迴圈" : titleOf(view)}</h1>
       {failure === null ? null : <p role="alert">讀不到外迴圈：{failure}</p>}
       {view !== null ? (
         // 換了一次外迴圈，點過的那一站就不算了。

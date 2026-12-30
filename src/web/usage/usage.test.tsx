@@ -29,7 +29,7 @@ describe("路由與導覽", () => {
   });
   it("最後一格是用量，只有在用量頁帶 aria-current", () => {
     const on = html(createElement(MainNav, { current: "usage" }));
-    expect(on.match(/<a /g)?.length).toBe(4);
+    expect(on.match(/<a /g)?.length).toBe(5);
     expect(on).toMatch(/aria-current="page"[^>]*>|<a [^>]*href="#\/usage"/);
     expect(on.match(/aria-current="page"/g)?.length).toBe(1);
     expect(on.lastIndexOf("用量")).toBeGreaterThan(on.indexOf("更新日誌"));

@@ -123,7 +123,7 @@ function outerPlace(outer: NonNullable<Task["outer"]>, timeline: Timeline): Task
   if (outer.waiting === null) return null;
   const asked = timeline.filter((e) => e.type === "labeled" && e.label === "fac-needs-decision").at(-1);
   return {
-    box: "工廠外迴圈",
+    box: "外迴圈",
     state: "waiting",
     since: asked?.type === "labeled" ? asked.at : null,
     blocker_station: false,

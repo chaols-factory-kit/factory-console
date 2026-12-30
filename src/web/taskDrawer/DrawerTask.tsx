@@ -111,7 +111,7 @@ export function DrawerTask({
     };
     return (
       <div className={css.state} data-part="drawer-outer">
-        <Anchor href={href} onClick={toOuter}>打開工廠外迴圈</Anchor>
+        <Anchor href={href} onClick={toOuter}>打開外迴圈</Anchor>
       </div>
     );
   }

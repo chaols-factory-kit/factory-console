@@ -368,7 +368,7 @@ describe("更多頁不再有搬去頭像選單的三項", () => {
 });
 
 describe("更多頁", () => {
-  it("依序：新任務、跑派工、啟動外迴圈、工廠外迴圈、每一頁被打開幾次、亮暗切換、電腦版", async () => {
+  it("依序：新任務、跑派工、啟動外迴圈、外迴圈、每一頁被打開幾次、亮暗切換、電腦版", async () => {
     const host = await renderMore();
     const items = [...host.querySelectorAll(".m-more-item")];
     expect(items).toHaveLength(7);
@@ -377,7 +377,7 @@ describe("更多頁", () => {
     expect(items[1]!.textContent).toContain("跑派工");
     expect(items[1]!.querySelector("a")!.getAttribute("href")).toBe("#/m/dispatch");
     expect(items[2]!.querySelector("button [data-name]")!.textContent).toBe("啟動外迴圈");
-    expect(items[3]!.textContent).toBe("工廠外迴圈");
+    expect(items[3]!.textContent).toBe("外迴圈");
     expect(items[3]!.querySelector("a")!.getAttribute("href")).toBe("#/m/outer-loop");
     expect(items[4]!.textContent).toBe("每一頁被打開幾次");
     expect(items[4]!.querySelector("a")!.getAttribute("href")).toBe("#/m/page-opens");

@@ -82,6 +82,12 @@ describe("sendDesktop", () => {
     expect(made[0]!.options).toEqual({ body: "某個標題", tag: "gate-109:驗證關卡", silent: true });
   });
 
+  it("外迴圈任務：通知標題寫「到了外迴圈」", () => {
+    stub("granted");
+    sendDesktop([g(9960, "外迴圈")]);
+    expect(made[0]!.title).toBe("#9960 到了外迴圈");
+  });
+
   it("多筆只送一則，內文最多三行", () => {
     stub("granted");
     sendDesktop([g(1, "規格關卡"), g(2, "審查關卡"), g(3, "待補充"), g(4, "待裁決")]);

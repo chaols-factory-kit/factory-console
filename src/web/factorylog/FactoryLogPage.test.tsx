@@ -526,11 +526,11 @@ const crumbs = (host: ParentNode): [string, string | null][] =>
   [...host.querySelectorAll('nav[aria-label="麵包屑"] li')].map((li) => [li.textContent ?? "", li.querySelector("a")?.getAttribute("href") ?? null]);
 
 describe("整個控制台裡的外迴圈紀錄頁", () => {
-  it("電腦：麵包屑、亮「更新日誌」、打開一次只打一次 /api/factory-log", async () => {
+  it("電腦：麵包屑、亮「外迴圈」、打開一次只打一次 /api/factory-log", async () => {
     const { host, calls } = await mountApp("#/outer-loop-log");
     expect(host.querySelector("main h1")?.textContent).toBe("外迴圈紀錄");
-    expect(crumbs(host)).toEqual([["產線", "#/"], ["工廠外迴圈", "#/outer-loop"], ["外迴圈紀錄", null]]);
-    expect(host.querySelector('nav[aria-label="主導覽"] [aria-current="page"]')?.textContent).toBe("更新日誌");
+    expect(crumbs(host)).toEqual([["產線", "#/"], ["外迴圈", "#/outer-loop"], ["外迴圈紀錄", null]]);
+    expect(host.querySelector('nav[aria-label="主導覽"] [aria-current="page"]')?.textContent).toBe("外迴圈");
     expect(host.querySelector('main[data-ready="true"]')).not.toBeNull();
     await click(rowOf(host, "改動1"));
     expect(calls.filter((c) => c === "/api/factory-log")).toHaveLength(1);
@@ -540,7 +540,7 @@ describe("整個控制台裡的外迴圈紀錄頁", () => {
     width = 390;
     const { host, calls } = await mountApp("#/m/outer-loop-log");
     expect(host.querySelector(".m-shell")).not.toBeNull();
-    expect(crumbs(host)).toEqual([["產線", "#/m/line"], ["工廠外迴圈", "#/m/outer-loop"], ["外迴圈紀錄", null]]);
+    expect(crumbs(host)).toEqual([["產線", "#/m/line"], ["外迴圈", "#/m/outer-loop"], ["外迴圈紀錄", null]]);
     expect(host.querySelector('nav[aria-label="主要"] [aria-current="page"]')?.textContent).toBe("更新日誌");
     expect(host.querySelector('main[data-ready="true"]')).not.toBeNull();
     expect(calls.filter((c) => c === "/api/factory-log")).toHaveLength(1);

@@ -69,10 +69,10 @@ const WAITING = [
 ] as const;
 
 describe("外迴圈任務的 outer 與所在的框", () => {
-  it.each(WAITING)("%s 停在「工廠外迴圈」等廠主", async (kind, waiting, count) => {
+  it.each(WAITING)("%s 停在「外迴圈」等廠主", async (kind, waiting, count) => {
     const task = await listed(kind);
     expect(task.outer).toEqual({ waiting, count });
-    expect(task.place).toMatchObject({ box: "工廠外迴圈", state: "waiting", since: askedAt(kind) });
+    expect(task.place).toMatchObject({ box: "外迴圈", state: "waiting", since: askedAt(kind) });
   });
 
   it.each(["waiting", "running", "applying", "merging", "done", "nothing", "failed", "closed", "checking", "unreadable"])(
@@ -87,7 +87,7 @@ describe("外迴圈任務的 outer 與所在的框", () => {
   it("重寫中而另一個建議還沒決定：卡片不消失", async () => {
     const task = await listed("rewriting");
     expect(task.outer).toEqual({ waiting: "decide", count: 1 });
-    expect(task.place?.box).toBe("工廠外迴圈");
+    expect(task.place?.box).toBe("外迴圈");
   });
 
   it("別的任務沒有 outer", async () => {
@@ -101,7 +101,7 @@ describe("外迴圈任務的 outer 與所在的框", () => {
     const load = await app.request(`/api/poll?seed-outer=decide`, { headers: { Host: HOST } });
     const polled = ((await load.json()) as { tasks: Task[] }).tasks.find((t) => t.number === TASK)!;
     expect(polled.outer).toEqual({ waiting: "decide", count: 2 });
-    expect(polled.place?.box).toBe("工廠外迴圈");
+    expect(polled.place?.box).toBe("外迴圈");
   });
 
   it("狀態檔變了、任務沒變，下一次讀就跟著變", async () => {
@@ -116,7 +116,7 @@ describe("外迴圈任務的 outer 與所在的框", () => {
       const res = await json<{ tasks: Task[] }>("/api/poll", on);
       return res.tasks.find((t) => t.number === TASK)!;
     };
-    expect((await read()).place?.box).toBe("工廠外迴圈");
+    expect((await read()).place?.box).toBe("外迴圈");
     const state = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     // 長度也要變，讀檔的暫存才一定看得出來。
     writeFileSync(file, JSON.stringify({ ...state, stage: "apply", note: "改好了" }));
@@ -146,13 +146,13 @@ describe("外迴圈任務的 outer 與所在的框", () => {
     const decide = readFileSync(join(SEED, "outer", "decide", own), "utf8");
     const task = await withFiles("decide", { [own]: decide, "1.json": "{ 寫到一半", "2.json": '{ "stage": "看不懂的一步" }' });
     expect(task.outer).toEqual({ waiting: "decide", count: 2 });
-    expect(task.place?.box).toBe("工廠外迴圈");
+    expect(task.place?.box).toBe("外迴圈");
   });
 
-  it.each(BROKEN)("自己的狀態檔%s，任務帶待裁決：照樣停在「工廠外迴圈」", async (_name, text) => {
+  it.each(BROKEN)("自己的狀態檔%s，任務帶待裁決：照樣停在「外迴圈」", async (_name, text) => {
     const task = await withFiles("unreadable-asked", { [own]: text });
     expect(task.outer).toEqual({ waiting: "unreadable", count: 0 });
-    expect(task.place).toMatchObject({ box: "工廠外迴圈", state: "waiting", since: askedAt("unreadable-asked") });
+    expect(task.place).toMatchObject({ box: "外迴圈", state: "waiting", since: askedAt("unreadable-asked") });
   });
 
   it.each(BROKEN)("自己的狀態檔%s，任務沒有待裁決：不出現", async (_name, text) => {
@@ -169,7 +169,7 @@ describe("外迴圈任務的 outer 與所在的框", () => {
 
   it("讀不懂的那一筆，通知與新到提醒照發", async () => {
     const task = await listed("unreadable-asked");
-    expect(pendingGates([task])).toMatchObject([{ number: TASK, gate: "工廠外迴圈", handling: "owner" }]);
+    expect(pendingGates([task])).toMatchObject([{ number: TASK, gate: "外迴圈", handling: "owner" }]);
     const notes = deriveNotifications({
       tasks: [task],
       now: NOW,
@@ -177,7 +177,7 @@ describe("外迴圈任務的 outer 與所在的框", () => {
       parentOf: () => null,
       handling: { settings: null, parent: () => null },
     });
-    expect(notes).toMatchObject([{ number: TASK, kind: "decision", to: { type: "box", box: "工廠外迴圈" }, handled: null }]);
+    expect(notes).toMatchObject([{ number: TASK, kind: "decision", to: { type: "box", box: "外迴圈" }, handled: null }]);
   });
 
   it("不在等廠主的外迴圈任務，開它的完整歷史是找不到", async () => {

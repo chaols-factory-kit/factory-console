@@ -17,7 +17,7 @@ export type Route =
   // 外迴圈紀錄。
   | { page: "factory-log" }
   | { page: "m-factory-log" }
-  // 工廠外迴圈。
+  // 外迴圈。
   | { page: "outer-loop" }
   | { page: "m-outer-loop" }
   // 與腳手架差異。

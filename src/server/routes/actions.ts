@@ -194,7 +194,7 @@ export function postAction(
   });
 }
 
-export const OUTER_TASK = "這是外迴圈任務，請到「工廠外迴圈」頁處理";
+export const OUTER_TASK = "這是外迴圈任務，請到「外迴圈」頁處理";
 
 export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
   const route = (path: string, run: (c: Context, body: Record<string, unknown>, events: EventContext) => Promise<EventResult>) =>

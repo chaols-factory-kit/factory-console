@@ -21,7 +21,7 @@ const NONE = "當時沒有記";
 // 手機外殼沒有麵包屑，頁面自己畫。電腦版的在 navModel。
 const MOBILE_CRUMBS: Crumb[] = [
   { label: "產線", href: "#/m/line" },
-  { label: "工廠外迴圈", href: "#/m/outer-loop" },
+  { label: "外迴圈", href: "#/m/outer-loop" },
   { label: "外迴圈紀錄", href: null },
 ];
 

@@ -31,7 +31,7 @@ export type Box =
   | "待補充" | "待裁決" | "不處理"
   | "異常"
   // 外迴圈任務停在等廠主的那一格。產線圖沒有它。
-  | "工廠外迴圈";
+  | "外迴圈";
 
 export type TaskState = "running" | "waiting" | "queued";
 
