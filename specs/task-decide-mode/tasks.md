@@ -50,26 +50,29 @@
   - _Requirements: 2.1, 2.3, 2.5, 2.8, 2.9, 2.10, 5.2, 5.3, 5.4_
   - _Boundary: 共用元件_
 
-- [ ] 4. 狀態與儲存
+- [x] 4. 狀態與儲存
   - _Depends: 1, 2_
-- [ ] 4.1 每一關的狀態、能不能存、要不要提醒
+- [x] 4.1 每一關的狀態、能不能存、要不要提醒
   - 新增 `src/shared/gate-states.ts` 與 `src/shared/gate-change.ts`，照 `design.md` 第 6 節的兩張表
   - `model.ts` 加關卡狀態的型別
   - 可觀察完成狀態：兩張表一列至少一個測試。受影響的子任務只算審查與驗證
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 5.1, 5.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 11.1, 11.2, 11.4, 11.5, 11.6, 11.7, 11.12, 11.13_
   - _Boundary: 狀態與儲存_
-- [ ] 4.2 讀關卡狀態的路由
+  - _偏離原計畫：design 寫 `gateStates(task, 五格)`。任務資料看不出是不是子任務、有沒有沒有畫面放行。改成 `gateStates(task, gates, subtask)`，`gates` 帶五格與出處_
+  - _偏離原計畫：design 的判法表第 4 條沒有列主任務。讀不到主任務而這一筆沒有自己定完五關時，不知道改之前是什麼。改成：照派工當五關全停，改鬆時擋下並寫讀不到主任務_
+- [x] 4.2 讀關卡狀態的路由
   - 新增 `src/server/gate-state/load.ts` 與 `src/server/routes/gate-state.ts`，掛進 `app.ts`、`main.ts`
   - seed 模式照網址的 `seed-factory` 讀設定，跟 `/api/settings` 同一套。github 模式不看
   - 可觀察完成狀態：用 seed 來源測得到 #9346 回四筆子任務、#9342 回工人在跑、#9344 回已排進合併。讀取丟錯時回 `unreadable`
   - _Requirements: 3.6, 6.10, 11.5, 11.7, 11.12, 11.13_
   - _Boundary: 狀態與儲存_
-- [ ] 4.3 儲存
+- [x] 4.3 儲存
   - `/gate` 改收 `seen`、`cells`、`ack`，重讀後跑同一支 `judge`
   - `writer.setGateLabel` 換成 `setGateLabels`：一次貼，舊的照 `planRemovals` 一張一張撕
   - 可觀察完成狀態：測試看得到貼與撕的請求順序。撕失敗回「只改了一半」，`seen` 不同回「別人先改了」，`ack` 對不上回「狀況變了，請再看一次」。窮舉「舊的標籤組合 × 新的目標」，沒有一步讓任何一格比前後兩者都鬆
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.10_
   - _Boundary: 狀態與儲存_
+  - _偏離原計畫：design 寫舊的照 `planRemovals` 撕，途中不會比前後都鬆。舊標籤的需求那一格同時帶 `stop-if-ui` 與 `auto` 時，撕任一張都會讓那一格比「五格全停」鬆。改成：多貼一張 `fac-gate-requirements-stop` 撐著，最後才撕（`planWrite`）_
 
 - [ ] 5. 任務頁看
   - _Depends: 1, 2, 3, 4_

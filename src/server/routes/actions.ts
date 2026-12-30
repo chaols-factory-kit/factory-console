@@ -3,7 +3,11 @@
 // 跑派工（B8）不在這裡。
 import type { Context, Hono } from "hono";
 import { MAX_BODY_BYTES } from "../../shared/annotate.ts";
-import type { EventResult, Task } from "../../shared/model.ts";
+import type { EventResult, GateCell, Task } from "../../shared/model.ts";
+import { judge } from "../../shared/gate-change.ts";
+import { gateSettingLabels, targetLabels } from "../../shared/gate-labels.ts";
+import type { Source } from "../config.ts";
+import { loadGateState } from "../gate-state/load.ts";
 import type { Screenshotter } from "../annotate/screenshot.ts";
 import { checkImage, submitAnnotations } from "../annotate/submit.ts";
 import { RETRIAGE_LABELS } from "../../shared/triage-labels.ts";
@@ -59,6 +63,9 @@ export interface ActionDeps {
   line: LineContext | undefined;
   hasCredential: () => boolean;
   noCredential: string;
+  source: Source;
+  // 派工在跑清單的路徑。沒給就當成讀不到工人在不在跑，/gate 不收改鬆。
+  runningFile?: string | undefined;
   // 腳手架差異的讀取，三支送出路由送之前用它重讀。
   scaffold: ScaffoldState;
   // 標註送出要的截圖器與方案 port。沒給就沒有 /annotate。
@@ -66,6 +73,9 @@ export interface ActionDeps {
 }
 
 const fail = (error: string): EventResult => ({ ok: false, error });
+
+export const LOOK_AGAIN = "狀況變了，請再看一次";
+export const NOTHING_TO_SAVE = "沒有改動，不送";
 
 export const SCAFFOLD_STALE = "內容變了，請重新看一次";
 export const SCAFFOLD_SKIP_PENDING = "剛剛按了略過，等它處理完再升級";
@@ -299,15 +309,34 @@ export function registerActionRoutes(app: Hono, deps: ActionDeps): void {
     return writer.swapKindLabel(events, { issue: task.number, seen: task.kind_labels, add: to, remove: current });
   });
 
-  // 4a. 換這一筆的模式。add 是 null 是「照預設」。已關掉的任務 freshTask 與 writer 都拒絕。
+  // 4a. 換這一筆的關卡設定。cells 是畫面上的五格，null 是「照預設」。重讀後跑跟畫面同一支 judge，不信畫面。
+  // 已關掉的任務 freshTask 與 writer 都拒絕。
   route("/api/tasks/:number/gate", async (c, body, events) => {
     const seen = strList(body.seen);
-    const add = body.add === null ? null : str(body.add);
-    if (!seen) return fail("缺少畫面上的模式標籤");
-    if (add === null && body.add !== null) return fail("缺少要換成的模式標籤");
+    const cells = body.cells;
+    if (!seen) return fail("缺少畫面上的關卡標籤");
+    // 沒帶 cells 不能當成 null：那會把標籤全撕掉。
+    if (cells !== null && (typeof cells !== "object" || Array.isArray(cells))) return fail("五格要是一個物件或 null");
     const task = await freshTask(c, null);
     if (!isTask(task)) return task;
-    return writer.setGateLabel(events, { issue: task.number, seen, add });
+    // freshTask 通過就表示 reader 與 line 都在。
+    const state = await loadGateState(
+      { reader: deps.reader!, line: deps.line!, runningFile: deps.runningFile },
+      task.number,
+      { variant: deps.source === "seed" ? c.req.query("seed-factory") : undefined, fresh: true },
+    );
+    if (!state.ok) return fail(state.reason);
+    // writer 保證 GitHub 上的關卡標籤就是 seen 才寫，所以判法也照 seen：清單的舊標籤不能讓改鬆躲過提醒。
+    const draft = cells as Record<string, GateCell> | null;
+    const verdict = judge({ ...state, task: { ...state.task, gate_labels: seen } }, draft);
+    if (!verdict.canSave) return fail(verdict.tip ?? NOTHING_TO_SAVE);
+    if (verdict.confirm && body.ack !== verdict.confirm.ack) return fail(LOOK_AGAIN);
+    // canSave 表示設定讀得到、五格寫得出標籤。
+    return writer.setGateLabels(events, {
+      issue: task.number,
+      seen: gateSettingLabels(seen, state.settings),
+      add: targetLabels(draft, state.settings)!,
+    });
   });
 
   // 4b. 看過了。只作用在路徑上這一筆。

@@ -50,6 +50,22 @@ export function targetLabels(cells: Record<string, GateCell> | null, settings: G
   return out;
 }
 
+// 一次寫入要貼哪些、照什麼順序撕。now 是任務上現在的關卡設定標籤，target 是寫完該帶的。
+// 同一格的舊值沒有 stop（需求的 stop-if-ui 加 auto）時，撕掉其中一張會讓那一格比「五格全停」鬆。
+// 這時多貼一張那一格的 stop 撐著衝突，最後才撕。
+export function planWrite(now: string[], target: string[], settings: GateSettings): { add: string[]; remove: string[] } {
+  const stale = now.filter((l) => !target.includes(l));
+  const hits = stale.map((l) => parseGateLabel(l, settings)).filter((h): h is GateLabel => h !== null && h !== "bad");
+  const guards: string[] = [];
+  for (const { id } of settings.gates) {
+    const values = new Set(hits.filter((h) => h.gate === id).map((h) => h.value));
+    if (values.size < 2 || values.has("stop")) continue;
+    const guard = settings.gate_label.replace("{gate}", id).replace("{value}", "stop");
+    if (!target.includes(guard)) guards.push(guard);
+  }
+  return { add: [...target.filter((l) => !now.includes(l)), ...guards], remove: [...planRemovals(stale, settings), ...guards] };
+}
+
 // 撕的順序：模式、逐關、寫錯的。兩組都由鬆到嚴。
 // 逐關裡同一格有兩個值的排在沒衝突的後面：衝突一解開五格就不再全停，那時不能還留著別的鬆標籤。
 export function planRemovals(remove: string[], settings: GateSettings): string[] {
