@@ -7,7 +7,7 @@
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true
     },
     "design": {
       "generated": false,
@@ -19,5 +19,5 @@
     }
   },
   "hold": "有畫面方案，要廠主看",
-  "updated_at": "2026-12-30T19:22:43Z"
+  "updated_at": "2026-12-30T19:28:53Z"
 }
