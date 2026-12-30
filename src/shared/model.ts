@@ -635,6 +635,8 @@ export interface Task {
   account_unknown?: true;
   // 關掉的任務才有，ISO 字串。開著的任務沒有這個欄位。
   closed_at?: string;
+  // 不做：已關的任務帶 fac-wont-do，或關掉時選了「不打算做」。開著的任務沒有這個欄位。
+  wont_do?: true;
   // 這一筆的時間線是從快取回的才有，值是當初讀 GitHub 的時間（ISO）。讀線上的沒有這個欄位。
   cached_at?: string;
   // /api/poll 對已關掉的任務送瘦的版本：line.stations 與 line.edges 是空的。前端用 mergeSlim 換回先前讀過的完整版。

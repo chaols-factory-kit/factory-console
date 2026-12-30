@@ -19,6 +19,8 @@ export interface IssueRef {
   labels: string[];
   created_at: string;
   closed_at?: string;
+  // GitHub 給的關閉原因，例如 completed、not_planned、duplicate。沒有就不帶。
+  state_reason?: string;
   // 同一個 repo 的父任務編號。沒有父任務、或父任務在別的 repo 就不帶。
   parent?: number;
   // 輪詢的暫存用它當鍵。沒有就不暫存。

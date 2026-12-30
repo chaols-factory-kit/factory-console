@@ -158,7 +158,7 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 | 模型 | 欄位 |
 |---|---|
 | `Console` | 看的 `repo`、`has_credential`、`source` |
-| `Task` | 編號、標題、內文、開或關、狀態標籤、類型標籤、等級、`Line`、對應的 `PullRequest`、選填的 `closed_at`（關掉的任務才有，ISO 字串） |
+| `Task` | 編號、標題、內文、開或關、狀態標籤、類型標籤、等級、`Line`、對應的 `PullRequest`、選填的 `closed_at`（關掉的任務才有，ISO 字串）、選填的 `wont_do`（只有 `true`：已關的任務帶 `fac-wont-do`，或 GitHub 的關閉原因是 `not_planned`） |
 | `Line` | 七個 `StationView`、全部 `PathEdge`、現在所在的站、上一個狀態、是否異常、等廠主做什麼 |
 | `StationView` | 站名、走過沒、是不是現在、skill 名稱、標籤事件、留言、派工紀錄、動作紀錄、沒走過時的說明 |
 | `LabelEvent` | 標籤、貼或撕、時間、誰 |

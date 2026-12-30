@@ -132,6 +132,20 @@ describe("github 來源：任務", () => {
     expect(calls[0]?.params).toMatchObject({ owner: "o", repo: "r", state: "all" });
   });
 
+  it("state_reason 有值就帶出來，null 不帶", async () => {
+    const base = { title: "t", body: "", state: "closed", labels: [], created_at: "a", closed_at: "z" };
+    const { octokit } = fake({
+      ...BASE,
+      "GET /repos/{owner}/{repo}/issues": () => [
+        { ...base, number: 1, state_reason: "not_planned" },
+        { ...base, number: 2, state_reason: null },
+      ],
+    });
+    const tasks = await createGithubSource({ octokit, owner: "o", repo: "r" }).listTasks();
+    expect(tasks[0]?.state_reason).toBe("not_planned");
+    expect(tasks[1]).not.toHaveProperty("state_reason");
+  });
+
   describe("listTasksSince", () => {
     const ISSUES = "GET /repos/{owner}/{repo}/issues";
     it("請求帶 state=closed 與 since，濾掉 PR", async () => {

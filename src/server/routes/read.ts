@@ -208,6 +208,8 @@ export function toTask(
   // 只算停在驗證關卡的那幾筆：任務開著、狀態標籤只有 fac-evidence。
   const nothing =
     issue.state === "open" && statusLabels.length === 1 && statusLabels[0] === "fac-evidence" && nothingToSee(matched, line.account, issue.body);
+  // 不做只看已關的任務。duplicate 不算。
+  const wontDo = issue.state === "closed" && (issue.labels.includes("fac-wont-do") || issue.state_reason === "not_planned");
   return {
     number: issue.number,
     title: issue.title,
@@ -229,6 +231,7 @@ export function toTask(
     ...(waitingNote ? { waiting_note: waitingNote } : {}),
     ...(line.account === null ? { account_unknown: true as const } : {}),
     ...(issue.closed_at ? { closed_at: issue.closed_at } : {}),
+    ...(wontDo ? { wont_do: true as const } : {}),
   };
 }
 

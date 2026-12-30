@@ -211,6 +211,7 @@ const READERS: Record<string, string> = {
   "detail/Walked.tsx": "任務頁：同上；trail 對空 edges 得空",
   "detail/factoryRows.ts": "只對完整版：find 得 undefined 時回 null",
   "history/threads.ts": "歷史頁：stations 與 edges 是空的而有 line.summary 就讀 summary，沒有照舊算；不讀單筆",
+  "done/model.ts": "已完成頁的退回次數：stations 與 edges 是空的而有 line.summary 就讀 summary，沒有照舊算；不讀單筆",
   "line/LineView.tsx": "任務頁的線：同 StationTabs，由 mergeSlim 換回",
   "line/graph.ts": "任務頁的線：同 StationTabs，空陣列畫出空圖，不丟錯",
   "mobile/MobileAnswer.tsx": "只對完整版：手機不啟動 poll，用 /api/load 的完整版",
