@@ -105,7 +105,7 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
     }
     return out;
   }, [source]);
-  const logged = useMemo(() => new Set((feed.items ?? []).map((i) => i.issue)), [feed.items]);
+  const logged = useMemo(() => new Map((feed.items ?? []).map((i) => [i.issue, i.title])), [feed.items]);
   const hit = useMemo(() => (query.text.trim() === "" ? null : textHit(query.text)), [query.text]);
 
   const mode = source.status === "degraded" ? "main" : query.mode;
@@ -226,7 +226,7 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
                 )}
               </div>
             ) : (
-              <DoneList rows={view.rows} cap={cap} mode={mode} children={children} hit={hit} open={open} onToggle={toggle} tasks={byNumber} repo={repo} logged={logged} />
+              <DoneList rows={view.rows} cap={cap} mode={mode} children={children} hit={hit} open={open} onToggle={toggle} tasks={byNumber} repo={repo} logged={logged} narrow={narrow} />
             )}
           </section>
           {view.rows.length > cap && (
