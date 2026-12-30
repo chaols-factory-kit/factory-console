@@ -70,6 +70,14 @@ describe("navModel：麵包屑", () => {
     expect(navModel({ page: "m-factory-log" })).toEqual({ current: "specs", crumbs: [] });
   });
 
+  it("與腳手架差異：亮更新日誌；電腦三段麵包屑，中間連工廠外迴圈，手機由頁面自己畫", () => {
+    expect(navModel({ page: "scaffold-diff" })).toEqual({
+      current: "specs",
+      crumbs: [HOME, { label: "工廠外迴圈", href: "#/outer-loop" }, { label: "與腳手架差異", href: null }],
+    });
+    expect(navModel({ page: "m-scaffold-diff" })).toEqual({ current: "specs", crumbs: [] });
+  });
+
   it("工廠外迴圈：電腦兩段麵包屑，手機由頁面自己畫", () => {
     expect(navModel({ page: "outer-loop" })).toEqual({ current: "home", crumbs: [HOME, { label: "工廠外迴圈", href: null }] });
     expect(navModel({ page: "m-outer-loop" })).toEqual({ current: "home", crumbs: [] });

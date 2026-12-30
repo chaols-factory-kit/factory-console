@@ -11,6 +11,7 @@ import { TaskLinkDrawer } from "./taskDrawer/TaskLinkDrawer.tsx";
 import { DirectTaskNotice } from "./detail/DirectTaskNotice.tsx";
 import { neighborTasks, useDirectTask } from "./detail/useDirectTask.ts";
 import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
+import { ScaffoldDiffPage } from "./scaffold/ScaffoldDiffPage.tsx";
 import { OuterLoopPage } from "./outer/OuterLoopPage.tsx";
 import { ToOuterLoop } from "./outer/ToOuterLoop.tsx";
 import { History } from "./history/History.tsx";
@@ -104,11 +105,13 @@ function isMobileDecisionRoute(r: Route): r is Extract<Route, { page: "m-answer"
   return r.page === "m-answer" || r.page === "m-review" || r.page === "m-verify" || r.page === "m-wont-do";
 }
 
-// 展示版不收外迴圈紀錄：直接打網址畫更新日誌。開頁次數也不收：手機打次數頁的網址畫「更多」。
+// 展示版不收外迴圈紀錄與「與腳手架差異」：直接打網址畫更新日誌。開頁次數也不收：手機打次數頁的網址畫「更多」。
 // 「工廠外迴圈」也不收：打網址轉回首頁。
 const SHOWCASE_INSTEAD: Partial<Record<Route["page"], Route>> = {
   "factory-log": { page: "update-log" },
   "m-factory-log": { page: "m-specs" },
+  "scaffold-diff": { page: "update-log" },
+  "m-scaffold-diff": { page: "m-specs" },
   "outer-loop": { page: "home" },
   "m-outer-loop": { page: "m-home" },
   "m-page-opens": { page: "m-more" },
@@ -627,6 +630,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         return tabShell("specs");
       case "m-factory-log":
         return shell(<FactoryLogPage mobile />);
+      case "m-scaffold-diff":
+        return shell(<ScaffoldDiffPage mobile />);
       case "m-outer-loop":
         return shell(<OuterLoopPage repo={ready.info.repo} now={outerNow || ready.info.now} mobile />);
       case "m-spec-view":
@@ -754,6 +759,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         <UpdateLogDetail key={route.raw} number={route.number} raw={route.raw} />
       ) : route.page === "factory-log" ? (
         <FactoryLogPage />
+      ) : route.page === "scaffold-diff" ? (
+        <ScaffoldDiffPage />
       ) : route.page === "outer-loop" ? (
         <OuterLoopPage repo={state.info.repo} now={outerNow || state.info.now} />
       ) : (

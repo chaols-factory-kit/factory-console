@@ -18,17 +18,18 @@ const TABLE: [string, boolean, boolean][] = [
   ["跑派工", false, true],
   ["外迴圈紀錄", true, true],
   ["工廠外迴圈", true, true],
+  ["與腳手架差異", true, true],
   ["每一頁被打開幾次", false, true],
 ];
 
 describe("頁的清單", () => {
-  it("16 種，名稱、順序、哪一種裝置有，都照需求那張表（工廠外迴圈照 outer-loop-page）", () => {
+  it("17 種，名稱、順序、哪一種裝置有，都照需求那張表（工廠外迴圈照 outer-loop-page，差異頁照 scaffold-diff）", () => {
     expect(PAGES.map((p) => [p.label, p.desktop, p.mobile])).toEqual(TABLE);
   });
 
   it("種類的代號不重複，只含固定的英文字與連字號", () => {
     const kinds = PAGES.map((p) => p.kind);
-    expect(new Set(kinds).size).toBe(16);
+    expect(new Set(kinds).size).toBe(17);
     for (const k of kinds) expect(k).toMatch(/^[a-z]+(-[a-z]+)*$/);
   });
 });
