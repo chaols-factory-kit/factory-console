@@ -16,6 +16,7 @@ import {
   IconBolt,
   IconBrandGithub,
   IconBug,
+  IconCalendar,
   IconCaretDownFilled,
   IconCaretRightFilled,
   IconCheck,
@@ -167,6 +168,8 @@ export const LoadWait = IconCircleDashed;
 export const LoadRun = IconLoader2;
 
 export const GoTo = IconArrowRight;
+// 時段的起訖鈕（specs/lists-unified）。
+export const Calendar = IconCalendar;
 // 開到別的網站（新分頁）。
 export const External = IconExternalLink;
 // GitHub 的標誌。任務頁頂端「在 GitHub 開啟」的連結。

@@ -1,0 +1,329 @@
+/* 已完成頁與更新日誌共用的條件列與換頁。版面照 docs/design/lists-unified/mock.html 與 docs/design/done-time-range/mock.html，
+   顏色走 Mantine 變數，亮暗自動跟。按鈕一律兩個 class：蓋得過 `.update-log button` 與 `.m-shell button`。 */
+
+/* 搜尋 */
+.search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.search .field {
+  height: 36px;
+  min-height: 36px;
+  font-size: 15px;
+}
+
+/* 按鈕 */
+.filters .control,
+.when .control,
+.pager .control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  font-size: 15px;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .filters .control:hover:not(:disabled),
+  .when .control:hover:not(:disabled, [aria-pressed="true"], [data-on]),
+  .pager .control:hover:not(:disabled) {
+    background: var(--mantine-color-default-hover);
+  }
+}
+.filters .control:disabled,
+.when .control:disabled,
+.pager .control:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 下拉：一組，中間沒有間隔、邊框合一，只有最外側圓角。選單對群組左邊對齊。 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.group {
+  position: relative;
+  display: inline-flex;
+}
+.group .menu:not(:first-of-type) {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.group .menu:not(:last-of-type) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.menu .picked {
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--mantine-color-blue-light);
+  font-size: 13px;
+  font-style: normal;
+}
+.group .pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 6;
+  width: max-content;
+  min-width: 220px;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 10px;
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+}
+.option {
+  border-radius: 6px;
+  padding: 0 10px;
+}
+.option:hover {
+  background: var(--mantine-color-default-hover);
+}
+.option .body {
+  align-items: center;
+}
+.option .labelWrapper {
+  flex: 1;
+}
+.option .label {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  cursor: pointer;
+}
+.option .count {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--mantine-color-dimmed);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.pop .clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: var(--mantine-color-default-hover);
+  font-size: 15px;
+}
+
+/* 時段 */
+.when {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.seg {
+  display: flex;
+}
+.seg .segment {
+  margin-left: -1px;
+  border-radius: 0;
+}
+.seg .segment:first-child {
+  margin-left: 0;
+  border-radius: 8px 0 0 8px;
+}
+.seg .segment:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.when .control[aria-pressed="true"],
+.when .control[data-on] {
+  position: relative;
+  border-color: var(--mantine-color-anchor);
+  background: var(--mantine-color-blue-light);
+}
+.rangeButton {
+  font-variant-numeric: tabular-nums;
+}
+.arrow {
+  display: inline-block;
+}
+.when .panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  /* 對齊起訖鈕；右邊放不下就往左靠 */
+  left: min(var(--range-left, 0px), max(0px, 100% - 420px));
+  z-index: 5;
+  width: min(420px, 100%);
+  min-width: min(420px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 12px;
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+}
+.fieldRow {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.fieldRow .fieldLabel {
+  font-size: 15px;
+  font-weight: 400;
+}
+.fieldRow .fieldWrapper {
+  margin: 0;
+}
+.fieldRow .field {
+  height: 36px;
+  min-height: 36px;
+  font-size: 15px;
+}
+.toNow {
+  margin: 0 0 12px calc(3em + 8px);
+}
+.quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.quick .fill {
+  height: 32px;
+  color: var(--mantine-color-text);
+}
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.error {
+  margin-right: auto;
+  color: var(--mantine-color-orange-text);
+  font-size: 14px;
+}
+.foot .action.apply {
+  border-color: var(--mantine-color-anchor);
+  background: var(--mantine-color-anchor);
+  color: var(--mantine-color-body);
+  font-weight: 600;
+}
+
+/* 換頁 */
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pager .week {
+  min-width: 190px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  .search .field {
+    height: 44px;
+    min-height: 44px;
+  }
+  .filters .control,
+  .when .control,
+  .pager .control {
+    height: 44px;
+    min-height: 44px;
+  }
+  .filters .group,
+  .filters > .control {
+    flex: 1 0 100%;
+  }
+  .group .menu {
+    flex: 1;
+    min-width: 0;
+    padding: 0 6px;
+  }
+  .menu .picked {
+    max-width: 7em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .group .pop {
+    width: 100%;
+    max-width: 100%;
+  }
+  .option .label {
+    min-height: 44px;
+  }
+  .pop .clear {
+    min-height: 44px;
+  }
+  .when .seg {
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .seg .segment,
+  .seg .segment:first-child,
+  .seg .segment:last-child {
+    margin: 0;
+    padding: 0;
+    border-radius: 8px;
+  }
+  .when .rangeButton {
+    width: 100%;
+  }
+  .when .panel {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
+  }
+  .fieldRow .field {
+    height: 44px;
+    min-height: 44px;
+  }
+  .quick .fill {
+    flex: 1;
+  }
+  .foot {
+    flex-wrap: wrap;
+  }
+  .foot .error {
+    flex: 1 0 100%;
+  }
+  .foot .action {
+    flex: 1;
+  }
+  .pager {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .pager .week {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+  }
+  .pager .control {
+    padding: 0 10px;
+  }
+}
