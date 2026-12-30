@@ -175,6 +175,23 @@ describe("GET /api/tasks/:number/history 的預覽", () => {
     expect(row.tasks).toEqual([9986]);
   });
 
+  it("#9986：有一則全文帶表格、流程圖與廠主引用；有一列併兩則留言；情境檔登記這一筆", async () => {
+    const body = await read(make(createSeedSource(seedDir)), "/api/tasks/9986/history");
+    const bodies = body.entries.flatMap((e) => e.parts.flatMap((p) => (p.body === undefined ? [] : [p.body])));
+    const long = bodies.find((b) => b.startsWith("## 待釐清問題"))!;
+    expect(long).toContain("|---|");
+    expect(long).toContain("```mermaid");
+    expect(long).toMatch(/^> —— 廠主/m);
+    expect(long).toContain("#9983");
+    expect(long).toContain("<details>");
+    expect(long).toMatch(/!\[[^\]]*\]\(https:/);
+    expect(bodies.filter((b) => b.includes("fac-station"))).toEqual([]);
+    expect(body.entries.filter((e) => e.parts.filter((p) => p.body !== undefined).length === 2).map((e) => e.text)).toEqual(["規格：代你核准需求"]);
+    const row = JSON.parse(readFileSync(join(ROOT, ".factory", "scenarios", "3398-history-markdown.json"), "utf8")) as { name: string; tasks: number[] };
+    expect(row.name).toBe("完整歷史：展開的留言排版");
+    expect(row.tasks).toEqual([9986]);
+  });
+
   it("#9984 一件都沒有", async () => {
     expect(await read(make(createSeedSource(seedDir)), "/api/tasks/9984/history")).toEqual({ entries: [], failed: [] });
   });

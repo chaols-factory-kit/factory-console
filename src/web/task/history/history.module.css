@@ -185,23 +185,37 @@
   transform: rotate(225deg);
 }
 
-/* 展開：左緣對齊一句話那一欄。全文保留換行。 */
+/* 展開：左緣對齊一句話那一欄。全文是 Markdown 畫的；寬表格與程式碼在自己的框裡捲。 */
 .body {
+  min-width: 0;
   margin: 0 6px 12px calc(6.6em + 26px);
   padding: 10px 14px;
   border-radius: 6px;
   background: var(--mantine-color-default-hover, #f8f9fa);
   font-size: 0.9rem;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.body p {
-  margin: 0;
+/* 併了兩則留言的列：分得出是兩則。 */
+.full + .full {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mantine-color-default-border, #d0d7de);
 }
 
-.body p + p {
-  margin-top: 12px;
+/* 全文框的底色就是程式碼原本的底色：框裡換成頁面底色，才看得出是程式碼。 */
+.full :global(.text pre),
+.full :global(.text :not(pre) > code) {
+  background: var(--mantine-color-body, #fff);
+}
+
+/* 框的上下間距一樣。 */
+.full :global(.text) > :first-child {
+  margin-top: 0;
+}
+
+.full :global(.text) > :last-child {
+  margin-bottom: 0;
 }
 
 .src {

@@ -35,9 +35,9 @@
   - _Requirements: 4.1, 5.2, 5.3, 5.4_
   - _Boundary: 收合時的句子_
 
-- [ ] 2. 展開的留言
+- [x] 2. 展開的留言
   - _Depends: 1_
-- [ ] 2.1 全文改傳 Markdown 原文
+- [x] 2.1 全文改傳 Markdown 原文
   - `src/server/history/comment.ts` 只去掉開頭的站名註記，`build.ts` 的全文用它
   - 改 `src/shared/history.ts` 與 `src/server/history/raw.ts` 裡 `body` 的註解
   - 跟著改 `src/server/history/comment.test.ts`、`build.test.ts`
@@ -45,14 +45,15 @@
   - 可觀察完成狀態：測試裡 `body` 保留 `##`、`**`、表格，沒有 `fac-station` 那一行
   - _Requirements: 1.9, 3.1_
   - _Boundary: 展開的留言_
-- [ ] 2.2 畫面照 Markdown 畫
+- [x] 2.2 畫面照 Markdown 畫
+  - _偏離原計畫：design 的樣式表只列四項，而全文框的底色跟 `Text` 給程式碼的底色一樣，程式碼區塊與行內程式碼在框裡看不出來。多加一條：框裡的程式碼換成頁面底色_
   - `src/web/task/history/HistoryRow.tsx`：每一則全文包在 `data-history-body` 的區塊裡，用 `<Text taskLinks>` 畫
   - `src/web/task/history/history.module.css`：照 design 第 6 節 B2 的樣式表
   - 跟著改 `HistoryPage.test.tsx` 與其他比對全文文字的畫面測試
   - 可觀察完成狀態：測試裡展開之後有 `<table>`、廠主名牌、任務連結；沒有 `<script>`；外部圖片沒有 `<img>`；點全文裡的連結那一列仍是展開的；併兩則的列有兩個 `data-history-body`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.10, 1.11, 1.12, 4.2_
   - _Boundary: 展開的留言_
-- [ ] 2.3 初始資料與情境
+- [x] 2.3 初始資料與情境
   - `seed/issues/9986.json` 補一則「待釐清問題」留言與一列併了兩則留言的決定，內容照 design 第 6 節 B2
   - 在 `.factory/scenarios/` 登記情境：`.factory/scenarios/3398-history-markdown.json`，`name` 是「完整歷史：展開的留言排版」，`tasks` 是 `[9986]`，`how` 寫電腦與手機的歷史頁網址與要展開哪一列
   - 可觀察完成狀態：`/api/tasks/9986/history` 有一則全文帶表格、流程圖與廠主引用；情境檢查的測試是綠的

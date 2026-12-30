@@ -148,7 +148,13 @@ describe("buildHistory", () => {
     expect(r.entries[0]?.also).toBeUndefined();
     expect(r.entries[0]?.answered).toBeUndefined();
     expect(r.entries[0]?.parts[0]?.ref).toEqual({ kind: "github", href: "https://github.com/a/b/issues/7#issuecomment-5" });
-    expect(r.entries[0]?.parts[0]?.body).toBe("決定：合併\n\n這是依授權選的。");
+    expect(r.entries[0]?.parts[0]?.body).toBe("## 決定：合併\n\n這是依授權選的。");
+  });
+
+  it("全文是 Markdown 原文：##、**、表格都在，沒有站名註記那一行", () => {
+    const md = "## 待釐清問題\n\n**選一個。**\n\n| 選項 | 做法 |\n|---|---|\n| A | 照現在 |";
+    const r = buildHistory(input({ timeline: [said(`<!-- fac-station: fac-implement -->\n${md}`, "2026-12-01T00:00:00Z")] }));
+    expect(r.entries[0]?.parts[0]?.body).toBe(md);
   });
 
   it("同一次核准（決定留言加代設核准）只列一列；篩「規格」也要列得到；原本的「規格」兩行拿掉", () => {
@@ -310,7 +316,7 @@ describe("buildHistory", () => {
     const r = buildHistory(input({ timeline }));
     expect(r.entries.map((e) => e.text)).toEqual(["好", "等級：留意"]);
     expect(r.entries[0]?.parts[0]?.body).toBeUndefined();
-    expect(r.entries[1]?.parts[0]?.body).toBe("等級：留意\n\n說明");
+    expect(r.entries[1]?.parts[0]?.body).toBe("## **等級**：留意\n\n說明");
   });
 
   it("停手留言帶全文與出處；早先那一次停手的留言照常列", () => {

@@ -171,13 +171,72 @@ describe("歷史頁：展開", () => {
     }
   });
 
-  it("有全文的畫全文當字，不解析；併掉的紀錄不另列", async () => {
+  it("有全文的畫全文，HTML 不執行；併掉的紀錄不另列", async () => {
     const { host } = await mount(loaded({ entries: [WITH_BODY] }));
     const row = rows(host)[0]!;
     expect(row.querySelector("[data-history-caret]")).not.toBeNull();
     await click(toggle(row)!);
-    expect(parts(row)!.textContent).toBe("等級：好撤銷\n路線：<script>alert(1)</script>");
+    expect(parts(row)!.textContent).toContain("路線：<script>alert(1)</script>");
     expect(parts(row)!.querySelector("script")).toBeNull();
+    expect(parts(row)!.querySelector("[data-history-part]")).toBeNull();
+  });
+
+  const MARKDOWN = [
+    "## 待釐清問題",
+    "",
+    "**選一個**，見 #9983 與 [說明](https://x.test/doc)。",
+    "",
+    "| 選項 | 做法 |",
+    "|---|---|",
+    "| A | 照現在 |",
+    "",
+    "> 照 A",
+    "> —— 廠主，對話",
+    "",
+    "- 第一件",
+    "",
+    "```sh",
+    "echo hi",
+    "```",
+    "",
+    "<script>alert(1)</script>",
+    "",
+    "![外部](https://x.test/a.png)",
+  ].join("\n");
+  const WITH_MARKDOWN = e(AT, "status", "待釐清問題", { parts: [{ at: AT, text: "待釐清問題", ref: gh(ISSUE), body: MARKDOWN }] });
+
+  const openMarkdown = async (): Promise<HTMLElement> => {
+    const { host } = await mount(loaded({ entries: [WITH_MARKDOWN] }));
+    await click(toggle(rows(host)[0]!)!);
+    return rows(host)[0]!;
+  };
+
+  it("全文照 Markdown 畫：標題、粗體、表格、清單、程式碼、廠主名牌、任務連結", async () => {
+    const full = (await openMarkdown()).querySelector("[data-history-body]")!;
+    expect(full.querySelector("h2")?.textContent).toBe("待釐清問題");
+    expect(full.querySelector("strong")?.textContent).toBe("選一個");
+    expect([...full.querySelectorAll("table td")].map((c) => c.textContent)).toEqual(["A", "照現在"]);
+    expect(full.querySelector("li")?.textContent).toBe("第一件");
+    expect(full.querySelector("pre code")?.textContent).toBe("echo hi\n");
+    expect(full.querySelector(".owner-quote-name")?.textContent).toBe("廠主");
+    expect(full.querySelector('a[href="#/task/9983"]')?.textContent).toBe("#9983");
+  });
+
+  it("全文不畫原始 HTML，不載入外部圖片", async () => {
+    const full = (await openMarkdown()).querySelector("[data-history-body]")!;
+    expect(full.querySelector("script")).toBeNull();
+    expect(full.textContent).toContain("<script>alert(1)</script>");
+    expect(full.querySelector("img")).toBeNull();
+    expect(full.textContent).toContain("［圖片未載入：外部］");
+  });
+
+  it("點全文裡的連結，那一列仍是展開的", async () => {
+    const row = await openMarkdown();
+    const link = row.querySelector<HTMLAnchorElement>('a[href="https://x.test/doc"]')!;
+    link.addEventListener("click", (ev) => ev.preventDefault());
+    await click(link);
+    expect(parts(row)).not.toBeNull();
+    expect(toggle(row)!.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("併成一列的兩則留言，兩則全文都畫", async () => {
@@ -416,8 +475,17 @@ describe("歷史頁的樣式", () => {
     expect(block("text")).toContain("overflow-wrap: anywhere");
     expect(block("text")).not.toContain("ellipsis");
   });
-  it("全文保留換行", () => {
-    expect(block("body")).toContain("white-space: pre-wrap");
+  it("全文框不保留換行（Markdown 畫的），寬表格在框裡捲；兩則之間有線，頭尾不留外距", () => {
+    expect(block("body")).not.toContain("pre-wrap");
+    expect(block("body")).toContain("min-width: 0");
+    expect(css).toMatch(/\.full\s*\+\s*\.full\s*\{[^}]*border-top:/);
+    expect(css).toMatch(/\.full :global\(\.text\) > :first-child\s*\{[^}]*margin-top: 0/);
+    expect(css).toMatch(/\.full :global\(\.text\) > :last-child\s*\{[^}]*margin-bottom: 0/);
+  });
+  it("全文框的底色跟程式碼原本的底色一樣，框裡的程式碼換成頁面底色才看得出來", () => {
+    expect(css).toMatch(
+      /\.full :global\(\.text pre\),\s*\.full :global\(\.text :not\(pre\) > code\)\s*\{[^}]*background: var\(--mantine-color-body/,
+    );
   });
   it("讀不到的原因有兩行上限", () => {
     expect(block("warn")).toContain("-webkit-line-clamp: 2");

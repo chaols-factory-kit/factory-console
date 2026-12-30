@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { UnstyledButton } from "@mantine/core";
 import type { HistoryEntry, HistoryPart, HistorySource } from "../../../shared/history.ts";
 import { fetchCiFailure } from "../../api.ts";
+import { Text } from "../../Text.tsx";
 import { formatClock } from "../../time.ts";
 import { runHref } from "../stepHref.ts";
 import css from "./history.module.css";
@@ -67,14 +68,16 @@ function PartLine({ source, part }: { source: HistorySource; part: HistoryPart }
 }
 
 // 展開的內容：有留言就畫全文，沒有就畫併掉的那幾筆。第一眼那一句不再寫一次。
-// 全文是別人寫的字，一律當文字節點放。
+// 全文是別人寫的字：用任務頁畫留言的同一個元件，它不開原始 HTML、擋外部圖片。
 function Parts({ entry }: { entry: HistoryEntry }): ReactNode {
   const bodies = entry.parts.filter((p) => p.body !== undefined);
   return (
     <div className={css.body} data-history-parts>
       {bodies.length > 0
         ? bodies.map((p, i) => (
-            <p key={`${p.at}-${i}`} data-history-body>{p.body}</p>
+            <div key={`${p.at}-${i}`} className={css.full} data-history-body>
+              <Text taskLinks>{p.body!}</Text>
+            </div>
           ))
         : entry.parts
             .filter((p) => p.text !== entry.text || failedJobId(entry.source, p) !== null)
