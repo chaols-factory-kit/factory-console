@@ -26,10 +26,16 @@ export interface ScaffoldRouteOptions {
   files?: ScaffoldFiles | undefined;
 }
 
+// 一次讀到的狀態與推出它的那一批升級任務。
+export interface ScaffoldSnapshot {
+  view: ScaffoldView;
+  requests: readonly UpgradeRequest[];
+}
+
 export interface ScaffoldState {
   // seedName 只有 seed 模式讀。
-  read(seedName?: string): Promise<ScaffoldView>;
-  // 控制台剛送了升級事件：記住的 GitHub 結果作廢。
+  read(seedName?: string): Promise<ScaffoldSnapshot>;
+  // 控制台剛送了升級事件，或送出前要重讀：記住的 GitHub 結果作廢。
   forget(): void;
 }
 
@@ -57,28 +63,33 @@ export function registerScaffoldDiffRoutes(app: Hono, opts: ScaffoldRouteOptions
     }
   }
 
-  function readSeed(seedName: string | undefined): ScaffoldView {
+  const snapshot = (input: ViewInput): ScaffoldSnapshot => ({
+    view: buildScaffoldView(input),
+    requests: input.requests.ok ? input.requests.list : [],
+  });
+
+  function readSeed(seedName: string | undefined): ScaffoldSnapshot {
     const seed = opts.seedDir === undefined ? undefined : readSeedScaffold(opts.seedDir, parseSeedScaffold(seedName));
-    return buildScaffoldView({
+    return snapshot({
       file: parseUpgradeFile(seed?.upgrade),
       installed: seed?.installed ?? null,
       requests: { ok: true, list: seed?.requests ?? [] },
     });
   }
 
-  async function read(seedName?: string): Promise<ScaffoldView> {
+  async function read(seedName?: string): Promise<ScaffoldSnapshot> {
     if (opts.source === "seed") return readSeed(seedName);
     // 沒給路徑：空字串讀不到任何檔，就是「派工還沒查過」。
     const file = readUpgradeFile(opts.files?.upgradeFile ?? "");
     const installed = opts.files ? readInstalledCommit(opts.files.manifestFile) : null;
     // 升級檔讀不出東西就用不到升級任務，不打 GitHub。
     const needed = file.diff.ok || file.job !== null;
-    return buildScaffoldView({ file, installed, requests: needed ? await readRequests() : { ok: true, list: [] } });
+    return snapshot({ file, installed, requests: needed ? await readRequests() : { ok: true, list: [] } });
   }
 
   app.get("/api/scaffold-diff", async (c) => {
     c.header("Cache-Control", "no-store");
-    return c.json(await read(c.req.query("seed-scaffold")));
+    return c.json((await read(c.req.query("seed-scaffold"))).view);
   });
 
   return {

@@ -1,4 +1,6 @@
-// 送得出去的 GitHub 事件，全部在這裡，一共十七個（加了 createOuterTask 與 addOuterLabel，outer-loop-page 子任務 4）。表外的不送。
+// 送得出去的 GitHub 事件，全部在這裡，一共二十個。表外的不送。
+// 二十個是加了 createUpgradeRequest、createSkipRequest、confirmUpgrade（scaffold-diff 子任務 2）。
+// 十七個是加了 createOuterTask 與 addOuterLabel（outer-loop-page 子任務 4）。
 // 十五個是加了 addRerunLabel（rerun-all-stations 第 1 塊，取代 removeStatusLabel）。
 // 十四個是加了 setTaskBody（triage-middle-states 第 2 塊，「開始」改內文）。stripParkedLine 只處理字串，不送事件。
 // 原本七個，加 commitFactoryJson（控制台第一次寫預設分支），
@@ -6,9 +8,10 @@
 // 再加 closeTask（wont-do-box 第 1 塊），
 // 再加 commitFeedback（plan-annotate 第 3 塊，一個 commit 放標註用的圖），
 // 再加 commitEvidenceMarks（media-annotate 第 2 塊，證據標示圖放進 feedback/<任務編號> 分支）。
-// 沒有一個收陣列。簽名裡沒有 repo，repo 綁在 EventContext 裡。
+// 沒有一個一次作用在兩筆任務或兩個 PR 上。簽名裡沒有 repo，repo 綁在 EventContext 裡。
 import type { EventResult } from "../../shared/model.ts";
 import { OUTER_ACTION_LABEL, OUTER_LABEL } from "../../shared/outer-loop.ts";
+import { UPGRADE_CONFIRM_LABEL, UPGRADE_LABEL, UPGRADE_SKIP_LABEL } from "../../shared/scaffold-diff.ts";
 import { matchPulls, toPullRequest } from "../line/pull.ts";
 import type { EventContext } from "./context.ts";
 import { locateSpecBranch } from "../source/spec-branch.ts";
@@ -173,6 +176,51 @@ export async function addOuterLabel(ctx: EventContext, a: { issue: number; label
   if (!OUTER_ACTION_LABEL.test(a.label)) return { ok: false, error: `不認得的標籤：${a.label}` };
   try {
     await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", { issue_number: a.issue, labels: [a.label] });
+    return { ok: true };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 16 到 18：腳手架的升級、略過、確認（specs/scaffold-diff/design.md 6.2）。標籤名寫死。
+// 版本前面一定要有半形空格：派工用字邊界找版本，中文字緊貼著就認不出。
+const SCAFFOLD_COMMIT = /^[0-9a-f]{7,40}$/;
+
+async function createScaffoldRequest(
+  ctx: EventContext,
+  a: { verb: "升級" | "略過"; commit: string; body: string; label: string },
+): Promise<EventResult> {
+  if (!SCAFFOLD_COMMIT.test(a.commit)) return { ok: false, error: `版本不合法：${a.commit}，不送` };
+  try {
+    const { data } = await ctx.request("POST /repos/{owner}/{repo}/issues", {
+      title: `${a.verb}腳手架 ${a.commit}`,
+      body: a.body,
+      labels: [a.label],
+    });
+    return urlOf(data, (d) => d.html_url);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// 16. 升級：開一筆帶 fac-upgrade 的任務，派工接手。
+export function createUpgradeRequest(ctx: EventContext, a: { commit: string }): Promise<EventResult> {
+  return createScaffoldRequest(ctx, { verb: "升級", commit: a.commit, body: "控制台按了升級。", label: UPGRADE_LABEL });
+}
+
+// 17. 略過：開一筆帶 fac-upgrade-skip 的任務。內文每一項改動一行，之後靠它認出沒有新的改動。
+export function createSkipRequest(ctx: EventContext, a: { commit: string; titles: string[] }): Promise<EventResult> {
+  const body = a.titles.map((t) => `- ${t.replace(/\s*[\r\n]+\s*/g, " ")}`).join("\n");
+  return createScaffoldRequest(ctx, { verb: "略過", commit: a.commit, body, label: UPGRADE_SKIP_LABEL });
+}
+
+// 18. 確認：在停下來的那一筆貼 fac-upgrade-confirm，只貼標籤。
+export async function confirmUpgrade(ctx: EventContext, a: { issue: number }): Promise<EventResult> {
+  try {
+    await ctx.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", {
+      issue_number: a.issue,
+      labels: [UPGRADE_CONFIRM_LABEL],
+    });
     return { ok: true };
   } catch (e) {
     return failure(e);
