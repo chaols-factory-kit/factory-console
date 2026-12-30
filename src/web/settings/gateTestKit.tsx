@@ -29,6 +29,9 @@ export function settings(over: Partial<GateSettings> = {}): GateSettings {
     gates: IDS.map((id) => ({ id, name: `格-${id}` })),
     presets: PRESETS,
     cells: all("stop"),
+    // 有 dispatch.gates 的工廠：沒有標籤的任務照 cells。
+    task_default: over.cells ?? all("stop"),
+    gate_label: "fac-gate-{gate}-{value}",
     preset: "engineer",
     parallel: 3,
     helpers: [],

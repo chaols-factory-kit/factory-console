@@ -33,11 +33,12 @@ export interface HandlingCtx {
 const ALWAYS_OWNER = ["fac-needs-info", "fac-needs-decision", "fac-wont-do"];
 
 // 子任務沿用主任務的模式停在「看證據後合併」，而關卡上沒有東西可看：派工替廠主過。
-// 任務自己貼的模式（source 是 own）不適用。見 specs/no-screen-auto-mark/design.md B3。
+// 派工看的是驗證那一格從哪裡來：任務自己設的不適用，關卡標籤讀不懂的也不適用。
+// 見 specs/no-screen-auto-mark/design.md B3。
 function passesNoScreen(task: Task, settings: GateSettings | null, parent: Pick<Task, "gate_labels"> | null): boolean {
   if (task.nothing_to_see !== true || settings === null || settings.status !== "ok") return false;
   const gates = effective(task, settings, parent);
-  return gates.source === "parent" && gates.cells[VERIFY_GATE] === "stop";
+  return gates.unread === null && gates.from[VERIFY_GATE] === "parent" && gates.cells[VERIFY_GATE] === "stop";
 }
 
 // 過時的等待紀錄：派工記成要人看，其實不用叫廠主。開頭這兩句抄自 dispatch.py。

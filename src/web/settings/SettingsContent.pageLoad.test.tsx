@@ -32,6 +32,8 @@ const SETTINGS: GateSettings = {
   gates: IDS.map((id) => ({ id, name: `格-${id}` })),
   presets: [{ id: "engineer", name: "工程師", label: "fac-gate-engineer", gates: stopAll }],
   cells: stopAll,
+  task_default: stopAll,
+  gate_label: "fac-gate-{gate}-{value}",
   preset: "engineer",
   parallel: 3,
   helpers: [],

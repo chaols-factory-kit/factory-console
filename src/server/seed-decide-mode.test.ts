@@ -2,7 +2,9 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { taskHandling } from "../shared/handling.ts";
 import type { GateSettings, Task } from "../shared/model.ts";
+import { applyReviewStop } from "../shared/review-stop.ts";
 import { readSeedNow } from "./local/now.ts";
 import { buildReader, createLineContext, standingDirs, usageDirs } from "./main.ts";
 import { checkScenarios } from "./scenario-tasks.ts";
@@ -160,6 +162,28 @@ describe("決定模式的初始資料：十四筆任務", () => {
 
   it("#9347 的標題很長", async () => {
     expect(Array.from((await tasks()).get(9347)!.title).length).toBeGreaterThanOrEqual(60);
+  });
+});
+
+// 逐關標籤要跟派工算的一樣：「誰處理」與待決定跟著它（子任務 2）。
+describe("決定模式：逐關標籤的任務誰處理", () => {
+  const load = async () => {
+    const settings = await json<GateSettings>("/api/settings?seed-factory=preset");
+    const all = await tasks();
+    const [a, b] = applyReviewStop([all.get(9352)!, all.get(9353)!], settings, () => null);
+    const ctx = { settings, parent: () => null };
+    return { a: a!, b: b!, ctx };
+  };
+
+  it("#9352 只帶 verify-auto：自動決定，不是親自決定", async () => {
+    const { a, ctx } = await load();
+    expect(taskHandling(a, ctx)).toBe("auto");
+  });
+
+  it("#9353 審查那一格兩個值：停在審查關卡、親自決定", async () => {
+    const { b, ctx } = await load();
+    expect(b.place).toMatchObject({ box: "審查關卡", state: "waiting" });
+    expect(taskHandling(b, ctx)).toBe("owner");
   });
 });
 

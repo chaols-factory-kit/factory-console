@@ -24,7 +24,7 @@ const base: GateSettings = interpretSettings(
   { ok: true, content: readFileSync("seed/factory/gates.json", "utf8"), sha: "g" },
   { ok: true, content: readFileSync("seed/factory/factory-preset.json", "utf8"), sha: "f" },
 );
-const stop: GateSettings = { ...base, cells: { ...base.cells, [REVIEW_GATE]: "stop" } };
+const stop: GateSettings = { ...base, task_default: { ...base.task_default, [REVIEW_GATE]: "stop" } };
 
 const task = (number: number, over: Partial<Task> = {}): Task =>
   ({

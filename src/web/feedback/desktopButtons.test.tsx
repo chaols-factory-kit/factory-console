@@ -27,7 +27,6 @@ const FILES = [
   "task/stations/SpecBar.tsx",
   "task/stations/TriageButtons.tsx",
   "specs/ApprovalBar.tsx",
-  "settings/GateCard.tsx",
   "settings/SettingsContent.tsx",
   "dispatch/DispatchButton.tsx",
 ];

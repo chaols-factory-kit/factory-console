@@ -808,6 +808,10 @@ export interface GateSettings {
   presets: { id: string; name: string; label: string; gates: Record<string, GateValue> }[];
   // 讀失敗時是空的，不填預設值。
   cells: Record<string, GateCell>;
+  // 一筆任務沒有任何標籤時派工用的五格。跟 cells 只在舊的預設那一種不同：審查是 auto。讀失敗時是空的。
+  task_default: Record<string, GateCell>;
+  // gates.json 的 gate_label（逐關標籤的樣板）。沒有就是空字串：不認逐關標籤。
+  gate_label: string;
   // 五格等於哪個模式。有讀不懂的格是 unreadable。
   preset: string | "custom" | "unreadable";
   // 沒有 dispatch.parallel，或不是 1 以上的整數時是 null。
@@ -832,8 +836,10 @@ export interface GateSettings {
 export interface EffectiveGates {
   cells: Record<string, GateCell>;
   source: "own" | "parent" | "default";
-  // 帶了兩個以上的模式標籤（不該發生）。
-  multiple: boolean;
+  // 每一格的出處。
+  from: Record<string, "own" | "parent" | "default">;
+  // 關卡標籤讀不懂的原因；讀得懂是 null。讀不懂時五格全停。
+  unread: string | null;
 }
 
 // 每週結論（specs/weekly-conclusion design 6.1）。

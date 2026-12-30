@@ -1,10 +1,13 @@
 // 解讀 gates.json 與 factory.json，算出現在實際的設定。
 // 五格的名字與模式只從 gates.json 讀。這個檔案不寫死任何一格或任何一個模式的 id。
 import { screenName } from "../../shared/check-note.ts";
-import { REQUIREMENTS_GATE } from "../../shared/effective.ts";
+import { REVIEW_GATE } from "../../shared/effective.ts";
+import { isValue } from "../../shared/gate-labels.ts";
 import { machineLabel } from "../../shared/machines.ts";
 import type { GateCell, GateSettings, GateValue } from "../../shared/model.ts";
 import { registered } from "../local/machines.ts";
+
+export { isValue };
 
 export type FileResult = { ok: true; content: string; sha: string } | { ok: false; error: string };
 
@@ -13,11 +16,8 @@ type Json = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-// stop-if-ui 只准在需求那一格；別格只認 stop 與 auto。
-export const isValue = (id: string, v: unknown): v is GateValue =>
-  v === "stop" || v === "auto" || (v === "stop-if-ui" && id === REQUIREMENTS_GATE);
-
 interface GatesFile {
+  gate_label: string;
   gates: GateSettings["gates"];
   presets: Preset[];
   always_stop: string[];
@@ -69,7 +69,10 @@ export function parseGatesFile(content: string): GatesFile {
   if (typeof doc.reviewed_label !== "string" || doc.reviewed_label === "") throw new Error("reviewed_label 不是字串");
   // 舊的 gates.json 可以沒有 rerun_label：少了它只是認不出「已重新派工」，不讓整份讀不懂。
   const rerun_label = typeof doc.rerun_label === "string" ? doc.rerun_label : "";
-  return { gates, presets, always_stop: doc.always_stop.map(screenName), reviewed_label: doc.reviewed_label, rerun_label };
+  // 舊的 gates.json 可以沒有 gate_label；缺洞的樣板拼不出標籤，當成沒有。
+  const template = doc.gate_label;
+  const gate_label = typeof template === "string" && template.includes("{gate}") && template.endsWith("{value}") ? template : "";
+  return { gates, presets, always_stop: doc.always_stop.map(screenName), reviewed_label: doc.reviewed_label, rerun_label, gate_label };
 }
 
 // 舊的 dispatch.autopilot.when：「all」，或標籤清單（陣列，或 {labels: [...]}）。認不得的當成沒有標籤。
@@ -87,6 +90,8 @@ function unreadable(error: string, gates?: GatesFile): GateSettings {
     gates: gates?.gates ?? [],
     presets: gates?.presets ?? [],
     cells: {},
+    task_default: {},
+    gate_label: gates?.gate_label ?? "",
     preset: "unreadable",
     parallel: null,
     helpers: [],
@@ -130,6 +135,8 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
   const ids = gates.gates.map((g) => g.id);
   const cells: Record<string, GateCell> = {};
   let legacy: GateSettings["legacy"] = null;
+  // 沒有任何標籤的任務照哪五格。null 是跟 cells 一樣。
+  let taskDefault: Record<string, GateCell> | null = null;
 
   if (dispatch.gates !== undefined) {
     const raw = dispatch.gates;
@@ -146,6 +153,8 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
     if (!picked) return unreadable(`gates.json 找不到五格全部${wantAuto ? "自動" : "停"}的模式`, gates);
     for (const id of ids) cells[id] = picked.gates[id] as GateCell;
     if (autopilot !== undefined) legacy = { when: legacyWhen(autopilot.when) };
+    // 派工的舊預設（dispatch.py 的 LEGACY_GATES）：審查不單獨停。
+    if (!wantAuto && ids.includes(REVIEW_GATE)) taskDefault = { ...cells, [REVIEW_GATE]: "auto" };
   }
 
   const hasUnreadable = ids.some((id) => cells[id] === "unreadable");
@@ -161,6 +170,8 @@ export function interpretSettings(gatesFile: FileResult, factoryFile: FileResult
     gates: gates.gates,
     presets: gates.presets,
     cells,
+    task_default: taskDefault ?? { ...cells },
+    gate_label: gates.gate_label,
     preset,
     parallel: typeof parallel === "number" && Number.isInteger(parallel) && parallel >= 1 ? parallel : null,
     helpers: helpers.map((h, i) => ({ label: machineLabel(i, helpers.length), slots: h.slots })),
