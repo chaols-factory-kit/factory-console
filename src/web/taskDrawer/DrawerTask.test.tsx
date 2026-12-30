@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +13,7 @@ import { SubtaskProvider } from "../relations/SubtaskContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { DrawerTask } from "./DrawerTask.tsx";
 import { TaskDrawerProvider, useTaskDrawer } from "./TaskDrawerContext.tsx";
+import { TaskLinkDrawer } from "./TaskLinkDrawer.tsx";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -116,6 +118,118 @@ const click = (el: Element, init: MouseEventInit = {}): Promise<void> =>
   });
 const buttonByText = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.textContent ?? "").trim() === text);
+
+describe("抽屜裡的完整歷史", () => {
+  it("點「完整歷史」打得開，不改網址；點左欄回到那一站", async () => {
+    const host = await mount(seedTasks, running.number);
+    await click(host.querySelector("a[data-history-link]")!);
+    expect(host.querySelector("[data-history]")).not.toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(host.querySelector('nav [role="tab"][aria-selected="true"]')).toBeNull();
+    const tab = host.querySelector<HTMLElement>('nav [role="tab"]:not([aria-disabled="true"])')!;
+    await click(tab);
+    expect(host.querySelector("[data-history]")).toBeNull();
+    expect(window.location.hash).toBe("");
+  });
+});
+
+describe("抽屜裡的完整歷史：停在開頭", () => {
+  it("打開歷史，抽屜的內容捲到歷史的開頭；再按一次也是，底下那一頁不動", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers>
+          <SubtaskProvider tasks={seedTasks} relations={{ phase: "loading" }}>
+            <TaskDrawerProvider repo="seed/example">
+              <Opener to={running.number} />
+              <TaskLinkDrawer tasks={seedTasks} relations={{ phase: "loading" }} now={NOW} repo="seed/example" pollAt={null} seedQuery="" settled />
+            </TaskDrawerProvider>
+          </SubtaskProvider>
+        </Providers>,
+      );
+    });
+    await click(host.querySelector("button[data-opener]")!);
+    const body = host.querySelector<HTMLElement>("[data-drawer-scroll]")!;
+    // jsdom 不排版：捲動位置自己記，歷史固定畫在抽屜內容上緣往下 800 像素。
+    let top = 1000;
+    Object.defineProperty(body, "scrollTop", { configurable: true, get: () => top, set: (v: number) => void (top = v) });
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: this === body ? 100 : this.hasAttribute("data-history") ? 900 : 0 } as DOMRect;
+    });
+    const page = vi.fn();
+    vi.stubGlobal("scrollTo", page);
+    try {
+      await click(host.querySelector("a[data-history-link]")!);
+      expect(host.querySelector("[data-history]")).not.toBeNull();
+      expect(top).toBe(1800);
+      top = 2500;
+      await click(host.querySelector("a[data-history-link]")!);
+      expect(top).toBe(3300);
+      expect(page).not.toHaveBeenCalled();
+    } finally {
+      rect.mockRestore();
+    }
+  });
+});
+
+describe("抽屜裡的完整歷史：手機寬度", () => {
+  const AT = "2026-01-01T01:00:00Z";
+  const HISTORY = {
+    entries: [{ at: AT, source: "run", text: "實作站第 1 輪，成功", run: 1, parts: [{ at: AT, text: "實作站第 1 輪，成功", ref: { kind: "github", href: "https://github.com/o/r/pull/9" } }] }],
+    failed: [],
+  };
+  const css = readFileSync(join(import.meta.dirname, "..", "mobile", "mobile.css"), "utf8");
+  let style: HTMLStyleElement;
+  let desktopMatchMedia: typeof window.matchMedia;
+
+  beforeEach(() => {
+    style = document.createElement("style");
+    style.textContent = css;
+    document.head.append(style);
+    desktopMatchMedia = window.matchMedia;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) =>
+        String(url).includes("/history") ? new Response(JSON.stringify(HISTORY), { status: 200 }) : new Response("{}", { status: 404 }),
+      ),
+    );
+  });
+  afterEach(() => {
+    style.remove();
+    window.matchMedia = desktopMatchMedia;
+  });
+
+  const phone = (): void => {
+    window.matchMedia = ((query: string) => ({ ...desktopMatchMedia(query), matches: query.includes("max-width: 639") })) as typeof window.matchMedia;
+  };
+  const openHistory = async (): Promise<HTMLElement> => {
+    const host = await mount(seedTasks, running.number);
+    await click(host.querySelector("a[data-history-link]")!);
+    await act(async () => {});
+    expect(host.querySelectorAll("[data-history-row]")).toHaveLength(1);
+    return host;
+  };
+
+  it("照手機歷史頁畫：沒有「看這一輪」，篩選與連結高 44 像素", async () => {
+    phone();
+    const host = await openHistory();
+    const history = host.querySelector<HTMLElement>("[data-history]")!;
+    expect(history.querySelector("[data-history-run]")).toBeNull();
+    expect(history.textContent).not.toContain("看這一輪");
+    for (const selector of ["[data-history-back]", "[data-history-filter]", 'a[data-source-kind="github"]']) {
+      const el = history.querySelector<HTMLElement>(selector)!;
+      expect(getComputedStyle(el).minHeight, selector).toBe("44px");
+    }
+  });
+
+  it("電腦寬度的抽屜照舊：有「看這一輪」，不加高", async () => {
+    const host = await openHistory();
+    const history = host.querySelector<HTMLElement>("[data-history]")!;
+    expect(history.querySelector("[data-history-run]")?.textContent).toBe("看這一輪");
+    expect(getComputedStyle(history.querySelector<HTMLElement>("[data-history-filter]")!).minHeight).not.toBe("44px");
+  });
+});
 
 describe("單欄與三種狀態", () => {
   it("抽屜裡沒有 InfoToggle 的收合按鈕，右欄直接接在後面", async () => {

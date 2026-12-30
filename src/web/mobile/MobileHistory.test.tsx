@@ -129,7 +129,7 @@ const RUN_AND_PR: HistoryResponse = {
   runsDir: "/w/.factory/runs",
 };
 
-async function mountHistory(state: HistoryState) {
+async function mountHistory(state: HistoryState, target: string | null = null) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createTestRoot(host);
@@ -137,7 +137,7 @@ async function mountHistory(state: HistoryState) {
   await act(async () => {
     root.render(
       <MantineProvider>
-        <MobileHistory number={12} history={{ ...state, retry }} />
+        <MobileHistory number={12} title="範例任務" history={{ ...state, retry }} target={target} />
       </MantineProvider>,
     );
   });
@@ -162,7 +162,7 @@ describe("手機歷史頁：排版與拿掉的兩樣", () => {
 
   it("沒有「看這一輪」", async () => {
     const { host } = await mountHistory(loaded(RUN_AND_PR));
-    expect(sources(host)).toEqual(["run", "pr"]);
+    expect(sources(host)).toEqual(["pr", "run"]);
     expect(host.querySelector("[data-history-run]")).toBeNull();
     expect(host.textContent).not.toContain("看這一輪");
   });
@@ -171,32 +171,42 @@ describe("手機歷史頁：排版與拿掉的兩樣", () => {
     "本機紀錄只有標籤與行號，沒有複製鈕（%s）",
     async (_name, response) => {
       const { host } = await mountHistory(loaded(response));
-      await click(host.querySelector("[data-history-expand]"));
       const refs = [...host.querySelectorAll('[data-source-kind^="local"]')];
-      // 列上一個、展開的原始紀錄一個。
-      expect(refs.map((r) => r.textContent)).toEqual(["本機紀錄第 12、13 行", "本機紀錄第 12、13 行"]);
+      expect(refs.map((r) => r.textContent)).toEqual(["本機紀錄第 12、13 行"]);
       expect(host.querySelector("[data-source-copy]")).toBeNull();
       expect(host.textContent).not.toContain("複製");
       expect(host.textContent).not.toContain("這台機器上沒有");
     },
   );
 
-  it("標題下那一行文字不變，編號、筆數、兩個時間各自一段", async () => {
+  it("最上面寫是哪一筆，接著是返回連結與「N 件事，舊的在上面」", async () => {
     const { host } = await mountHistory(loaded(RUN_AND_PR));
-    const meta = section(host).querySelector("p")!;
-    expect(meta.textContent).toBe("#12　2 筆　2026-12-22 09:00 到 2026-12-22 09:30");
-    expect([...meta.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["#12", "2 筆", "2026-12-22 09:00", "2026-12-22 09:30"]);
+    const task = host.querySelector("[data-history-task]")!;
+    expect(task.textContent).toBe("#12範例任務");
+    expect(task.compareDocumentPosition(host.querySelector("[data-history-back]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector("[data-history-count]")?.textContent).toBe("2 件事，舊的在上面");
   });
 
-  it("篩選與「原始資料」照作用，不改網址", async () => {
+  it("要展開哪一件傳得進歷史頁", async () => {
+    const two: HistoryResponse = {
+      entries: [{ at: at(5), source: "status", text: "進到審查站", parts: [{ at: at(5), text: "進到審查站", ref: { kind: "none" }, body: "全文一行" }] }],
+      failed: [],
+    };
+    const { host } = await mountHistory(loaded(two), `${at(5)}|status|進到審查站`);
+    expect(host.querySelector("[data-history-parts]")?.textContent).toBe("全文一行");
+  });
+
+  it("篩選與「連省略的也列出來」照作用，不改網址", async () => {
     window.location.hash = "#/m/task/12/history";
-    const { host } = await mountHistory(loaded(RUN_AND_PR));
+    const extra = { at: at(40), source: "ci" as const, text: "略過 1 次", extra: true as const, parts: [{ at: at(40), text: "略過 1 次", ref: { kind: "none" as const } }] };
+    const { host } = await mountHistory(loaded({ ...RUN_AND_PR, entries: [extra, ...RUN_AND_PR.entries] }));
     await click(host.querySelector('[data-history-filter="pr"]'));
     expect(sources(host)).toEqual(["pr"]);
-    expect(host.querySelector("[data-history-raw]")).toBeNull();
-    await click(host.querySelector("[data-history-raw-toggle]"));
-    expect(host.querySelector("[data-history-raw]")?.textContent).toBe("opened");
-    await click(host.querySelector('[data-history-filter="ci"]'));
+    await click(host.querySelector('[data-history-filter="all"]'));
+    expect(sources(host)).toEqual(["pr", "run"]);
+    await click(host.querySelector("[data-history-extra-toggle]"));
+    expect(sources(host)).toEqual(["pr", "run", "ci"]);
+    await click(host.querySelector('[data-history-filter="decision"]'));
     expect(host.querySelector("[data-history-empty]")?.textContent).toBe("這個來源沒有紀錄");
     expect(window.location.hash).toBe("#/m/task/12/history");
     window.location.hash = "";
@@ -208,7 +218,7 @@ describe("手機歷史頁：排版與拿掉的兩樣", () => {
     document.body.innerHTML = "";
     const part = await mountHistory(loaded({ ...RUN_AND_PR, failed: [{ source: "ci", reason: "502" }] }));
     expect(part.host.querySelector('[data-history-failed="ci"]')?.textContent).toBe("CI讀不到：502");
-    expect(sources(part.host)).toEqual(["run", "pr"]);
+    expect(sources(part.host)).toEqual(["pr", "run"]);
     document.body.innerHTML = "";
     const all = await mountHistory({ phase: "failed", reason: "HTTP 500" });
     expect(all.host.textContent).toContain("讀不到：HTTP 500");
@@ -225,22 +235,19 @@ describe("手機歷史頁的樣式", () => {
     return rules.filter(([, list]) => list!.split(",").some((s) => s.trim() === selector)).map(([, , body]) => body).join(";");
   };
 
-  it("列換行，白話排第二行、最多兩行", () => {
-    expect(under(".mobile .row")).toContain("flex-wrap: wrap");
-    expect(under(".mobile .text")).toContain("order: 1");
-    expect(under(".mobile .text")).toContain("flex-basis: 100%");
-    expect(under(".mobile .text")).toContain("-webkit-line-clamp: 2");
-    expect(under(".mobile .text")).toContain("white-space: normal");
-    for (const s of [".mobile .parts", ".mobile .raw"]) expect(under(s)).toContain("flex-basis: 100%");
+  it("第一行時間、來源、出處，白話排第二行", () => {
+    expect(under(".mobile .main")).toContain("grid-template-rows: 44px auto");
+    expect(under(".mobile .text")).toContain("grid-area: 2 / 1 / 3 / -1");
+    expect(under(".mobile .tail")).toContain("grid-area: 1 / 1");
+    expect(under(".mobile .body")).toContain("margin-left: 6px");
   });
-  it("時間與編號不換行、等寬數字", () => {
-    for (const s of [".mobile .time", ".mobile .meta span"]) {
-      expect(under(s)).toContain("white-space: nowrap");
-      expect(under(s)).toContain("tabular-nums");
-    }
+  it("時間不換行、等寬數字", () => {
+    expect(under(".mobile .time")).toContain("white-space: nowrap");
+    expect(under(".mobile .time")).toContain("tabular-nums");
   });
-  it("「原始資料」不低於 44 像素", () => {
-    expect(under(".mobile .rawToggle label")).toContain("min-height: 44px");
+  it("出處與省略的開關不低於 44 像素", () => {
+    expect(under(".mobile .tail")).toContain("min-height: 44px");
+    expect(under(".mobile .extraToggle label")).toContain("min-height: 44px");
   });
   it("長字任意處斷行", () => {
     expect(under(".mobile")).toContain("overflow-wrap: anywhere");
@@ -253,6 +260,25 @@ describe("手機歷史頁：預覽情境", () => {
     const scenario = contract.preview.scenarios.find((s) => s.name === "手機完整歷史頁");
     expect(scenario?.how).toContain("#/m/task/2381/history");
     expect(scenario?.from).toBe("specs/mobile-task-history/");
+  });
+});
+
+describe("手機歷史頁：展開與省略不多讀", () => {
+  it("展開、勾省略的之後 /history 仍是 1 次", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        const entries = [{ at: at(5), source: "status", text: "進到審查站", parts: [{ at: at(5), text: "進到審查站", ref: { kind: "none" }, body: "全文一行" }] }];
+        return { ok: true, status: 200, json: async () => ({ entries, failed: [] }) };
+      }),
+    );
+    const { host } = await open("#/m/task/12/history");
+    await click(host.querySelector("[data-history-toggle]"));
+    expect(host.querySelector("[data-history-parts]")).not.toBeNull();
+    await click(host.querySelector("[data-history-extra-toggle]"));
+    expect(host.querySelector("[data-history-task]")?.textContent).toBe("#12任務12");
+    expect(historyCalls()).toBe(1);
   });
 });
 

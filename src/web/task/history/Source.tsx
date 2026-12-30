@@ -1,9 +1,7 @@
-import { Anchor, Badge, CopyButton, Group, UnstyledButton } from "@mantine/core";
+import { Badge, CopyButton, Group, UnstyledButton } from "@mantine/core";
 import type { ReactNode } from "react";
 import type { HistoryRef } from "../../../shared/history.ts";
 import css from "./history.module.css";
-
-export const NO_LOCAL_RUN = "這台機器上沒有這一輪的紀錄";
 
 // 只拼 sed。行號清單不是純數字（或是空的）就不拼。路徑有空白等字元才加單引號。
 export function sedCommand(lines: readonly unknown[], path: string): string | null {
@@ -15,10 +13,12 @@ export function sedCommand(lines: readonly unknown[], path: string): string | nu
 
 // 連結的字：看 href 指到哪一種。
 export function githubLabel(href: string): string {
-  if (/\/pull\/\d+/.test(href)) return "PR ↗";
-  if (/\/actions\//.test(href)) return "CI ↗";
-  if (/\/(blob|tree)\//.test(href)) return "測試檔 ↗";
-  return "任務 ↗";
+  if (/#issuecomment-\d+/.test(href)) return "留言";
+  if (/\/actions\/|\/pull\/\d+\/checks/.test(href)) return "CI";
+  if (/\/commits?\/[0-9a-f]+/i.test(href)) return "commit";
+  if (/\/pull\/\d+/.test(href)) return "PR";
+  if (/\/(blob|tree)\//.test(href)) return "測試檔";
+  return "任務";
 }
 
 // 只放 http(s) 的連結，其他一律不畫成連結。
@@ -26,52 +26,34 @@ function safeHref(href: string): boolean {
   return /^https?:\/\//.test(href);
 }
 
-// 出處標記。github 紫色新分頁開；local 黃色「本機紀錄」加行號與複製；none 不畫連結。
-// runsDir 是 server 回的 .factory/runs/ 絕對路徑；沒有就當本機沒有那份紀錄。
+// 出處。github 是文字連結，新分頁開；local 黃色「本機紀錄」加行號與複製；none 什麼都不畫。
+// runsDir 是 server 回的 .factory/runs/ 絕對路徑；沒有就沒有複製鈕。
 // mobile：local 只寫標籤與行號。指令要在筆電的終端機跑，手機上用不到。
-export function Source({ source, runsDir, isRun, mobile = false }: { source: HistoryRef; runsDir: string | undefined; isRun: boolean; mobile?: boolean }): ReactNode {
+export function Source({ source, runsDir, mobile = false }: { source: HistoryRef; runsDir: string | undefined; mobile?: boolean }): ReactNode {
   if (source.kind === "github" && safeHref(source.href)) {
     return (
-      <Anchor href={source.href} target="_blank" rel="noopener noreferrer" className={css.srcLink} data-source-kind="github">
-        <Badge color="violet" variant="light" component="span">
-          {githubLabel(source.href)}
-        </Badge>
-      </Anchor>
+      <a href={source.href} target="_blank" rel="noopener noreferrer" className={`${css.srcLink} text-link`} data-source-kind="github">
+        {githubLabel(source.href)}
+      </a>
     );
   }
-  if (source.kind === "local") {
-    const path = runsDir === undefined ? null : `${runsDir.replace(/\/+$/, "")}/${source.file}`;
-    const cmd = path === null || mobile ? null : sedCommand(source.lines, path);
-    if (path === null && !mobile) {
-      return (
-        <span className={css.src} data-source-kind="local-missing">
-          <Badge color="yellow" variant="light" component="span">本機紀錄</Badge>
-          <span className={css.srcNote}>{NO_LOCAL_RUN}</span>
-        </span>
-      );
-    }
-    const lineText = source.lines.every((n) => typeof n === "number") ? `第 ${source.lines.join("、")} 行` : "";
-    return (
-      <Group gap={6} wrap="nowrap" className={css.src} data-source-kind="local">
-        <Badge color="yellow" variant="light" component="span">本機紀錄</Badge>
-        {lineText !== "" ? <span className={css.srcNote}>{lineText}</span> : null}
-        {cmd !== null ? (
-          <CopyButton value={cmd}>
-            {({ copied, copy }) => (
-              <UnstyledButton className={css.chip} onClick={copy} data-source-copy={cmd}>
-                {copied ? "已複製" : "複製"}
-              </UnstyledButton>
-            )}
-          </CopyButton>
-        ) : null}
-      </Group>
-    );
-  }
-  // none：沒有出處可連。執行紀錄那一行明說本機沒有。
+  if (source.kind !== "local") return null;
+  const path = runsDir === undefined ? null : `${runsDir.replace(/\/+$/, "")}/${source.file}`;
+  const cmd = path === null || mobile ? null : sedCommand(source.lines, path);
+  const lineText = source.lines.every((n) => typeof n === "number") ? `第 ${source.lines.join("、")} 行` : "";
   return (
-    <span className={css.src} data-source-kind="none">
-      <Badge color="gray" variant="light" component="span">無出處</Badge>
-      {isRun ? <span className={css.srcNote}>{NO_LOCAL_RUN}</span> : null}
-    </span>
+    <Group gap={6} wrap="nowrap" className={css.src} data-source-kind="local">
+      <Badge color="yellow" variant="light" component="span">本機紀錄</Badge>
+      {lineText !== "" ? <span className={css.srcNote}>{lineText}</span> : null}
+      {cmd !== null ? (
+        <CopyButton value={cmd}>
+          {({ copied, copy }) => (
+            <UnstyledButton className={css.chip} onClick={copy} data-source-copy={cmd}>
+              {copied ? "已複製" : "複製"}
+            </UnstyledButton>
+          )}
+        </CopyButton>
+      ) : null}
+    </Group>
   );
 }

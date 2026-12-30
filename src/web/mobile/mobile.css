@@ -353,10 +353,13 @@
   justify-content: center;
 }
 
+/* data-history-mobile：任務抽屜不在外殼裡，裡面的手機歷史頁靠它拿到同一條。 */
 .m-shell a,
 .m-shell button,
 .m-shell select,
-.m-shell summary {
+.m-shell summary,
+[data-history-mobile] a,
+[data-history-mobile] button {
   display: flex;
   align-items: center;
   min-height: 44px;
