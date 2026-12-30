@@ -133,7 +133,9 @@ describe("SettingsMenu", () => {
       const m = css.match(new RegExp(`(?:^|\\n|,\\s*)${sel.replace(/[.]/g, "\\.")}\\s*(?:,[^{]*)?\\{([^}]*)\\}`));
       return m?.[1] ?? "";
     };
-    expect(rule(".settings-popover")).toMatch(/width:\s*400px/);
+    // 寬度跟任務頁的決定模式視窗共用一個值。
+    expect(rule(":root")).toMatch(/--settings-popover-width:\s*400px/);
+    expect(rule(".settings-popover")).toMatch(/\bwidth:\s*var\(--settings-popover-width\)/);
     expect(rule(".settings-popover")).toMatch(/max-width:\s*calc\(100vw - 32px\)/);
     expect(rule(".settings-popover-body")).toMatch(/overflow-y:\s*auto/);
     expect(rule(".settings-popover-head")).toMatch(/flex:\s*none/);
