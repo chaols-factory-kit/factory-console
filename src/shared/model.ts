@@ -580,7 +580,8 @@ export interface PullRequest {
   rounds?: PullRound[];
   impersonated_notes: ImpersonatedNote[];
   // 排在合併佇列裡才有值。沒排、佇列沒開、讀不到佇列都是 null 或缺。
-  queue?: { position: number; state: string } | null;
+  // enqueued_at：排進佇列的時間。typical：佇列檢查平常跑幾分鐘。沒有值就不帶欄位。
+  queue?: { position: number; state: string; enqueued_at?: string; typical?: { min: number; max: number } } | null;
 }
 
 // 派工停手留言算出來的小欄位。reason 是留言「理由：」那一行，最多 80 字；沒有就是 null。
@@ -833,6 +834,60 @@ export interface GateSettings {
   rerun_label: string;
   // status 是 ok 而且沒有讀不懂的格。
   saveable: boolean;
+}
+
+// 任務頁的關卡狀態（specs/task-decide-mode/design.md 6「狀態與儲存」）。
+export type GateState = "open" | "waiting" | "passed" | "preapproved" | "round-passed" | "queued" | "no-spec";
+
+export interface GateSpecFacts {
+  // spec.json 的 approvals 原樣。缺的那一道當作沒產出、沒核准。
+  approvals: Partial<Record<"requirements" | "design" | "tasks", { generated: boolean; approved: boolean }>>;
+  preapproved: boolean;
+  hold: boolean;
+  has_ui: boolean;
+}
+
+export interface GateFacts {
+  number: number;
+  state: "open" | "closed";
+  // 狀態標籤；待補充、待裁決時是上一個狀態。不是剛好一個就是 null。
+  status: string | null;
+  gate_labels: string[];
+  major: boolean;
+  running: false | { station: Station } | "unreadable";
+  queue: "queued" | "no" | "unreadable";
+  pull: "none" | "open" | "merged";
+  spec: "none" | "unreadable" | GateSpecFacts;
+  review_passed: boolean;
+  nothing_to_see: boolean;
+}
+
+export type GateChild = GateFacts & { title: string };
+
+export type GateStateResponse =
+  | { ok: false; reason: string }
+  | {
+      ok: true;
+      settings: GateSettings;
+      task: GateFacts;
+      parent: { number: number; gate_labels: string[] } | null | "unreadable";
+      // 開著、PR 沒合併的子任務。
+      children: GateChild[] | "unreadable";
+    };
+
+export interface AffectedChild {
+  number: number;
+  title: string;
+  running: boolean;
+  waiting: boolean;
+}
+
+export interface GateJudgement {
+  dirty: boolean;
+  canSave: boolean;
+  tip: string | null;
+  warn: boolean;
+  confirm: null | { released: string[]; merge: boolean; proceed: boolean; children: AffectedChild[]; ack: string };
 }
 
 // 一筆任務實際生效的五格與來源。

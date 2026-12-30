@@ -72,7 +72,9 @@ export function registerHistoryRoutes(app: Hono, opts: HistoryRouteOptions): voi
     let pullsForQueue: number[] = [];
     const core: HistoryInput["core"] = await part(async () => {
       const [pulls, specs] = await Promise.all([reader.listPulls(), reader.listSpecFiles()]);
-      const queue = await readQueueInput(queueReader(reader, opts.source, c.req.query("seed-fail")), [issue], pulls);
+      // 這一頁不顯示「平常幾分鐘」，不給讀檢查用時的方法，readQueueInput 就不會多打那一次請求。
+      const { getMergeCheckDurations: _unused, ...queueOnly } = queueReader(reader, opts.source, c.req.query("seed-fail"));
+      const queue = await readQueueInput(queueOnly, [issue], pulls);
       const timeline = await reader.getTimeline(number);
       const task = toTask(issue, timeline, pulls, specs, lineFor(line, opts.source, c.req.query("seed-fail")), line.traces(), queue);
       const matched = matchPulls(number, pulls);

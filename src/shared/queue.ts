@@ -9,12 +9,32 @@ export interface QueueEntry {
   pull: number;
   position: number;
   state: string;
+  // 排進佇列的時間。
+  enqueued_at?: string | null;
+}
+
+// 合併佇列的檢查平常跑幾分鐘。
+export interface TypicalMinutes {
+  min: number;
+  max: number;
 }
 
 export type QueueState =
-  | { status: "ok"; entries: QueueEntry[] }
+  | { status: "ok"; entries: QueueEntry[]; typical?: TypicalMinutes | null }
   | { status: "off" }
   | { status: "unreadable"; reason: string };
+
+// 吃新的在前的毫秒清單。不到 1 分鐘的當成只加文件，丟掉；取前 20 個，少於 5 個算不出來；
+// 回中間八成的範圍，各自四捨五入到分鐘。
+export function typicalMinutes(durationsMs: number[]): TypicalMinutes | null {
+  const recent = durationsMs.filter((ms) => ms >= 60_000).slice(0, 20);
+  const n = recent.length;
+  if (n < 5) return null;
+  recent.sort((a, b) => a - b);
+  // 第幾個（從 1 數）。先乘再除，避開 0.1 與 0.9 的浮點誤差。
+  const at = (tenths: number): number => Math.round((recent[Math.ceil((tenths * n) / 10) - 1] as number) / 60_000);
+  return { min: at(1), max: at(9) };
+}
 
 export interface QueueEvent {
   at: string;

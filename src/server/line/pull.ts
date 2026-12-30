@@ -52,7 +52,13 @@ function impersonatedOf(pull: PullInfo, account: string | null): ImpersonatedNot
 export function queueOf(pull: Pick<PullInfo, "number" | "state">, queue: QueueInput["state"] | undefined): PullRequest["queue"] {
   if (pull.state !== "open" || queue?.status !== "ok") return undefined;
   const entry = queue.entries.find((e) => e.pull === pull.number);
-  return entry ? { position: entry.position, state: entry.state } : undefined;
+  if (!entry) return undefined;
+  return {
+    position: entry.position,
+    state: entry.state,
+    ...(entry.enqueued_at ? { enqueued_at: entry.enqueued_at } : {}),
+    ...(queue.typical ? { typical: queue.typical } : {}),
+  };
 }
 
 function sameCommit(a: string, b: string): boolean {

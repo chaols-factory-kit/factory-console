@@ -55,6 +55,21 @@ describe("新舊兩種說明", () => {
   });
 });
 
+describe("佇列資料帶到 PR 上", () => {
+  const entry = { pull: 1, position: 2, state: "QUEUED" };
+  const typical = { min: 6, max: 9 };
+
+  it("有值就帶 enqueued_at 與 typical", () => {
+    const q = { status: "ok" as const, entries: [{ ...entry, enqueued_at: "2026-12-04T11:55:00Z" }], typical };
+    expect(toPR(pull({}), "o", q).queue).toEqual({ position: 2, state: "QUEUED", enqueued_at: "2026-12-04T11:55:00Z", typical });
+  });
+
+  it("沒有值就不放欄位", () => {
+    const q = { status: "ok" as const, entries: [{ ...entry, enqueued_at: null }], typical: null };
+    expect(toPR(pull({}), "o", q).queue).toStrictEqual({ position: 2, state: "QUEUED" });
+  });
+});
+
 describe("任務對 PR", () => {
   it("先查分支 task/<編號>", () => {
     const r = matchPulls(8, [pull({ number: 3, branch: "task/8" }), pull({ number: 4, branch: "task/80" })]);

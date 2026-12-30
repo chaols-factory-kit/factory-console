@@ -33,8 +33,8 @@ export function dispatchOutcomePath(o: { source: "github" | "seed"; local_path: 
     : join(o.local_path, ".factory", "dispatch-outcome.json");
 }
 
-// 檔案不在或壞掉回空的，不丟錯。每一次呼叫重讀。
-export function readDispatchOutcome(path: string): Record<number, DispatchOutcome> {
+// 檔案不在或壞掉回空的物件。
+function readOutcomeFile(path: string): object {
   if (!existsSync(path)) return {};
   let data: unknown;
   try {
@@ -42,7 +42,24 @@ export function readDispatchOutcome(path: string): Record<number, DispatchOutcom
   } catch {
     return {};
   }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) return {};
+  return typeof data !== "object" || data === null || Array.isArray(data) ? {} : data;
+}
+
+// 派工記的 review_gate.<任務編號>.passed：廠主看過風險說明的那個 head。每一次呼叫重讀。
+export function readReviewPassed(path: string): Record<number, string> {
+  const gate = (readOutcomeFile(path) as { review_gate?: unknown }).review_gate;
+  const out: Record<number, string> = {};
+  if (typeof gate !== "object" || gate === null) return out;
+  for (const [key, value] of Object.entries(gate)) {
+    const passed = (value as { passed?: unknown } | null)?.passed;
+    if (/^\d+$/.test(key) && typeof passed === "string" && passed !== "") out[Number(key)] = passed;
+  }
+  return out;
+}
+
+// 檔案不在或壞掉回空的，不丟錯。每一次呼叫重讀。
+export function readDispatchOutcome(path: string): Record<number, DispatchOutcome> {
+  const data = readOutcomeFile(path);
   const out: Record<number, DispatchOutcome> = {};
   for (const [key, value] of Object.entries(data)) {
     if (!/^\d+$/.test(key) || typeof value !== "object" || value === null) continue;

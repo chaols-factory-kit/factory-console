@@ -50,6 +50,8 @@ export interface LineContext {
   traces: () => TraceIndex;
   // 派工結果。每一次呼叫重讀；沒給就是沒有結果。
   dispatchOutcomes?: () => Record<number, DispatchOutcome>;
+  // 派工記的「風險說明看過了」的 head。每一次呼叫重讀；沒給就是沒有看過。
+  reviewPassed?: () => Record<number, string>;
   // dispatch-running.json 裡正在跑的任務編號。每一次呼叫重讀；沒給就是沒有人在跑。
   runningTasks?: () => Set<number>;
   // 同一份檔案裡每一筆跑的是哪一站。沒給就不知道。

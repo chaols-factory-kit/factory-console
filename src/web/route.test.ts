@@ -224,4 +224,13 @@ describe("手機路由", () => {
     expect(parseRoute("#/outer-loop/1")).toEqual({ page: "home" });
     expect(parseRoute("#/m/outer-loop/1")).toEqual({ page: "m-home" });
   });
+
+  it("與腳手架差異：電腦與手機各一個網址", () => {
+    expect(parseRoute("#/scaffold-diff")).toEqual({ page: "scaffold-diff" });
+    expect(parseRoute("#/scaffold-diff/")).toEqual({ page: "scaffold-diff" });
+    expect(parseRoute("#/m/scaffold-diff")).toEqual({ page: "m-scaffold-diff" });
+    expect(parseRoute("#/m/scaffold-diff/")).toEqual({ page: "m-scaffold-diff" });
+    expect(parseRoute("#/scaffold-diff/1")).toEqual({ page: "home" });
+    expect(parseRoute("#/m/scaffold-diff/1")).toEqual({ page: "m-home" });
+  });
 });

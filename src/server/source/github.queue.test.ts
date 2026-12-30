@@ -84,6 +84,99 @@ describe("getMergeQueue", () => {
   });
 });
 
+describe("getMergeQueue：排進去的時間", () => {
+  it("查詢多要 enqueuedAt；有值就帶 enqueued_at，沒有就不放欄位，請求數不變", async () => {
+    const { octokit, calls } = fake({
+      [GQL]: () =>
+        queueData([
+          { position: 1, state: "QUEUED", enqueuedAt: "2026-12-14T01:00:00Z", pullRequest: { number: 10 } },
+          { position: 2, state: "QUEUED", enqueuedAt: null, pullRequest: { number: 11 } },
+        ]),
+      [RULES]: () => [{ type: "merge_queue" }],
+    });
+    const q = await createGithubSource({ octokit, owner: "o", repo: "r" }).getMergeQueue();
+    if (q.status !== "ok") throw new Error("unreachable");
+    expect(q.entries[0]?.enqueued_at).toBe("2026-12-14T01:00:00Z");
+    expect(q.entries[1] && "enqueued_at" in q.entries[1]).toBe(false);
+    expect(String(calls.find((c) => c.route === GQL)?.params.query)).toContain("enqueuedAt");
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("getMergeCheckDurations", () => {
+  const run = (branch: string, started: string, updated: string, conclusion: string | null = "success") => ({
+    head_branch: branch,
+    run_started_at: `2026-12-14T${started}Z`,
+    updated_at: `2026-12-14T${updated}Z`,
+    conclusion,
+  });
+
+  it("同一個 head_branch 算一次：最早開始到最晚更新，新的在前", async () => {
+    const { octokit, calls } = fake({
+      [RUNS]: () => ({
+        workflow_runs: [
+          run("q/pr-1", "01:00:00", "01:05:00"),
+          run("q/pr-2", "02:00:30", "02:07:00"),
+          run("q/pr-2", "02:00:00", "02:03:00"),
+        ],
+      }),
+    });
+    const src = createGithubSource({ octokit, owner: "o", repo: "r" });
+    expect(await src.getMergeCheckDurations!()).toEqual([420_000, 300_000]);
+    expect(calls).toEqual([{ route: RUNS, params: { owner: "o", repo: "r", event: "merge_group", per_page: 100 } }]);
+  });
+
+  it("有一個沒通過（失敗、取消、略過、還在跑）就整次不算", async () => {
+    const bad = ["failure", "cancelled", "skipped", null];
+    const { octokit } = fake({
+      [RUNS]: () => ({
+        workflow_runs: [
+          ...bad.flatMap((c, i) => [
+            run(`q/pr-${i}`, "01:00:00", "01:05:00"),
+            run(`q/pr-${i}`, "01:00:00", "01:06:00", c),
+          ]),
+          run("q/pr-9", "03:00:00", "03:04:00"),
+        ],
+      }),
+    });
+    expect(await createGithubSource({ octokit, owner: "o", repo: "r" }).getMergeCheckDurations!()).toEqual([240_000]);
+  });
+
+  it("讀不到丟例外", async () => {
+    const { octokit } = fake({});
+    await expect(createGithubSource({ octokit, owner: "o", repo: "r" }).getMergeCheckDurations!()).rejects.toThrow();
+  });
+});
+
+describe("請求預算：合併檢查用時", () => {
+  const MAX_REQUESTS_PER_TTL = 1;
+
+  it("10 分鐘內重讀 60 次最多打 1 次；滿 10 分鐘才再讀", async () => {
+    let clock = 0;
+    const { octokit, calls } = fake({ [RUNS]: () => ({ workflow_runs: [] }) });
+    const cached = createCachedSource(createGithubSource({ octokit, owner: "o", repo: "r" }), () => clock);
+    for (let i = 0; i < 60; i++) {
+      clock = i * 10_000;
+      await cached.getMergeCheckDurations!();
+    }
+    expect(calls.length).toBeLessThanOrEqual(MAX_REQUESTS_PER_TTL);
+    clock = 10 * 60_000;
+    await cached.getMergeCheckDurations!();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("讀失敗也記 10 分鐘，不會每一輪重試", async () => {
+    let clock = 0;
+    const { octokit, calls } = fake({});
+    const cached = createCachedSource(createGithubSource({ octokit, owner: "o", repo: "r" }), () => clock);
+    for (let i = 0; i < 60; i++) {
+      clock = i * 10_000;
+      await expect(cached.getMergeCheckDurations!()).rejects.toThrow();
+    }
+    expect(calls).toHaveLength(MAX_REQUESTS_PER_TTL);
+  });
+});
+
 describe("getQueueTrail", () => {
   const trailData = (nodes: unknown[]) => ({ data: { repository: { pullRequest: { timelineItems: { nodes } } } } });
   const events = [

@@ -252,6 +252,8 @@ export interface ReadSource {
   getQueueTrail(pull: number, runs?: Promise<MergeGroupRun[]>): Promise<QueueTrail>;
   // 合併組的執行清單，一頁。讀不到回空清單，不丟例外。不進快取。沒有這個方法的來源當作沒有執行清單。
   getMergeGroupRuns?(): Promise<MergeGroupRun[]>;
+  // 合併佇列裡通過的檢查各跑了多久，毫秒，新的在前。讀不到丟例外。沒有這個方法的來源當作讀不到。
+  getMergeCheckDurations?(): Promise<number[]>;
   // 一個分支的 CI 執行清單，一次請求，新到舊。不含 job。不進快取（快取在 server/history/cache.ts）。只讀。
   listCiRuns?(branch: string): Promise<CiRun[]>;
   // 一次執行的 job。只讀。

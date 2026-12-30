@@ -55,10 +55,10 @@
   - _Requirements: 8.1, 8.2_
   - _Boundary: 升級事件_
 
-- [ ] 3. 差異頁
+- [x] 3. 差異頁
   - _Depends: 1, 2_
   - 原稿的需求：2.1 到 2.6、2.8、3.1、4.4、4.5、7.1、7.2、9.1（`upgrade.png`、`latest.png`、`phone-upgrade.png`、`mock.html`）。
-- [ ] 3.1 網址與兩個殼
+- [x] 3.1 網址與兩個殼
   - `src/web/route.ts`：`#/scaffold-diff` 與 `#/m/scaffold-diff`。`src/web/App.tsx`、`src/web/load/pageNeeds.ts` 跟著接。
   - `src/web/nav/navModel.ts` 的麵包屑：做的時候 `#/outer-loop` 那一頁已經在 code 裡，中間一段寫「工廠外迴圈」連過去。還沒有就寫「外迴圈紀錄」，並在 PR 內文「給其他任務」寫明請 #3081 換掉。
   - `src/web/mobile/MobileShell.tsx`：手機這一頁亮「更新日誌」。
@@ -67,7 +67,7 @@
   - 可觀察完成狀態：測試看得到兩個網址各開到這一頁，麵包屑三段與連結正確，開一次記一次開頁。展示版打網址看到的是更新日誌。
   - _Requirements: 1.2, 2.1, 9.2, 9.5_
   - _Boundary: 差異頁_
-- [ ] 3.2 各種狀態的內容
+- [x] 3.2 各種狀態的內容
   - `src/web/scaffold/ScaffoldDiffPage.tsx`、`ScaffoldDiffPage.module.css`、`api.ts`、`useScaffoldDiff.ts`。
   - `api.ts` 把頁面網址的 `seed-scaffold` 與 `seed-action` 帶給請求。
   - 標題、改動清單、檢查區、按鈕的有無照 `design.md` 6.3 的表。每個欄位的來源照同一節。
@@ -77,7 +77,8 @@
   - 可觀察完成狀態：`ScaffoldDiffPage.test.tsx` 看得到每一種狀態的標題與按鈕有無。打開時第一項展開，按一列收起與展開。只有 1 項時沒有「要一起裝」那一句。兩版同一天時日期後面有時間。帶 `<b>` 的字照字面顯示。請求預算的測試是打開讀 1 次、展開 0 次，不是 `upgrading` 時不重讀，超過就紅。
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.11, 2.12, 3.1, 3.2, 5.2, 7.1, 7.2, 7.3, 7.4, 7.5, 9.1, 9.2, 9.3, 9.4_
   - _Boundary: 差異頁_
-- [ ] 3.3 按鈕與確認視窗
+  - _偏離原計畫：`design.md` 的檔案清單之外多兩個檔案：`words.ts`（放掉哪幾格的說法）、`ChangeDetail.tsx`（改前、改後，清單與確認視窗共用）。`design.md` 沒寫的字由實作定：檢查沒過的那幾句、派工沒寫原因時的兩句。打勾打叉用圖示元件，不用文字符號（守門測試不准）_
+- [x] 3.3 按鈕與確認視窗
   - 「升級」「略過」接第 2 項的三支路由。
   - `src/web/scaffold/ConfirmDialog.tsx`：列出每一個放鬆的項目與改前、改後，固定寫「腳手架沒有寫是哪幾格」。按「我了解」才送。手機的返回鍵只關視窗，用 `useBackCloses`。
   - 送成功先換成「正在升級」或「這一版已略過」。送失敗寫原因，畫面不換。
@@ -85,6 +86,8 @@
   - 驗證站證據：情境 `available`、`long`、`loosen`、`blocked`、`upgrading`、`waiting`、`stopped`、`skipped`、`latest`、`latest-docs`、`unknown`。電腦 1280 與手機 390，含深色。展開一項、`waiting` 按「升級」開確認視窗。`available` 加 `seed-action=ok` 與 `fail` 按「升級」與「略過」。
   - _Requirements: 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.3, 5.4, 6.1, 6.2, 6.5, 9.2, 9.3_
   - _Boundary: 差異頁_
+  - _偏離原計畫：`design.md` 6.3 與上面寫確認視窗固定寫「腳手架沒有寫是哪幾格」。腳手架現在會寫放掉的格（任務 #3304 留言，以它為準），改成每一項列放掉的格，用工廠設定選單上的名稱；那一項沒寫格子才寫那一句。三列檢查的關卡那一列同一個做法_
+  - _偏離原計畫：`design.md` 只寫正在升級時重讀。另外在每次送出之後（成功或失敗）讀一次，內容換了廠主才看得到_
 
 - [ ] 4. 入口與紀錄
   - _Depends: 3_

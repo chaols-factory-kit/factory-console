@@ -617,6 +617,25 @@ describe("seed 來源：合併佇列", () => {
     expect("merged_at" in (await src.getQueueTrail(8))).toBe(false);
   });
 
+  it("初始資料的佇列三筆都有排進去的時間，PR 202 是現在減 5 分鐘", async () => {
+    const q = await createSeedSource(SEED).getMergeQueue();
+    if (q.status !== "ok") throw new Error("unreachable");
+    expect(q.entries).toHaveLength(3);
+    for (const e of q.entries) expect(Number.isNaN(Date.parse(e.enqueued_at ?? ""))).toBe(false);
+    expect(q.entries.find((e) => e.pull === 202)?.enqueued_at).toBe("2026-12-04T11:55:00Z");
+  });
+
+  it("getMergeCheckDurations：讀 merge-checks.json，含至少一個不到 1 分鐘的", async () => {
+    const list = await createSeedSource(SEED).getMergeCheckDurations!();
+    expect(list.length).toBeGreaterThanOrEqual(5);
+    expect(list.some((ms) => ms < 60_000)).toBe(true);
+  });
+
+  it("getMergeCheckDurations：檔案不在回空清單", async () => {
+    const src = createSeedSource(mkdtempSync(join(tmpdir(), "seed-nochecks-")));
+    expect(await src.getMergeCheckDurations!()).toEqual([]);
+  });
+
   it("failSeedQueue（?seed-fail=queue）：兩個都回 unreadable，不是 off", async () => {
     const src = failSeedQueue(createSeedSource(SEED));
     expect((await src.getMergeQueue()).status).toBe("unreadable");

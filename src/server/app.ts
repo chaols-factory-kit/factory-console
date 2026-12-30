@@ -13,6 +13,7 @@ import { registerContainerRoutes } from "./routes/containers.ts";
 import { registerDispatchHaltRoutes } from "./routes/dispatch-halt.ts";
 import type { HaltFiles } from "./local/dispatch-halt.ts";
 import { registerFactoryLogRoutes } from "./routes/factory-log.ts";
+import { registerGateStateRoutes } from "./routes/gate-state.ts";
 import { OUTER_ACTION_ROUTES, registerOuterActionRoutes } from "./routes/outer-actions.ts";
 import { registerOuterRoutes } from "./routes/outer.ts";
 import { registerScaffoldDiffRoutes, type ScaffoldFiles } from "./routes/scaffold-diff.ts";
@@ -252,6 +253,8 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.runs ? { dirs: opts.runs } : {}),
   });
   registerCiLogRoutes(app, { reader: opts.reader, cache: ciCache });
+  // 一筆任務的關卡狀態：唯讀。在不在跑照派工的清單判。
+  registerGateStateRoutes(app, { reader: opts.reader, line, source: opts.source, runningFile: opts.standing?.runningFile });
   registerLoadRoutes(app, { reader: opts.reader, line, consoleInfo, source: opts.source, monitorLog: opts.monitorLog });
   registerTaskLoadRoutes(app, { reader: opts.reader, line, source: opts.source });
   registerSettingsLoadRoutes(app, { reader: opts.reader, source: opts.source });
@@ -449,6 +452,8 @@ export function createApp(opts: AppOptions): Hono {
     line,
     hasCredential: opts.hasCredential,
     noCredential: NO_CREDENTIAL,
+    source: opts.source,
+    runningFile: opts.standing?.runningFile,
     scaffold,
     annotate:
       opts.annotatePort === undefined

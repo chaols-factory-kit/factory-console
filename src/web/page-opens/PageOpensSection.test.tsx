@@ -55,7 +55,7 @@ const resp = (counts: Counts, since: string | null = null): PageOpensResponse =>
 });
 const SOME: Counts = { task: { desktop: 203, mobile: 97 }, line: { desktop: 142, mobile: 8 }, learn: { desktop: 2, mobile: 0 } };
 const ALL: Counts = Object.fromEntries(
-  ["task", "line", "waiting", "decide", "done", "more", "update-log", "update-log-item", "spec", "usage", "learn", "new-task", "dispatch", "factory-log", "outer-loop", "page-opens"].map(
+  ["task", "line", "waiting", "decide", "done", "more", "update-log", "update-log-item", "spec", "usage", "learn", "new-task", "dispatch", "factory-log", "outer-loop", "scaffold-diff", "page-opens"].map(
     (k) => [k, { desktop: 1, mobile: 1 }],
   ),
 );
@@ -75,29 +75,29 @@ const rows = (el: HTMLElement) => [...el.querySelectorAll("tbody tr")].map((tr) 
 const click = (el: HTMLElement) => act(async () => button(el)!.click());
 
 describe("PageOpensSection：收起與展開", () => {
-  it("預設收起：小標、結論、沒打開過的頁、「看全部 16 種」、說明；沒有表", async () => {
+  it("預設收起：小標、結論、沒打開過的頁、「看全部 17 種」、說明；沒有表", async () => {
     const { el } = await mount(section(sequence(resp(SOME))));
     expect(el.querySelector("section")!.getAttribute("aria-labelledby")).toBe("po-title");
     expect(el.querySelector("#po-title")!.textContent).toBe("每一頁被打開幾次");
-    expect(text(el)).toContain("14 種頁這週沒有打開過");
+    expect(text(el)).toContain("15 種頁這週沒有打開過");
     expect(text(el)).toContain("跑派工（手機）");
-    expect(button(el)!.textContent).toBe("看全部 16 種");
+    expect(button(el)!.textContent).toBe("看全部 17 種");
     expect(button(el)!.getAttribute("type")).toBe("button");
     expect(button(el)!.getAttribute("aria-expanded")).toBe("false");
     expect(text(el)).toContain(PAGE_OPENS_NOTE);
     expect(el.querySelector("table")).toBeNull();
   });
 
-  it("按「看全部 16 種」出現 16 列、字變「收起」；再按收起。說明兩種都在", async () => {
+  it("按「看全部 17 種」出現 17 列、字變「收起」；再按收起。說明兩種都在", async () => {
     const { el } = await mount(section(sequence(resp(SOME))));
     await click(el);
-    expect(rows(el)).toHaveLength(16);
+    expect(rows(el)).toHaveLength(17);
     expect(button(el)!.textContent).toBe("收起");
     expect(button(el)!.getAttribute("aria-expanded")).toBe("true");
     expect(text(el)).toContain(PAGE_OPENS_NOTE);
     await click(el);
     expect(el.querySelector("table")).toBeNull();
-    expect(button(el)!.textContent).toBe("看全部 16 種");
+    expect(button(el)!.textContent).toBe("看全部 17 種");
   });
 
   it("欄位依序是頁名、長條、電腦、手機；多的在上面；0 寫 0，沒有那一邊寫淡色的 —", async () => {
@@ -119,11 +119,11 @@ describe("PageOpensSection：收起與展開", () => {
     const { el } = await mount(section(sequence(resp(SOME))));
     await click(el);
     const widths = [...el.querySelectorAll<HTMLElement>(`tbody .${css.bar} > i`)].map((i) => parseFloat(i.style.width));
-    expect(widths).toHaveLength(16);
+    expect(widths).toHaveLength(17);
     // 兩邊和是 300、150、2。
     expect(widths.slice(0, 2)).toEqual([100, 50]);
     expect(widths[2]).toBeCloseTo((2 / 300) * 100, 4);
-    expect(widths.slice(3)).toEqual(Array(13).fill(0));
+    expect(widths.slice(3)).toEqual(Array(14).fill(0));
   });
 
   it("重讀更新次數，展開的狀態還在", async () => {
@@ -159,7 +159,7 @@ describe("PageOpensSection：各種狀態", () => {
     const { el, rerender } = await mount(section(fetcher, 1));
     expect(text(el)).not.toContain("重讀失敗");
     await rerender(section(fetcher, 2));
-    expect(text(el)).toContain("14 種頁這週沒有打開過");
+    expect(text(el)).toContain("15 種頁這週沒有打開過");
     expect(text(el)).toContain("重讀失敗，顯示的是上一次的結果");
   });
 
@@ -176,13 +176,13 @@ describe("PageOpensSection：各種狀態", () => {
   it("紀錄不滿 7 天：原本的內容，加一行從什麼時候開始記", async () => {
     const since = "2026-12-27T01:20:00Z";
     const { el } = await mount(section(sequence(resp(SOME, since))));
-    expect(text(el)).toContain("14 種頁這週沒有打開過");
+    expect(text(el)).toContain("15 種頁這週沒有打開過");
     expect(text(el)).toContain(`${fullTime(since)} 開始記，還不滿 7 天`);
   });
 
   it("每一種頁都打開過：結論換一句，不列頁名", async () => {
     const { el } = await mount(section(sequence(resp(ALL))));
-    expect(text(el)).toBe(`每一頁被打開幾次每一種頁這週都打開過看全部 16 種${PAGE_OPENS_NOTE}`);
+    expect(text(el)).toBe(`每一頁被打開幾次每一種頁這週都打開過看全部 17 種${PAGE_OPENS_NOTE}`);
   });
 
   it("tick 不變，60 秒只打 1 次", async () => {
@@ -215,7 +215,7 @@ describe("放在每週結論裡", () => {
   it("在三題之後、圖例之前", async () => {
     const fetchMock = stub(() => Response.json(resp(SOME)));
     const { el } = await mount(weekly(weeklyOk));
-    await vi.waitFor(() => expect(text(el)).toContain("14 種頁這週沒有打開過"));
+    await vi.waitFor(() => expect(text(el)).toContain("15 種頁這週沒有打開過"));
     expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual(["/api/usage/page-opens"]);
     expect(el.querySelector(".wk-cols")!.nextElementSibling).toBe(block(el));
     expect(block(el)!.nextElementSibling!.className).toContain("wk-legend");
@@ -232,7 +232,7 @@ describe("放在每週結論裡", () => {
   it("每週結論讀失敗，這一區照自己的狀態畫", async () => {
     stub(() => Response.json(resp(SOME)));
     const { el } = await mount(weekly(vi.fn(async () => null)));
-    await vi.waitFor(() => expect(text(el)).toContain("14 種頁這週沒有打開過"));
+    await vi.waitFor(() => expect(text(el)).toContain("15 種頁這週沒有打開過"));
     expect(all(el)).toContain("每週結論讀取失敗");
   });
 });

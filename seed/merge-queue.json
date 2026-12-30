@@ -1,8 +1,8 @@
 {
   "entries": [
-    { "pull": 202, "position": 1, "state": "QUEUED" },
-    { "pull": 9842, "position": 2, "state": "QUEUED" },
-    { "pull": 9361, "position": 3, "state": "QUEUED" }
+    { "pull": 202, "position": 1, "state": "QUEUED", "enqueued_at": "2026-12-04T11:55:00Z" },
+    { "pull": 9842, "position": 2, "state": "QUEUED", "enqueued_at": "2026-12-04T11:57:00Z" },
+    { "pull": 9361, "position": 3, "state": "QUEUED", "enqueued_at": "2026-12-04T11:59:00Z" }
   ],
   "trails": {
     "9898": [

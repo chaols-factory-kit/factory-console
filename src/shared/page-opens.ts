@@ -20,6 +20,7 @@ export const PAGES = [
   { kind: "dispatch", label: "跑派工", desktop: false, mobile: true },
   { kind: "factory-log", label: "外迴圈紀錄", desktop: true, mobile: true },
   { kind: "outer-loop", label: "工廠外迴圈", desktop: true, mobile: true },
+  { kind: "scaffold-diff", label: "與腳手架差異", desktop: true, mobile: true },
   { kind: "page-opens", label: "每一頁被打開幾次", desktop: false, mobile: true },
 ] as const;
 

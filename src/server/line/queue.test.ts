@@ -54,6 +54,58 @@ function fakeReader(opts: { runs?: MergeGroupRun[]; runsFail?: boolean; withRuns
 
 const tasks = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
 
+describe("readQueueInput：合併檢查用時", () => {
+  const FIVE = [6, 6, 7, 8, 9].map((m) => m * 60_000);
+
+  function reader(entries: number[], durations: () => Promise<number[]>) {
+    const counts = { durations: 0 };
+    const r = {
+      getMergeQueue: async () => ({
+        status: "ok" as const,
+        entries: entries.map((p, i) => ({ pull: p, position: i + 1, state: "QUEUED" })),
+      }),
+      getMergeCheckDurations: () => {
+        counts.durations++;
+        return durations();
+      },
+    } as unknown as ReadSource;
+    return { r, counts };
+  }
+
+  it("沒有 PR 在佇列就不讀", async () => {
+    const { r, counts } = reader([], async () => FIVE);
+    const input = await readQueueInput(r, [issue(1)], [pull(1)]);
+    expect(counts.durations).toBe(0);
+    expect(input?.state).toEqual({ status: "ok", entries: [] });
+  });
+
+  it("佇列裡只有已經不是開著的 PR，也不讀", async () => {
+    const { r, counts } = reader([1001], async () => FIVE);
+    await readQueueInput(r, [issue(1)], [{ ...pull(1), state: "merged" }]);
+    expect(counts.durations).toBe(0);
+  });
+
+  it("有開著的 PR 在佇列：讀一次，state 帶 typical", async () => {
+    const { r, counts } = reader([1001, 1002], async () => FIVE);
+    const input = await readQueueInput(r, [issue(1), issue(2)], [pull(1), pull(2)]);
+    expect(counts.durations).toBe(1);
+    expect(input?.state).toMatchObject({ status: "ok", typical: { min: 6, max: 9 } });
+  });
+
+  it("不到 5 次：不放 typical", async () => {
+    const { r } = reader([1001], async () => FIVE.slice(1));
+    const input = await readQueueInput(r, [issue(1)], [pull(1)]);
+    expect(input?.state && "typical" in input.state).toBe(false);
+  });
+
+  it("用時讀失敗：佇列照樣是 ok，不放 typical", async () => {
+    const { r } = reader([1001], () => Promise.reject(new Error("boom")));
+    const input = await readQueueInput(r, [issue(1)], [pull(1)]);
+    expect(input?.state.status).toBe("ok");
+    expect(input?.state && "typical" in input.state).toBe(false);
+  });
+});
+
 describe("readQueueInput：執行清單只讀一次", () => {
   for (const count of [1, 3, 10]) {
     it(`要讀經過的 PR 為 ${count} 個時，執行清單只讀 1 次`, async () => {
