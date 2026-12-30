@@ -1,6 +1,10 @@
 import { List as MantineList, UnstyledButton } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { LEDGER_ITEMS_MAX, type FactoryLogResponse, type LedgerEntry } from "../../shared/factory-log.ts";
+import { FilterBar, FilterResult } from "../filters/FilterBar.tsx";
+import { matches, type FilterGroup } from "../filters/filterRows.ts";
+import { STATION_OPTIONS, stationsOf } from "../filters/stations.ts";
+import { useFilters } from "../filters/useFilters.ts";
 import { Breadcrumb } from "../nav/NavBar.tsx";
 import type { Crumb } from "../nav/navModel.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
@@ -59,16 +63,69 @@ function ChangeDetail({ entry }: { entry: Change }): ReactNode {
   );
 }
 
-function Row({ entry, open, onToggle }: { entry: LedgerEntry; open: boolean; onToggle: () => void }): ReactNode {
+// 搜尋與篩選照 specs/outer-loop-filters/design.md 第 6 節 B4。固定的字（欄名、「當時沒有記」）不算。
+function titleOf(entry: LedgerEntry): string | null {
+  if (entry.kind === "raw") return entry.text;
+  return entry.kind === "upgrade" ? `腳手架更新 ${entry.count} 項` : entry.title;
+}
+
+// 點開看得到的字，一欄一個。順序就是帶出那一句時找的順序。
+function contentOf(entry: LedgerEntry): string[] {
+  if (entry.kind === "raw") return [];
+  const fields =
+    entry.kind === "upgrade" ? entry.items : [entry.why, entry.what, entry.quote, entry.files, ...entry.links.map((l) => l.text)];
+  return fields.filter((f) => f !== null);
+}
+
+const textOf = (entry: LedgerEntry): string => [titleOf(entry) ?? "", ...contentOf(entry)].join("\n");
+
+const KINDS = { change: "工廠自己改的", upgrade: "腳手架更新" } as const;
+
+// 壞列沒有站也沒有種類，只在「全部」裡。
+const GROUPS: readonly FilterGroup<LedgerEntry>[] = [
+  { name: "影響哪一站", options: STATION_OPTIONS, valuesOf: (e) => (e.kind === "raw" ? [] : stationsOf(e.stations)) },
+  { name: "種類", options: Object.values(KINDS), valuesOf: (e) => (e.kind === "raw" ? [] : [KINDS[e.kind]]) },
+];
+
+// 只標第一個符合的地方。
+function Marked({ text, query }: { text: string; query: string }): ReactNode {
+  const q = query.trim().toLowerCase();
+  const at = q === "" ? -1 : text.toLowerCase().indexOf(q);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark>{text.slice(at, at + q.length)}</mark>
+      {text.slice(at + q.length)}
+    </>
+  );
+}
+
+// 標題不符合而內容符合時帶出的那一句：第一個符合的那一欄，符合處往前最多 16 字、往後共 50 字。
+function excerptOf(entry: LedgerEntry, query: string): string | null {
+  const q = query.trim().toLowerCase();
+  if (q === "" || matches(titleOf(entry) ?? "", q)) return null;
+  const field = contentOf(entry).find((f) => matches(f, q));
+  if (field === undefined) return null;
+  const at = field.toLowerCase().indexOf(q);
+  // 用字數切，不把一個字切成兩半。
+  const before = Array.from(field.slice(0, at));
+  const after = Array.from(field.slice(at));
+  const head = (before.length > 16 ? "…" : "") + before.slice(-16).join("");
+  return head + after.slice(0, 50).join("") + (after.length > 50 ? "…" : "");
+}
+
+function Row({ entry, query, open, onToggle }: { entry: LedgerEntry; query: string; open: boolean; onToggle: () => void }): ReactNode {
   // 壞列：照原文，不能展開。
   if (entry.kind === "raw") {
     return (
       <div className={styles.raw} data-entry="raw">
-        {entry.text}
+        <Marked text={entry.text} query={query} />
       </div>
     );
   }
-  const title = entry.kind === "upgrade" ? `腳手架更新 ${entry.count} 項` : (entry.title ?? NONE);
+  const title = titleOf(entry);
+  const excerpt = excerptOf(entry, query);
   return (
     <div data-entry={entry.kind}>
       <UnstyledButton type="button" className={styles.row} aria-expanded={open} onClick={onToggle}>
@@ -76,8 +133,13 @@ function Row({ entry, open, onToggle }: { entry: LedgerEntry; open: boolean; onT
           ›
         </span>
         <span className={styles.head}>
-          <b className={styles.name}>{title}</b>
+          <b className={styles.name}>{title === null ? NONE : <Marked text={title} query={query} />}</b>
           <small className={styles.stations}>{entry.stations ?? NONE}</small>
+          {excerpt === null ? null : (
+            <span className={styles.hit} data-hit>
+              <Marked text={excerpt} query={query} />
+            </span>
+          )}
         </span>
       </UnstyledButton>
       {!open ? null : entry.kind === "change" ? (
@@ -113,22 +175,42 @@ function byDay(entries: LedgerEntry[]): { date: string | null; entries: LedgerEn
 function List({ entries }: { entries: LedgerEntry[] }): ReactNode {
   const [openId, setOpenId] = useState<string | null>(null);
   const [shown, setShown] = useState(STEP);
+  // 整份紀錄進去篩，篩完才分批。篩選或搜尋一變，從最近的重新顯示，打開的收起。
+  const filters = useFilters(entries, GROUPS, {
+    textOf,
+    onChange: () => {
+      setShown(STEP);
+      setOpenId(null);
+    },
+  });
+  const query = filters.state.text;
   return (
-    <section className={styles.card}>
-      {byDay(entries.slice(0, shown)).map((day) => (
-        <div key={day.entries[0]!.id} className={styles.day}>
-          {day.date === null ? null : <h2 className={styles.date}>{day.date.slice(5)}</h2>}
-          {day.entries.map((e) => (
-            <Row key={e.id} entry={e} open={openId === e.id} onToggle={() => setOpenId(openId === e.id ? null : e.id)} />
-          ))}
-        </div>
-      ))}
-      {entries.length > shown ? (
-        <UnstyledButton type="button" className={styles.more} onClick={() => setShown(shown + STEP)}>
-          看更早的
-        </UnstyledButton>
+    <>
+      {filters.show ? (
+        <FilterBar
+          chips={filters.chips}
+          pick={filters.pick}
+          picked={Object.keys(filters.state.picked).length}
+          search={{ label: "搜尋外迴圈紀錄", placeholder: "找標題或內容", value: query, onChange: filters.setText }}
+        />
       ) : null}
-    </section>
+      <section className={styles.card}>
+        <FilterResult active={filters.active} matched={filters.rows.length} total={filters.total} clear={filters.clear} />
+        {byDay(filters.rows.slice(0, shown)).map((day) => (
+          <div key={day.entries[0]!.id} className={styles.day}>
+            {day.date === null ? null : <h2 className={styles.date}>{day.date.slice(5)}</h2>}
+            {day.entries.map((e) => (
+              <Row key={e.id} entry={e} query={query} open={openId === e.id} onToggle={() => setOpenId(openId === e.id ? null : e.id)} />
+            ))}
+          </div>
+        ))}
+        {filters.rows.length > shown ? (
+          <UnstyledButton type="button" className={styles.more} onClick={() => setShown(shown + STEP)}>
+            看更早的
+          </UnstyledButton>
+        ) : null}
+      </section>
+    </>
   );
 }
 

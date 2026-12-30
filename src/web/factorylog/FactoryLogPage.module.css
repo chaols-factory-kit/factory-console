@@ -70,6 +70,20 @@
   padding: 11px 0 11px 22px;
   border-top: 1px solid var(--mantine-color-default-border);
 }
+/* 搜尋：只有內容符合時帶出的那一句，與標色的字。照 docs/design/outer-filters/mock.html。 */
+.hit {
+  display: block;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+.card mark {
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-light-color);
+}
+/* 「符合 N 個」下面的第一天，跟天與天之間一樣寬。 */
+.card > [role="status"] + .day {
+  margin-top: 18px;
+}
 .detail {
   display: grid;
   grid-template-columns: 90px minmax(0, 1fr);
