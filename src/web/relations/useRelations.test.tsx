@@ -380,6 +380,60 @@ describe("useClosedRelations：頁面打開時讀", () => {
     }
   });
 
+  describe("key 沒換、編號多了", () => {
+    it("只讀多出來的；編號沒變不再讀", async () => {
+      const f = stubFetch();
+      const out: { state?: RelationsState } = {};
+      const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="done" out={out} />);
+      await f.ok({ 5: rel() });
+      await render(<Probe base={loaded({})} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual(["/api/relations?numbers=5", "/api/relations?numbers=6"]);
+      // 還在讀的那一筆先不寫成讀不到。
+      expect(out.state).toEqual(loaded({ 5: rel() }));
+      await f.ok({ 6: rel({ parent: 5 }) });
+      expect(out.state).toEqual(loaded({ 5: rel(), 6: rel({ parent: 5 }) }));
+      await render(<Probe base={loaded({})} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls.length).toBe(2);
+    });
+
+    it("讀到一半又多了：這一輪讀完再讀一輪", async () => {
+      const f = stubFetch();
+      const out: { state?: RelationsState } = {};
+      const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="done" out={out} />);
+      await render(<Probe base={loaded({})} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls.length).toBe(1);
+      await f.ok({ 5: rel() });
+      expect(f.urls[1]).toBe("/api/relations?numbers=6");
+      await f.ok({ 6: rel() });
+      expect(f.urls.length).toBe(2);
+    });
+
+    it("試過沒成功的照原本的退避，不因為多了新的就立刻重試", async () => {
+      vi.useFakeTimers();
+      try {
+        const f = stubFetch();
+        const out: { state?: RelationsState; failed?: boolean } = {};
+        const render = await mount(<Probe base={loaded({})} numbers={[5]} pageKey="done" out={out} />);
+        await f.fail();
+        await render(<Probe base={loaded({})} numbers={[5, 6]} pageKey="done" out={out} />);
+        expect(f.urls[1]).toBe("/api/relations?numbers=6");
+        await f.ok({ 6: rel() });
+        expect(f.urls.length).toBe(2);
+        // 舊的那一筆照舊是讀不到。
+        expect(out.failed).toBe(true);
+        expect((out.state as Extract<RelationsState, { phase: "loaded" }>).relations[5]!.status).toBe("unreadable");
+        await advance(20_000);
+        expect(f.urls[2]).toBe("/api/relations?numbers=5");
+        await f.ok({ 5: rel() });
+        expect(out.failed).toBe(false);
+        await advance(600_000);
+        expect(f.urls.length).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it("paused：不讀；變回假後 10 秒內讀", async () => {
     vi.useFakeTimers();
     try {

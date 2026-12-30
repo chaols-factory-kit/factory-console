@@ -304,6 +304,19 @@ export function createCachedSource(
       return list;
     },
 
+    // 重讀要「這個時間之後關掉的」。記下狀態與 updated_at，那幾筆的時間線與關係才暫存得住。
+    listTasksSince: inner.listTasksSince
+      ? async (since: string) => {
+          await ready;
+          const list = await inner.listTasksSince!(since);
+          for (const t of list) {
+            states.set(t.number, t.state);
+            noteUpdated(t);
+          }
+          return list;
+        }
+      : undefined,
+
     async getTask(number: number): Promise<GetTaskResult> {
       await ready;
       const r = await inner.getTask(number);
@@ -425,6 +438,7 @@ export function createCachedSource(
   };
   // 沒有 Light 的來源，不要多露出一個 undefined 的方法。
   if (inner.rateLimit) source.rateLimit = () => inner.rateLimit!();
+  if (!source.listTasksSince) delete source.listTasksSince;
   if (!source.readDefaultBranchFile) delete source.readDefaultBranchFile;
   if (!source.readDesignFile) delete source.readDesignFile;
   if (!source.listDesignDir) delete source.listDesignDir;

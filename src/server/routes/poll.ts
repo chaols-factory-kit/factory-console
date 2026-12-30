@@ -72,6 +72,13 @@ export function parseOpen(raw: string): number[] {
   return [...out];
 }
 
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+// closed_since：ISO 時間。讀不懂就當沒帶。
+export function parseClosedSince(raw: string | undefined): string | undefined {
+  return raw !== undefined && ISO_TIME.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : undefined;
+}
+
 // 首頁每 10 秒重讀。只有 GET，不送任何 GitHub 事件，不寫檔。
 // 暫存只在這個行程的記憶體裡；seed 模式讀檔，不暫存。見 specs/pipeline-standing/design.md 6.1。
 export function registerPollRoutes(
@@ -120,7 +127,8 @@ export function registerPollRoutes(
           seen = { ...seen, runningStations: () => new Map([...(baseStations?.() ?? []), ...stations]) };
         }
       }
-      const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""));
+      const closedSince = parseClosedSince(c.req.query("closed_since"));
+      const read = await lightRead(source, seen, now, useMemo, parseOpen(c.req.query("open") ?? ""), closedSince === undefined ? {} : { closedSince });
       // 預覽情境 seed-decision：重讀也要拿掉同一批，不然第一次重讀就把它們換回來。只有 seed 模式才讀。
       const decision = opts.source === "seed" ? seedDecision(c.req.query("seed-decision")) : undefined;
       if (decision !== undefined) {

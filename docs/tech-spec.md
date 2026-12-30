@@ -178,6 +178,12 @@ Node 幾乎每個月都有安全更新，而且常是高風險。所以選對版
 
 完整定義見 `specs/console/design.md` 第 7 節。
 
+### 重讀
+
+`GET /api/poll`，只讀。回開著的任務；`open=` 帶的編號不在開著清單裡的，放進 `gone`。
+
+已完成頁多帶 `closed_since=`（ISO 時間，讀不懂當沒帶）。server 從它往前 5 分鐘起，把那之後關掉的任務一併放進 `gone`（精簡版），用戶端沒看過它開著的也算。讀清單或某一筆失敗，`gaps` 有 `gone`，其他照回；用戶端下一次用原本的時間再要。規則見 `specs/done-page/design.md` 第 6 節 B5。
+
 ### 工廠外迴圈
 
 `GET /api/outer-loop`，只讀。回 `{ ok: true, view }` 或 `{ ok: false, reason }`。型別與判斷在 `src/shared/outer-loop.ts`，路由在 `src/server/routes/outer.ts`。

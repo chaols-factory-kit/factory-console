@@ -231,7 +231,8 @@ export function useRelationsFollowPoll(
 // 一個 /api/relations?numbers= 請求最多收幾個編號，與 server 一致。
 export const NUMBERS_BATCH = 200;
 
-// 頁面打開時讀已關任務的關係。key 變成非 null 時讀一次（輪詢不觸發），編號每 200 個一批、依序發。
+// 頁面打開時讀已關任務的關係。key 變成非 null 時讀一次，編號每 200 個一批、依序發。
+// key 沒換、編號多了（重讀帶回剛關掉的）就補讀沒試過的；試過沒成功的照舊走退避。
 // 成功的換進手上那幾筆；blocks 保留手上原本的，因為 numbers 路徑算不出完整的 blocks。
 // 失敗：手上沒有的那幾筆是讀不到（接重試），手上有的留著。讀取中手上沒有就照舊是 loading。
 // settled：這一頁要讀的已經讀完（成功或失敗都算）。key 是 null 或編號是空的就是真；key 換了回到假。
@@ -264,56 +265,71 @@ export function useClosedRelations(
   freshRef.current = fresh;
   // 這個 key 已經讀到的編號（整批回 ok 才算）。重讀只送不在裡面的。
   const done = useRef<Set<number>>(new Set());
+  // 這個 key 試過的編號，與其中請求失敗、還沒讀到的。
+  const tried = useRef<Set<number>>(new Set());
+  const broken = useRef<Set<number>>(new Set());
   const failures = useRef(0);
   const pending = useRef(false);
   const wasActive = useRef(true);
   const timer = useOneShot();
-  const runRef = useRef<() => Promise<void>>(async () => {});
-  // 讀還沒讀到的編號，每 200 個一批。回傳失敗的原因，全部成功是 null。
-  const readMissing = useCallback(async (myGen: number): Promise<string | null> => {
-    const all = numbersRef.current.filter((n) => !done.current.has(n));
+  const runRef = useRef<(onlyNew?: boolean) => Promise<void>>(async () => {});
+  const untried = useCallback((): number[] => numbersRef.current.filter((n) => !tried.current.has(n)), []);
+  // 讀還沒讀到的編號（onlyNew：只讀沒試過的），每 200 個一批。回傳失敗的原因，全部成功是 null。
+  const readMissing = useCallback(async (myGen: number, onlyNew: boolean): Promise<string | null> => {
+    const all = onlyNew ? untried() : numbersRef.current.filter((n) => !done.current.has(n));
     let reason: string | null = null;
     for (let i = 0; i < all.length; i += NUMBERS_BATCH) {
       if (gen.current !== myGen) return null;
       const batch = all.slice(i, i + NUMBERS_BATCH);
       const s = await loadRelations(fetch, batch, freshRef.current);
       if (gen.current !== myGen) return null;
+      for (const n of batch) tried.current.add(n);
       if (s.phase !== "loaded") {
-        if (s.phase === "failed") reason = s.reason;
+        if (s.phase === "failed") {
+          reason = s.reason;
+          for (const n of batch) broken.current.add(n);
+        }
         continue;
       }
+      for (const n of batch) broken.current.delete(n);
       if (s.status !== "ok") continue;
       for (const n of batch) done.current.add(n);
       if (mounted.current) setFetched((prev) => ({ ...prev, ...s.relations }));
     }
     return reason;
-  }, []);
-  const run = useCallback(async (): Promise<void> => {
+  }, [untried]);
+  const run = useCallback(async (onlyNew = false): Promise<void> => {
     if (busy.current) return;
     busy.current = true;
     const myGen = gen.current;
-    const reason = await readMissing(myGen);
+    const reason = await readMissing(myGen, onlyNew);
     if (gen.current !== myGen) return;
     busy.current = false;
     if (!mounted.current) return;
-    setFailure(reason);
     setSettledKey(keyRef.current);
-    if (reason === null) {
+    // 只讀新的那一輪成功了，舊的失敗還在：原因與排著的重試都不動。
+    const stillBroken = numbersRef.current.some((n) => broken.current.has(n));
+    if (reason === null && !stillBroken) {
+      setFailure(null);
       failures.current = 0;
       pending.current = false;
       timer.clear();
-      return;
+    } else if (reason !== null) {
+      setFailure(reason);
+      // 只讀新的那一輪失敗、舊的已經排著重試：不把它往後推。
+      if (!(onlyNew && pending.current)) {
+        failures.current += 1;
+        pending.current = true;
+        if (!activeRef.current) timer.clear();
+        else
+          timer.set(rereadDelayMs(failures.current, baseMsRef.current), () => {
+            if (activeRef.current) void runRef.current();
+          });
+      }
     }
-    failures.current += 1;
-    pending.current = true;
-    if (!activeRef.current) {
-      timer.clear();
-      return;
-    }
-    timer.set(rereadDelayMs(failures.current, baseMsRef.current), () => {
-      if (activeRef.current) void runRef.current();
-    });
-  }, [readMissing, timer]);
+    // 讀的途中編號又多了：再讀一輪。
+    if (activeRef.current && untried().length > 0) void runRef.current(true);
+  }, [readMissing, timer, untried]);
   runRef.current = run;
   useEffect(() => {
     mounted.current = true;
@@ -327,6 +343,8 @@ export function useClosedRelations(
     gen.current += 1;
     busy.current = false;
     done.current = new Set();
+    tried.current = new Set();
+    broken.current = new Set();
     failures.current = 0;
     pending.current = false;
     timer.clear();
@@ -338,6 +356,16 @@ export function useClosedRelations(
     }
     void runRef.current();
   }, [key, timer]);
+  // 編號多了。寫在換 key 的 effect 後面：換 key 那一次已經在讀，這裡不重複。
+  const signature = numbers.join(",");
+  useEffect(() => {
+    if (keyRef.current === null || untried().length === 0) return;
+    if (!activeRef.current) {
+      pending.current = true;
+      return;
+    }
+    void runRef.current(true);
+  }, [signature, untried]);
   useEffect(() => {
     const was = wasActive.current;
     wasActive.current = active;
@@ -352,7 +380,8 @@ export function useClosedRelations(
       });
     }
   }, [active, timer]);
-  const asked = numbers.filter((n) => fetched[n] !== undefined || failure !== null);
+  // 還沒試過的（剛補進來的）不因為別筆失敗就寫成讀不到。
+  const asked = numbers.filter((n) => fetched[n] !== undefined || (failure !== null && tried.current.has(n)));
   let state: RelationsState = base;
   const heldRelations: Record<number, Relations> = base.phase === "loaded" ? base.relations : {};
   const usable = base.phase === "failed" || (base.phase === "loaded" && base.status === "ok");

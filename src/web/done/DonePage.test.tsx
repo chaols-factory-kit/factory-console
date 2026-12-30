@@ -445,6 +445,104 @@ async function mountApp(hash: string) {
   return { host, page, go };
 }
 
+// ---- 開著的時候自己更新 ----
+
+// 重讀的假 server：開著的只有 30；gone 由測試換。關聯照 ?numbers= 回，沒帶就只回開著的。
+async function mountLive(hash: string) {
+  const urls: string[] = [];
+  const feed: { gone: Task[]; gaps: { key: string; reason: string }[] } = { gone: [], gaps: [] };
+  const open = SAMPLE.filter((t) => t.state === "open");
+  const later = task(50, { title: "離開期間做完的", closed_at: "2026-03-18T12:33:00Z" });
+  const laterKid = task(51, { title: "late 子任務 1：開了又關", closed_at: "2026-03-18T12:33:00Z" });
+  const parents: Record<number, number> = { ...PARENTS, 51: 50 };
+  const events: LoadEvent[] = [
+    { type: "ready", info, tasks: SAMPLE },
+    { type: "done", key: "specs", total: null },
+    { type: "done", key: "traces", total: null },
+    { type: "done", key: "relations", total: null },
+    { type: "relations", body: { status: "ok", relations: {} } },
+  ];
+  vi.stubGlobal("fetch", async (input: unknown) => {
+    const url = new URL(String(input), "http://x");
+    urls.push(`${url.pathname}${url.search}`);
+    const json = (body: unknown): Response => new Response(JSON.stringify(body));
+    if (url.pathname === "/api/load") return new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
+    if (url.pathname === "/api/poll") {
+      return json({ now: NOW, tasks: open, gone: feed.gone.map((t) => ({ number: t.number, result: "closed", task: t })), gaps: feed.gaps });
+    }
+    if (url.pathname === "/api/relations") {
+      const numbers = url.searchParams.get("numbers")?.split(",").map(Number) ?? open.map((t) => t.number);
+      return json({ status: "ok", relations: Object.fromEntries(numbers.map((n) => [n, rel(parents[n] ?? null)])) });
+    }
+    if (url.pathname === "/api/update-log") return json({ items: LOG, built_at: NOW, refreshing: false, refresh_error: null });
+    return new Response("{}", { status: 404 });
+  });
+  window.location.hash = hash;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  const advance = async (ms: number): Promise<void> => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+  await act(async () => {
+    root.render(
+      <Providers forceColorScheme="light">
+        <App />
+      </Providers>,
+    );
+  });
+  await advance(20);
+  await advance(20);
+  const page = (): Element => host.querySelector(".m-pane[data-pane='current']") ?? host.querySelector("main")!;
+  const asked = (prefix: string): string[] => urls.filter((u) => u.startsWith(prefix));
+  return { page, advance, asked, feed, later, laterKid };
+}
+
+describe("已完成頁：開著自己更新", () => {
+  it("電腦版進來就先讀一次；固定清單重讀 6 次，已關任務的關聯與更新日誌不多讀", async () => {
+    const app = await mountLive("#/done");
+    expect(app.asked("/api/poll")).toHaveLength(1);
+    app.feed.gone = [SAMPLE.find((t) => t.number === 20)!];
+    for (let i = 0; i < 5; i++) await app.advance(10_000);
+    const polls = app.asked("/api/poll");
+    expect(polls).toHaveLength(6);
+    for (const url of polls) expect(new URL(url, "http://x").searchParams.get("closed_since")).not.toBeNull();
+    expect(app.asked("/api/relations?numbers=")).toHaveLength(1);
+    expect(app.asked("/api/update-log")).toHaveLength(1);
+  });
+
+  it("新關掉的自己出現；時段、縮小的範圍與展開的行都還在；只補讀新的關聯", async () => {
+    const app = await mountLive("#/done");
+    await click(button(app.page(), "3 小時"));
+    await click(row(app.page(), 10).querySelector('[data-part="title"]')!);
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 1 筆"]);
+    app.feed.gone = [app.later, app.laterKid];
+    await app.advance(10_000);
+    await app.advance(20);
+    expect(counts(app.page())).toEqual(["主任務 3 筆", "子任務 2 筆"]);
+    expect(pressedRange(app.page())).toEqual(["3 小時"]);
+    expect(numbers(app.page())).toContain(50);
+    expect(row(app.page(), 10).querySelector('button[aria-label="子任務"]')!.getAttribute("aria-expanded")).toBe("true");
+    expect(app.asked("/api/relations?numbers=")).toHaveLength(2);
+    expect(app.asked("/api/relations?numbers=")[1]).toBe("/api/relations?numbers=50,51");
+    expect(app.asked("/api/update-log")).toHaveLength(2);
+  });
+
+  it("手機版一樣自己更新", async () => {
+    phone = true;
+    const app = await mountLive("#/m/done");
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+    app.feed.gone = [app.later, app.laterKid];
+    await app.advance(10_000);
+    await app.advance(20);
+    expect(counts(app.page())).toEqual(["主任務 3 筆", "子任務 3 筆"]);
+    expect(app.asked("/api/poll").every((u) => u.includes("closed_since="))).toBe(true);
+  });
+});
+
 describe("已完成頁：在 App 裡", () => {
   it.each([
     ["電腦版", false, "#/done", "#/update-log"],

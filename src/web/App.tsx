@@ -264,7 +264,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   // 首頁、任務頁、決定頁共用同一個重讀，也自己算現在。其他頁不用。
   // 兩頁重讀不會洗掉輸入框的字：頁面不重掛，只是 tasks 換成新陣列。
   const onHome = ready !== null && route.page === "home" && !isMobile;
-  // 手機只有待決定頁、產線頁、規格頁與答覆頁接重讀；其他手機頁不接。
+  // 手機只有待決定頁、產線頁、已完成頁、規格頁與答覆頁接重讀；其他手機頁不接。
   // 規格頁與答覆頁的輸入框是元件自己的狀態，重讀只換資料不重掛，字不會被洗掉。
   // 任務頁平常不接：那一筆排在合併佇列裡時才接，開始之後停在這一頁就一直讀（specs/merging-line）。
   const mTaskNumber = rawRoute.page === "m-task" ? rawRoute.number : null;
@@ -274,25 +274,30 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
     isMobile &&
     (rawRoute.page === "m-home" ||
       rawRoute.page === "m-line" ||
+      rawRoute.page === "m-done" ||
       rawRoute.page === "m-spec" ||
       rawRoute.page === "m-answer" ||
       rawRoute.page === "m-review" ||
       rawRoute.page === "m-verify" ||
       rawRoute.page === "m-wont-do" ||
       (mTaskNumber !== null && mTaskNumber === liveTask));
-  const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage"));
+  const polling = onMobileLive || (ready !== null && !isMobile && (route.page === "home" || route.page === "task" || route.page === "usage" || route.page === "done"));
   const needsPoll =
     ready !== null && route.page === "task" && route.number !== null && !ready.tasks.some((t) => t.number === route.number);
+  // 已完成頁的重讀多要「離開期間關掉的」。電腦版進來就先讀一次。
+  const onDesktopDone = ready !== null && !isMobile && route.page === "done";
   const poll = usePoll({
     active: polling,
     info: ready?.info ?? null,
-    readAtOnce: needsPoll,
+    readAtOnce: needsPoll || onDesktopDone,
     waitFirst: rawRoute.page === "m-task",
     tasks: ready?.tasks ?? null,
+    closedSince: onDesktopDone || (ready !== null && rawRoute.page === "m-done"),
   });
   // 額度橫幅：跟著首頁的重讀，每一輪結束讀一次。重讀進行中不讀，免得一輪讀兩次。
   // 輪詢帶了額度就用它，同一條橫幅；沒帶（預覽的 seed 模式）才用 /api/quota 讀到的。
-  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome || onMobileLive,`${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
+  // 手機已完成頁沒有額度橫幅，跟電腦版一樣不另外讀 /api/quota：暫停補讀看重讀帶的額度。
+  const { quota: fetchedQuota, settled: quotaSettled } = useQuotaState(onHome || (onMobileLive && rawRoute.page !== "m-done"),`${poll.status}|${poll.lastOk ?? ""}`, poll.status !== "reading");
   const quota = poll.rate ? quotaFromRate(poll.rate, Date.now()) : fetchedQuota;
   // 關係的重讀：額度用完就暫停，基本間隔跟著輪詢。
   const rereadOpts = { paused: quota?.state === "out", baseMs: poll.intervalMs };
@@ -303,10 +308,13 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   // 已關任務的關係只在要看的那一頁打開時讀一次：任務頁與決定頁讀路由那一筆，已完成頁（含手機）讀全部已關的。
   // 規格頁（手機）由 MobileSpec 自己讀，它才知道 feature.issue。
   const [pageReady, setPageReady] = useState(false);
-  const closed = closedToRead(rawRoute, ready?.tasks ?? null, isMobile && pageReady);
+  // 重讀後的清單。已完成頁照它算要讀哪些；任務頁照舊用打開時的。
+  const baseTasks = poll.tasks ?? ready?.tasks ?? null;
+  const onTaskPage = rawRoute.page === "task" || rawRoute.page === "m-task";
+  const closed = closedToRead(rawRoute, onTaskPage ? (ready?.tasks ?? null) : baseTasks, isMobile && pageReady);
   const { state: relations, failed: closedFailed, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
   // 已完成頁要的關聯讀完了沒。掛在隔壁窗格、還沒開始讀的時候算讀取中，不寫成 0 筆。
-  const doneSettled = closedSettled && (closed.key === "done" || !(ready?.tasks.some((t) => t.state === "closed") ?? false));
+  const doneSettled = closedSettled && (closed.key === "done" || !(baseTasks?.some((t) => t.state === "closed") ?? false));
   // 手機的分頁窗格不卸載：離開已完成頁就換一次，條件與展開回到預設。
   const [doneVisit, setDoneVisit] = useState(0);
   const onMobileDone = rawRoute.page === "m-done";
@@ -349,7 +357,6 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   );
   // 動作成功之後單筆重抓的結果，蓋在目前這份清單上。下一次輪詢回來就整份丟掉，以輪詢為準。
   // 打開那一次晚到的清單（合併佇列、規格檔案、動作紀錄讀完補送）不丟：它用的是打開時讀的任務資料，比單筆重抓的舊。
-  const baseTasks = poll.tasks ?? ready?.tasks ?? null;
   // heldOn：在手機決定頁上抓到的那一次。
   const [refreshed, setRefreshed] = useState<{ polled: Task[] | null; byNumber: Map<number, Task>; heldOn: Route | null } | null>(null);
   // 還停在送出的那一次決定頁，那一筆先不蓋：一蓋，「已送出」的畫面會整頁換掉。離開就蓋，再回來也蓋。
@@ -531,7 +538,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
               {tasksReg}
               <ReadyWhen k="closed" done={closedSettled} />
               <MobileDone
-                tasks={ready?.tasks ?? null}
+                tasks={ready === null ? null : pageTasks}
                 repo={ready?.info.repo ?? ""}
                 failure={mobileFailure(load)}
                 relations={relations}
@@ -767,9 +774,9 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   }
   if (route.page === "done") {
     return (
-      <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
+      <Shell info={state.info} route={route} tasks={pageTasks} toast={watch.toast} feed={feed}>
         <ReadyWhen k="closed" done={closedSettled} />
-        <DonePage tasks={state.tasks} relations={relations} settled={doneSettled} now={poll.lastOk ?? state.info.now} repo={state.info.repo} />
+        <DonePage tasks={pageTasks} relations={relations} settled={doneSettled} now={poll.lastOk ?? state.info.now} repo={state.info.repo} />
       </Shell>
     );
   }

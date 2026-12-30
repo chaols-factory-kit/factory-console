@@ -96,16 +96,16 @@
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
   - _Boundary: 換掉頁面_
 
-- [ ] 5. 開著自己更新
+- [x] 5. 開著自己更新
   - _Depends: 4_
-- [ ] 5.1 重讀帶回離開期間關掉的任務
+- [x] 5.1 重讀帶回離開期間關掉的任務
   - `src/server/routes/poll.ts` 收 `closed_since`，讀不懂當沒帶
   - `src/server/poll/light-read.ts` 加 `closedSince`，照 `design.md` 第 6 節 B5 的 server 規則。`src/server/source/cached.ts` 轉接 `listTasksSince`
   - `docs/tech-spec.md` 寫上重讀的 `closed_since`
   - 可觀察完成狀態：server 測試看得到，請求沒帶某一筆編號、它在 `closed_since` 之後關掉，回應的 `gone` 有它；讀清單失敗時 `gaps` 有 `gone`，其他照回
   - _Requirements: 12.2_
   - _Boundary: 開著自己更新_
-- [ ] 5.2 已完成頁接上重讀
+- [x] 5.2 已完成頁接上重讀
   - `src/web/poll/usePoll.ts` 多收 `closedSince`，記住讀到哪：起始是打開時的 `now`，沒缺口才往後推，不往回退
   - `src/web/App.tsx` 讓 `#/done` 與 `#/m/done` 接重讀，`#/done` 進來先讀一次。兩個版本都用重讀後的任務清單，要讀哪些已關任務的關聯也照它算
   - `src/web/relations/useRelations.ts` 的 `useClosedRelations`：`key` 沒換、編號多了就補讀。試過沒成功的走既有的退避
@@ -115,3 +115,4 @@
   - 驗證站證據：同一情境，寬 390 開 `#/m/done`，兩個數字同樣自己變
   - _Requirements: 12.1, 12.2, 12.3_
   - _Boundary: 開著自己更新_
+  - _偏離原計畫：design B5 寫「讀到哪」往後推到收到的最晚 `closed_at`。預覽有關閉時間在「現在」之後的任務，照推的話之後關掉的（#9407）永遠要不到。改成最多推到回應的 `now`_
