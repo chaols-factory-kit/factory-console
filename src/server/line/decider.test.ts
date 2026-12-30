@@ -136,6 +136,42 @@ describe("哪一站、哪一道", () => {
     expect(d?.station).toBe("implement");
   });
 
+  describe("標題同時有退回或核准與別的詞（#3328 順手補）", () => {
+    const evidence: StateEntry[] = [{ label: "fac-evidence", at: at("00:10:00") }];
+    const needsSpec: StateEntry[] = [{ label: "fac-needs-spec", at: at("00:10:00") }];
+    const one = (title: string, states: StateEntry[] = []) => derive([c(decided(title), at("01:00:00"))], states)[0];
+
+    it("「設計稿」不算「設計」：照當下停在哪一站", () => {
+      const d = one("退回，手機版跟設計稿不一樣", evidence);
+      expect(d?.station).toBe("verify");
+      expect(d).not.toHaveProperty("gate");
+      expect(d?.action).toBe("決定");
+      expect(one("核准設計稿", evidence)?.station).toBe("verify");
+    });
+
+    it("提到合併或證據的先算驗證站", () => {
+      const d = one("核准合併，需求都做到了", needsSpec);
+      expect(d?.station).toBe("verify");
+      expect(d).not.toHaveProperty("gate");
+      expect(d?.action).toBe("合併");
+    });
+
+    it.each([
+      ["核准需求", "requirements"],
+      ["退回設計", "design"],
+      ["核准「技術設計」", "design"],
+      ["代你核准需求與畫面", "requirements"],
+      ["需求核准", "requirements"],
+    ])("「%s」照舊算規格，不看狀態標籤", (title, gate) => {
+      expect(one(title, evidence)).toMatchObject({ station: "spec", gate });
+    });
+
+    it("動詞與道的名字沒有連在一起：照當下停在哪一站", () => {
+      expect(one("退回，需求沒做到", evidence)?.station).toBe("verify");
+      expect(one("退回，需求少一條", needsSpec)).toMatchObject({ station: "spec", gate: "requirements" });
+    });
+  });
+
   it("沒有關鍵字也沒有屬於某一站的標籤：分辨", () => {
     const [d] = derive([c(decided("選 A"))], [{ label: "fac-needs-decision", at: at("00:00:00") }]);
     expect(d?.station).toBe("triage");

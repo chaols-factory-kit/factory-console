@@ -120,58 +120,19 @@ const wait = async (ms: number): Promise<void> => {
   });
 };
 
-describe("完整歷史入口", () => {
-  it("整塊是一個連到手機歷史頁的連結", async () => {
+const recent = (host: HTMLElement): HTMLAnchorElement[] => [...host.querySelectorAll<HTMLAnchorElement>("a[data-history-recent]")];
+
+// 列什麼、各種狀態寫什麼在 HistoryLink.test.tsx：電腦與手機是同一個元件。這裡只看手機的差別。
+describe("手機的最近的歷史", () => {
+  it("跟右欄同一個元件，連到手機歷史頁，能點的地方是手機的高度", async () => {
     const host = await entry(loaded(RESPONSE));
-    expect(link(host).getAttribute("href")).toBe("#/m/task/12/history");
-    expect(host.querySelectorAll("a")).toHaveLength(1);
+    expect(host.querySelector('[data-part="history-entry"] h3')?.textContent).toBe("最近的歷史");
+    expect(recent(host).map((a) => a.querySelector("time")?.textContent)).toEqual([formatTime(LATEST).slice(5), formatTime("2026-12-22T09:00:00Z").slice(5)]);
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(Array(3).fill("#/m/task/12/history"));
+    expect(link(host).textContent).toBe("看完整歷史（2）");
+    expect(link(host).closest('[class*="touch"]')).not.toBeNull();
     expect(host.querySelector("button, form, input, textarea, select")).toBeNull();
-  });
-
-  it("讀取中只寫「完整歷史」，仍可按", async () => {
-    const host = await entry({ phase: "loading" });
-    // MantineProvider 會在 host 裡放 <style>，只看入口那一塊的字。
-    expect(host.querySelector('[data-part="history-entry"]')!.textContent).toBe("完整歷史");
-    expect(link(host).getAttribute("href")).toBe("#/m/task/12/history");
-  });
-
-  it("有資料寫件數、最近一筆的時間與一句", async () => {
-    const host = await entry(loaded(RESPONSE));
-    expect(host.querySelector("[data-history-count]")?.textContent).toBe("2 件事");
-    expect(host.querySelector("time")?.textContent).toBe(formatTime(LATEST));
-    expect(host.querySelector("time")?.getAttribute("datetime")).toBe(LATEST);
-    expect(link(host).textContent).toContain("開了 PR #9");
-    expect(link(host).textContent).not.toContain("任務開了");
-  });
-
-  it("最近一筆不取省略的", async () => {
-    const skipped = { ...RESPONSE.entries[0]!, text: "略過 1 次", extra: true as const };
-    const host = await entry(loaded({ entries: [skipped, RESPONSE.entries[1]!], failed: [] }));
-    expect(link(host).textContent).toContain("任務開了");
-    expect(link(host).textContent).not.toContain("略過");
-  });
-
-  it("0 筆寫「0 件事」與「還沒有紀錄」", async () => {
-    const host = await entry(loaded({ entries: [], failed: [] }));
-    expect(host.querySelector("[data-history-count]")?.textContent).toBe("0 件事");
-    expect(link(host).textContent).toContain("還沒有紀錄");
-    expect(host.querySelector("time")).toBeNull();
-  });
-
-  it("讀不到寫原因，寫在連結下面，連結仍在", async () => {
-    const host = await entry({ phase: "failed", reason: "HTTP 500" });
-    const failed = host.querySelector("[data-history-link-failed]")!;
-    expect(failed.textContent).toBe("讀不到：HTTP 500");
-    expect(link(host).contains(failed)).toBe(false);
-    expect(link(host).textContent).toBe("完整歷史");
-    expect(link(host).getAttribute("href")).toBe("#/m/task/12/history");
-  });
-
-  it("別人寫的字當文字節點放", async () => {
-    const text = "<img src=x onerror=alert(1)> **粗**";
-    const host = await entry(loaded({ entries: [{ ...RESPONSE.entries[0]!, text }], failed: [] }));
-    expect(host.querySelector("img, strong")).toBeNull();
-    expect(link(host).textContent).toContain(text);
+    expect(host.textContent).not.toContain("2 件事");
   });
 });
 
@@ -181,7 +142,35 @@ describe("手機任務頁上的入口", () => {
     const decisions = host.querySelector('details[data-section="decisions"]')!;
     expect(decisions.compareDocumentPosition(link(host)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector(".m-task")!.lastElementChild!.contains(link(host))).toBe(true);
-    expect(link(host).textContent).toContain("2 件事");
+    expect(link(host).textContent).toBe("看完整歷史（2）");
+  });
+
+  it("點最近的一件：手機歷史頁展開並捲到那一件，歷史只讀 1 次", async () => {
+    const full = { ...RESPONSE, entries: RESPONSE.entries.map((e) => ({ ...e, parts: [{ ...e.parts[0]!, body: `${e.text}的全文` }] })) };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (urls.push(url), { ok: true, status: 200, json: async () => full })));
+    const seen: string[] = [];
+    const proto = HTMLElement.prototype as { scrollIntoView?: unknown };
+    proto.scrollIntoView = function (this: HTMLElement) {
+      seen.push(this.querySelector("[data-history-text]")?.textContent ?? "");
+    };
+    try {
+      const task = mk(12);
+      const { host, show } = await mount(page(task));
+      await act(async () => {});
+      await act(async () => void recent(host)[1]!.click());
+      await show(page(task, true));
+      expect([...host.querySelectorAll("[data-history-body]")].map((b) => b.textContent)).toEqual(["任務開了的全文"]);
+      expect(seen).toContain("任務開了");
+      expect(historyCalls()).toBe(1);
+      // 回任務頁再按「看完整歷史」：不帶上一次指定的那一件。
+      await show(page(task));
+      await act(async () => void link(host).click());
+      await show(page(task, true));
+      expect(host.querySelectorAll("[data-history-body]")).toHaveLength(0);
+    } finally {
+      delete proto.scrollIntoView;
+      window.location.hash = "";
+    }
   });
 
   it("掛上走 60 秒 /history 剛好 1 次；切到歷史頁再回來仍是 1 次", async () => {
@@ -195,7 +184,7 @@ describe("手機任務頁上的入口", () => {
     expect(host.querySelector("h2")?.textContent).toBe("完整歷史");
     await show(page(task));
     await wait(60_000);
-    expect(link(host).textContent).toContain("2 件事");
+    expect(link(host).textContent).toBe("看完整歷史（2）");
     expect(historyCalls()).toBe(1);
   });
 
@@ -227,24 +216,15 @@ describe("手機任務頁上的入口", () => {
     await act(async () => finish(new Response(`${JSON.stringify({ type: "task", task: mk(12) })}\n`)));
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
     expect(historyCalls()).toBe(1);
-    expect(link(host).textContent).toContain("2 件事");
+    expect(link(host).textContent).toBe("看完整歷史（2）");
   });
 });
 
 describe("完整歷史入口的樣式與預覽情境", () => {
   const css = readFileSync(resolve(__dirname, "MobileHistoryEntry.module.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-  it("入口不低於 44 像素，選擇器贏得過手機外殼的 .m-shell a", () => {
-    // .m-shell a 是一個類別加一個元素；單一類別蓋不過它的 display 與對齊。
-    expect(css).toMatch(/\.root \.link\s*\{[^}]*display:\s*block/);
-    expect(css).toMatch(/\.root \.link\s*\{[^}]*min-height:\s*44px/);
-  });
-
-  it("最近一筆單行刪節號，時間不換行、等寬數字，不用粗體", () => {
-    expect(css).toMatch(/\.lastText\s*\{[^}]*white-space:\s*nowrap/);
-    expect(css).toMatch(/\.lastText\s*\{[^}]*text-overflow:\s*ellipsis/);
-    expect(css).toMatch(/\.time\s*\{[^}]*white-space:\s*nowrap/);
-    expect(css).toMatch(/\.time\s*\{[^}]*tabular-nums/);
+  it("跟「決定」之間一條細線，不用粗體", () => {
+    expect(css).toMatch(/\.root\s*\{[^}]*border-top:\s*1px solid var\(--mantine-color-default-border\)/);
     expect(css).not.toContain("font-weight");
   });
 

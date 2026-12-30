@@ -1,12 +1,12 @@
 import { Box, Checkbox, UnstyledButton } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Task } from "../../../shared/model.ts";
-import { HISTORY_SOURCES, type HistoryEntry, type HistorySource } from "../../../shared/history.ts";
+import type { HistoryEntry, HistorySource } from "../../../shared/history.ts";
 import { Busy } from "../../ready/ColumnBusy.tsx";
 import { entryKey } from "./entryKey.ts";
 import css from "./history.module.css";
 import { HistoryRow, SOURCE_NAME } from "./HistoryRow.tsx";
-import { useTaskHistory, type HistoryState } from "./useTaskHistory.ts";
+import { useTaskHistory, wholeFailure, type HistoryState } from "./useTaskHistory.ts";
 
 type Filter = "all" | HistorySource;
 const FILTER_NAME: Record<Filter, string> = { all: "全部", ...SOURCE_NAME };
@@ -136,9 +136,8 @@ export function HistoryPage({
     );
   }
 
-  const failedAll = history.phase === "failed" || (history.response.entries.length === 0 && history.response.failed.length === HISTORY_SOURCES.length);
-  if (failedAll) {
-    const reason = history.phase === "failed" ? history.reason : (history.response.failed[0]?.reason ?? "");
+  const reason = wholeFailure(history);
+  if (reason !== null || history.phase !== "loaded") {
     return (
       <section className={page} data-history="failed" {...hit}>
         {backLink}

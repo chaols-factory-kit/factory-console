@@ -74,7 +74,7 @@ describe("手機任務頁：子任務、擋住別人、決定", () => {
     expect(decisions(host).open).toBe(false);
     expect(decisions(host).querySelector("summary")!.textContent).toBe("決定（1）");
     expect(decisions(host).querySelectorAll('summary .m-decisions-arrow[aria-hidden="true"] svg')).toHaveLength(2);
-    expect(decisions(host).querySelector(".chip")!.textContent).toBe("規格");
+    expect(decisions(host).querySelector(".m-decision-station")!.textContent).toBe("規格");
     expect(decisions(host).textContent).toContain("自動核准");
     expect(decisions(host).textContent).toContain("通過");
   });

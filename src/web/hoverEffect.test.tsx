@@ -256,7 +256,8 @@ describe("文字連結都是同一種效果", () => {
   it.each([
     ["map/PipelineMap.tsx", "map-done"],
     ["nav/RepoChip.tsx", "repo-popover-version"],
-    ["task/InfoRail.tsx", "chip"],
+    ["task/InfoRail.tsx", "rail.link"],
+    ["task/history/HistoryLink.tsx", "css.all"],
     ["task/design/DesignPreview.tsx", "css.path"],
     ["task/history/HistoryPage.tsx", "css.back"],
     ["task/history/HistoryRow.tsx", "css.runLink"],

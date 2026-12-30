@@ -1,0 +1,85 @@
+/* 右欄的新樣式。照 docs/design/right-column-2/mock.html 的 .facts 與 .dec。右欄與任務抽屜共用。 */
+
+/* PR 編號與 commit 七碼：文字連結。 */
+.link {
+  color: var(--mantine-color-anchor);
+  text-decoration: none;
+}
+
+.sha {
+  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+/* 決定：一個一列。第一行哪一關、誰、時間三欄；結論在誰那一欄下面，最多兩行。不設高度上限與捲軸。
+   底色往外多塗 6px，不推版面。 */
+.rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 5.2em 1fr auto;
+  column-gap: 8px;
+  align-items: baseline;
+  width: calc(100% + 12px);
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--mantine-color-default-hover);
+}
+
+/* 第一行的三格直接排進外面的格線。 */
+.head {
+  display: contents;
+}
+
+.station {
+  white-space: nowrap;
+}
+
+/* 帶圖示的站名照字的基線對齊：不寫的話基線落在圖示底部，整格比同一列的字高。 */
+.station :global(.station-name) {
+  align-items: baseline;
+}
+
+.station :global(.station-name svg) {
+  align-self: center;
+}
+
+.who {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.time {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.result {
+  grid-column: 2 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}

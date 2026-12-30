@@ -133,6 +133,44 @@ describe("歷史頁與左欄", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("任務頁點最近一件：打開歷史頁、展開並捲到那一件；歷史路由總共只讀 1 次（#3328）", async () => {
+    const at = "2026-01-01T01:00:00Z";
+    const one = (text: string) => ({ at, source: "decision", text, parts: [{ at, text, body: `${text}的全文`, ref: { kind: "none" } }] });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      if (!String(input).includes("/history")) return new Response("{}", { status: 404 });
+      calls.push(String(input));
+      return new Response(JSON.stringify({ entries: [one("甲"), one("乙")], failed: [] }));
+    });
+    const seen: string[] = [];
+    const proto = HTMLElement.prototype as { scrollIntoView?: unknown };
+    proto.scrollIntoView = function (this: HTMLElement) {
+      seen.push(this.querySelector("[data-history-text]")?.textContent ?? "");
+    };
+    try {
+      const host = await mountRouted(`#/task/${askingWide.number}`);
+      await act(async () => {});
+      const recent = host.querySelectorAll<HTMLAnchorElement>("a[data-history-recent]");
+      expect(recent).toHaveLength(2);
+      await act(async () => {
+        recent[1]!.click();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(window.location.hash).toBe(`#/task/${askingWide.number}/history`);
+      // jsdom 點連結換網址不一定送得到事件，這裡補一次。
+      await act(async () => {
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(host.querySelector("[data-history]")).not.toBeNull();
+      expect([...host.querySelectorAll("[data-history-body]")].map((b) => b.textContent)).toEqual(["乙的全文"]);
+      expect(seen).toContain("乙");
+      expect(host.querySelector("a[data-history-recent]")).toBeNull();
+      expect(calls).toHaveLength(1);
+    } finally {
+      delete proto.scrollIntoView;
+    }
+  });
+
   it("點任何一站回到那一站", async () => {
     const number = askingWide.number;
     const host = await mountRouted();

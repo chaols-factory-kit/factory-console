@@ -1099,8 +1099,9 @@ button.m-status-card {
   overflow-wrap: anywhere;
 }
 
-/* PR、CI、commit 三列（specs/pr-row）：PR 編號可點範圍 44px。 */
+/* PR、CI、commit 三列（specs/pr-row）：PR 編號與 commit 可點範圍 44px。 */
 .m-task-facts [data-row="pr"],
+.m-task-facts [data-row="sha"],
 .m-task-facts [data-row="who"] {
   align-self: center;
 }
@@ -1119,15 +1120,14 @@ button.m-status-card {
   font-size: 14px;
 }
 
-.m-task-pr-link {
+/* PR 編號與 commit 七碼是文字連結（specs/right-column-2）。兩個類別：要贏過外殼的 .m-shell a。 */
+.m-task .m-task-pr-link,
+.m-task .m-task-sha-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  text-decoration: none;
-}
-
-.m-task-pr-link .chip {
   color: var(--mantine-color-anchor);
+  text-decoration: none;
 }
 
 .m-task-facts .info-sha {
@@ -1275,17 +1275,18 @@ button.m-status-card {
   display: none;
 }
 
-/* 一筆兩行，整筆能點。要贏過外殼的 .m-shell button（橫排、置中）。 */
+/* 一個一列，整列能點：哪一關、誰、時間三欄，結果在誰那一欄下面（specs/right-column-2）。
+   要贏過外殼的 .m-shell button（橫排、置中）。 */
 .m-task .m-decision {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 5.2em 1fr auto;
+  column-gap: 8px;
+  align-items: baseline;
+  align-content: center;
   width: 100%;
   min-height: 44px;
-  padding: 8px 4px;
+  padding: 6px 0;
   border: 0;
-  border-top: 1px solid var(--mantine-color-default-border);
   background: none;
   color: inherit;
   font: inherit;
@@ -1293,17 +1294,22 @@ button.m-status-card {
   cursor: pointer;
 }
 
+/* 第一行的三格直接排進外面的格線。 */
 .m-decision-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  display: contents;
 }
 
-.m-task .m-decision-head .chip {
-  flex: none;
-  margin: 0;
-  font-size: 14px;
+.m-decision-station {
+  white-space: nowrap;
+}
+
+/* 帶圖示的站名照字的基線對齊（同 task/infoRail.module.css）。 */
+.m-decision-station .station-name {
+  align-items: baseline;
+}
+
+.m-decision-station .station-name svg {
+  align-self: center;
 }
 
 .m-decision-who {
@@ -1311,8 +1317,6 @@ button.m-status-card {
 }
 
 .m-decision-time {
-  flex: none;
-  margin-left: auto;
   color: var(--mantine-color-dimmed);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -1320,12 +1324,13 @@ button.m-status-card {
 }
 
 .m-decision-result {
+  grid-column: 2 / -1;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-  margin-top: 2px;
+  min-width: 0;
   color: var(--mantine-color-dimmed);
   font-size: 15px;
   overflow-wrap: anywhere;
