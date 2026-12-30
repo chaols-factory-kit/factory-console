@@ -16,7 +16,8 @@ import { FactoryLogPage } from "./factorylog/FactoryLogPage.tsx";
 import { ScaffoldDiffPage } from "./scaffold/ScaffoldDiffPage.tsx";
 import { OuterLoopPage } from "./outer/OuterLoopPage.tsx";
 import { ToOuterLoop } from "./outer/ToOuterLoop.tsx";
-import { History } from "./history/History.tsx";
+import { DonePage } from "./done/DonePage.tsx";
+import { GithubLinks } from "./mobile/GithubLinks.tsx";
 import { GateSettingsProvider } from "./settings/GateSettingsContext.tsx";
 import { Home } from "./Home.tsx";
 import { useFocusAction } from "./feedback/focusAction.ts";
@@ -304,6 +305,15 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const [pageReady, setPageReady] = useState(false);
   const closed = closedToRead(rawRoute, ready?.tasks ?? null, isMobile && pageReady);
   const { state: relations, failed: closedFailed, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
+  // 已完成頁要的關聯讀完了沒。掛在隔壁窗格、還沒開始讀的時候算讀取中，不寫成 0 筆。
+  const doneSettled = closedSettled && (closed.key === "done" || !(ready?.tasks.some((t) => t.state === "closed") ?? false));
+  // 手機的分頁窗格不卸載：離開已完成頁就換一次，條件與展開回到預設。
+  const [doneVisit, setDoneVisit] = useState(0);
+  const onMobileDone = rawRoute.page === "m-done";
+  useEffect(() => {
+    if (!onMobileDone) return;
+    return () => setDoneVisit((n) => n + 1);
+  }, [onMobileDone]);
   // 手機任務頁那一筆是已關的，外殼才把它算在已完成那一格；找不到、讀取中、失敗都當進行中。
   const closedTask = rawRoute.page === "m-task" && closed.key !== null;
   // 登記用：tasks 那一類讀完（成功或失敗）。relations 不是 loading。
@@ -520,7 +530,15 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
             <>
               {tasksReg}
               <ReadyWhen k="closed" done={closedSettled} />
-              <MobileDone tasks={ready?.tasks ?? null} repo={ready?.info.repo ?? ""} failure={mobileFailure(load)} relations={relations} />
+              <MobileDone
+                tasks={ready?.tasks ?? null}
+                repo={ready?.info.repo ?? ""}
+                failure={mobileFailure(load)}
+                relations={relations}
+                settled={doneSettled}
+                now={poll.lastOk ?? ready?.info.now ?? ""}
+                resetKey={doneVisit}
+              />
             </>
           );
         case "specs":
@@ -655,6 +673,13 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
         return shell(<OuterLoopPage repo={ready.info.repo} now={outerNow || ready.info.now} mobile />);
       case "m-spec-view":
         return shell(<MobileSpecView key={rawRoute.name} name={rawRoute.name} />);
+      // 已完成頁的「更新日誌」在手機上也開那一則。裡面的任務連結改進手機任務頁。
+      case "update-log-item":
+        return shell(
+          <GithubLinks repo={ready.info.repo}>
+            <UpdateLogDetail key={rawRoute.raw} number={rawRoute.number} raw={rawRoute.raw} mobile />
+          </GithubLinks>,
+        );
       case "m-line":
         return tabShell("line");
       case "m-done":
@@ -744,7 +769,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
     return (
       <Shell info={state.info} route={route} tasks={state.tasks} toast={watch.toast} feed={feed}>
         <ReadyWhen k="closed" done={closedSettled} />
-        <History tasks={state.tasks} relations={relations} />
+        <DonePage tasks={state.tasks} relations={relations} settled={doneSettled} now={poll.lastOk ?? state.info.now} repo={state.info.repo} />
       </Shell>
     );
   }

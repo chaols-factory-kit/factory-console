@@ -10,7 +10,7 @@ import { createSeedSource } from "../../server/source/seed.ts";
 import { type HandlingCtx, taskHandling } from "../../shared/handling.ts";
 import type { Console, GateSettings, LoadEvent, Task } from "../../shared/model.ts";
 import { App } from "../App.tsx";
-import { buildThreads } from "../history/threads.ts";
+import { toDoneTasks } from "../done/model.ts";
 import { PipelineMap } from "../map/PipelineMap.tsx";
 import { taskHref } from "../map/taskHref.ts";
 import { GithubLinks } from "../mobile/GithubLinks.tsx";
@@ -278,9 +278,11 @@ describe("不在等廠主的那一筆不出現在別的地方", () => {
   });
 
   it("完成清單", async () => {
-    expect(buildThreads([closed], { phase: "loaded", status: "ok", relations: {} })).toEqual({ kind: "empty" });
-    const host = await mount(<MobileDone tasks={[closed]} repo="o/r" failure={null} relations={{ phase: "loading" }} />);
-    expect(host.textContent).toContain("還沒有任務");
+    const loaded = { phase: "loaded", status: "ok", relations: {} } as const;
+    expect(toDoneTasks([closed], loaded, true)).toEqual({ status: "ok", tasks: [] });
+    const host = await mount(<MobileDone tasks={[closed]} repo="o/r" failure={null} relations={loaded} settled now={NOW} />);
+    expect(host.textContent).toContain("這段時間沒有符合的任務");
+    expect(host.textContent).not.toContain("看全部");
   });
 
   it("關係圖的擋住者", () => {

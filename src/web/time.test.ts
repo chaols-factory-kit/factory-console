@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { dayOf } from "./history/ThreadTable.tsx";
-import { formatClock, formatTime } from "./time.ts";
+import { dayOf, formatClock, formatTime } from "./time.ts";
 import { versionLabel } from "./version/versionLabel.ts";
 
 const ISO = "2026-12-11T23:30:00Z";

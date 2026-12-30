@@ -38,7 +38,8 @@ const RULES: { [P in Route["page"]]: Rule<P> } = {
   "m-done": (_r, m) => phone(page("done"), m),
   "update-log": (_r, m) => desktop(page("update-log"), m),
   "m-specs": (_r, m) => phone(page("update-log"), m),
-  "update-log-item": (r, m) => desktop(one("update-log-item", r.raw), m),
+  // 手機外殼也畫得出這一頁。
+  "update-log-item": (r) => one("update-log-item", r.raw),
   "m-spec-view": (r, m) => phone(one("spec", r.name), m),
   usage: (_r, m) => desktop(page("usage"), m),
   "factory-log": (_r, m) => desktop(page("factory-log"), m),

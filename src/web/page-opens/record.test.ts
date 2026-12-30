@@ -23,7 +23,7 @@ const TABLE: [string, string | null, string | null][] = [
   ["#/m/done", "done", "line"],
   ["#/update-log", "waiting", "update-log"],
   ["#/m/specs", "update-log", "line"],
-  ["#/update-log/12", "waiting", "update-log-item"],
+  ["#/update-log/12", "update-log-item", "update-log-item"],
   ["#/m/specs/demo", "spec", "line"],
   ["#/usage", "waiting", "usage"],
   ["#/outer-loop-log", "waiting", "factory-log"],
