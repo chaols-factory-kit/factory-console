@@ -130,6 +130,15 @@ describe("能不能存", () => {
     expect(judge(res({}, { parent: "unreadable" }), AUTO).canSave).toBe(true);
   });
 
+  // #3350 的風險說明第 1 點：改回「沿用主任務」之後停在哪，要看讀不到的那一筆。
+  it.each([
+    ["帶模式標籤", ["fac-gate-engineer"]],
+    ["五關逐關標籤", ["requirements", "design", "tasks", "review", "verify"].map((id) => `fac-gate-${id}-stop`)],
+  ])("讀不到主任務，五關都自己設（%s），改回沿用：不能存", (_name, gate_labels) => {
+    const r = judge(res({ gate_labels }, { parent: "unreadable" }), null);
+    expect(r).toMatchObject({ dirty: true, canSave: false, warn: true, tip: "讀不到主任務，現在不能改鬆。", confirm: null });
+  });
+
   it("5. 有改鬆而這一筆的工人在跑：不能存", () => {
     const r = judge(res({ running: { station: "實作" } }), AUTO);
     expect(r).toMatchObject({ canSave: false, warn: true, tip: RUNNING, confirm: null });

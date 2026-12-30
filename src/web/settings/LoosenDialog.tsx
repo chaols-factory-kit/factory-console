@@ -17,6 +17,7 @@ export function LoosenDialog(props: {
   title?: string;
   // 「照樣停的」下面那一段。
   extra?: ReactNode;
+  className?: string | undefined;
 }): ReactNode {
   const { onCancel } = props;
   // 代價相同的格合成一條，順序照第一次出現。
@@ -42,7 +43,7 @@ export function LoosenDialog(props: {
 
   return (
     <div className="loosen-backdrop">
-      <div className={`loosen-dialog ${styles.scroll}`} role="alertdialog" aria-modal="true" aria-label="改成自動決定之前先看">
+      <div className={`loosen-dialog ${styles.scroll}${props.className ? ` ${props.className}` : ""}`} role="alertdialog" aria-modal="true" aria-label="改成自動決定之前先看">
         <p className="loosen-title">{props.title ?? "你要把這幾格改成自動決定："}</p>
         <List className="loosen-list">
           {groups.map((g) => (
