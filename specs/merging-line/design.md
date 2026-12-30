@@ -108,7 +108,6 @@ flowchart LR
 | `src/server/routes/actions.ts` | 預覽造動作結果多一個值 `enqueued` |
 | `src/server/routes/task-load.ts` | 預覽：造「重讀時已經在佇列」 |
 | `.factory/scenarios/3366-merging-line.json` | 新增。情境 |
-| `.factory/scenarios/3366-after-press.json` | 新增。情境 |
 
 各 Boundary 的測試放在被改檔案旁邊的 `*.test.ts(x)`。
 
@@ -195,7 +194,8 @@ flowchart LR
 | 審查關卡按鈕列 | `ReviewGateActions` 在原本退回的位置畫那一行。「看過了」照舊 |
 | 手機驗證頁 | 每一個在佇列裡的 PR，合併鈕的位置畫那一行。下一筆那一條照舊 |
 | 手機審查頁 | 原本退回的位置畫那一行 |
-| 右欄的退回（不在審查關卡、驗證關卡的任務） | `StepBack` 原本會畫退回時，改畫那一行 |
+
+任務頁的退回只在審查與驗證兩個關卡的按鈕列上，上面兩列已經蓋到。產線頁的 `StepBack` 在佇列裡時不畫。不在這兩個關卡的任務本來就沒有按鈕，不寫那一行。
 
 `returnTargetOf` 與 `stepBackOf` 在 `isQueued(task)` 時回 `null`。`MobileStepBack` 在佇列裡回空，不寫「不能退回」的原因。全部開著的 PR 都在佇列裡時，「一次只作用在 PR #N」不畫。
 
@@ -218,6 +218,7 @@ flowchart LR
 
 - `seed-action=queued`：單筆讀取把這一筆的開著 PR 放進佇列（第 1 位，排進去的時間是現在減 5 分鐘）。`useFullTask.ts` 帶上這個值。下一次輪詢照初始資料，按鈕回來。
 - `seed-action=enqueued`：合併回 `{ ok: true, queued: true, position: 1 }`。
+- 情境用 `#9132`（驗證關卡）與 `#9985`（審查關卡），網址帶 `?seed-tasks=9132,9985`。要從首頁或待決定頁點進任務：直接開任務網址的話，第一次讀取就已經在佇列裡，按不到按鈕。
 
 ## 7. Data Models
 
