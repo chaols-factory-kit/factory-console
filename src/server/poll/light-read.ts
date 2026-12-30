@@ -2,7 +2,7 @@ import type { GoneEntry, PollResponse, Task } from "../../shared/model.ts";
 import type { TraceIndex } from "../local/traces.ts";
 import { readQueueInput, type QueueInput } from "../line/queue.ts";
 import { assembleTasks, type LineContext } from "../routes/read.ts";
-import type { PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
+import type { IssueRef, PullInfo, ReadSource, SpecFile, TimelineEvent } from "../source/types.ts";
 import { STATIONS } from "../../shared/model.ts";
 import { OUTER_LABEL } from "../../shared/outer-loop.ts";
 import type { Memo } from "./memo.ts";
@@ -73,6 +73,18 @@ function closedWrap(
 export interface LightReadOptions {
   specs?: () => Promise<SpecFile[]>;
   skipPullBackfill?: boolean;
+  // 用戶端讀到哪（ISO 時間）。帶了就把那之後關掉的任務放進 gone，就算用戶端沒看過它開著。
+  closedSince?: string;
+}
+
+// 起點往前多留這麼久，容許筆電與 GitHub 的時鐘差。
+export const CLOSED_SINCE_SLACK_MS = 5 * 60_000;
+
+// closed_at 不早於起點的已關任務。來源沒有 listTasksSince（預覽）就讀全部再篩。
+async function listClosedSince(reader: ReadSource, closedSince: string): Promise<IssueRef[]> {
+  const from = Date.parse(closedSince) - CLOSED_SINCE_SLACK_MS;
+  const list = reader.listTasksSince ? await reader.listTasksSince(new Date(from).toISOString()) : await reader.listTasks();
+  return list.filter((i) => i.state === "closed" && Date.parse(i.closed_at ?? "") >= from);
 }
 
 // 合併佇列讀不到是一個缺口：清單照樣回，任務上帶 queue_check。
@@ -95,6 +107,13 @@ export async function lightRead(
 ): Promise<Pick<PollResponse, "tasks" | "gone" | "gaps">> {
   const gaps: Gaps = [];
   const specsP = opts.specs ? opts.specs() : readSpecs(reader, memo, gaps);
+  const closedSinceP =
+    opts.closedSince === undefined
+      ? Promise.resolve([])
+      : listClosedSince(reader, opts.closedSince).catch((e: unknown) => {
+          gaps.push({ key: "gone", reason: message(e) });
+          return [];
+        });
 
   // 沒有開著版本的來源（seed）讀全部，反正是讀檔。
   const pullsP: Promise<PullInfo[]> =
@@ -155,30 +174,46 @@ export async function lightRead(
     .sort((a, b) => a - b)
     .slice(0, GONE_PER_ROUND);
 
+  type Read = GoneEntry | { reopened: Task } | { failed: string };
+  // 清單裡沒有的一筆：讀時間線、補 PR、組出來。
+  const readGone = async (issue: IssueRef): Promise<Read> => {
+    const number = issue.number;
+    const timeline = memo
+      ? await memo.timeline(number, issue.updated_at, now, () => reader.getTimeline(number))
+      : await reader.getTimeline(number);
+    // 開著的清單裡配得上的，加上時間線提到的、不在開著清單裡的 PR（已合併或已關）。
+    await addPulls(missing(timeline));
+    const [task] = assembleTasks([issue], [timeline], pulls, specs, line, traces, undefined, queue);
+    if (!task) return { failed: "讀不到" };
+    // 清單讀的那一刻之後才重新打開：照開著的放，下一輪它會在清單裡。
+    if (issue.state === "open") return { reopened: task };
+    return { number, result: "closed", task: slimClosed([task])[0] as Task };
+  };
+  const guarded = async (number: number, read1: () => Promise<Read>): Promise<Read> => {
+    try {
+      return await read1();
+    } catch (e) {
+      gaps.push({ key: "gone", reason: `#${number}：${message(e)}` });
+      return { failed: message(e) };
+    }
+  };
+
+  // 開著的清單裡有的、這一輪上面讀過的，不再讀一次。
+  const skip = new Set([...present, ...vanished]);
+  const closedSince = (await closedSinceP).filter((i) => !skip.has(i.number));
+
   const gone: GoneEntry[] = [];
-  const results = await Promise.all(
-    vanished.map(async (number): Promise<GoneEntry | { reopened: Task } | { failed: string }> => {
-      try {
+  const results = await Promise.all([
+    ...vanished.map((number) =>
+      guarded(number, async () => {
         const r = await reader.getTask(number);
         if (r.kind === "deleted") return { number, result: "deleted" };
         if (r.kind === "moved") return { number, result: "moved" };
-        const issue = r.issue;
-        const timeline = memo
-          ? await memo.timeline(number, issue.updated_at, now, () => reader.getTimeline(number))
-          : await reader.getTimeline(number);
-        // 開著的清單裡配得上的，加上時間線提到的、不在開著清單裡的 PR（已合併或已關）。
-        await addPulls(missing(timeline));
-        const [task] = assembleTasks([issue], [timeline], pulls, specs, line, traces, undefined, queue);
-        if (!task) return { failed: "讀不到" };
-        // 清單讀的那一刻之後才重新打開：照開著的放，下一輪它會在清單裡。
-        if (issue.state === "open") return { reopened: task };
-        return { number, result: "closed", task: slimClosed([task])[0] as Task };
-      } catch (e) {
-        gaps.push({ key: "gone", reason: `#${number}：${message(e)}` });
-        return { failed: message(e) };
-      }
-    }),
-  );
+        return readGone(r.issue);
+      }),
+    ),
+    ...closedSince.map((issue) => guarded(issue.number, () => readGone(issue))),
+  ]);
   for (const r of results) {
     if ("reopened" in r) tasks.push(r.reopened);
     else if ("number" in r) gone.push(r);

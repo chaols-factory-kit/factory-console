@@ -7,7 +7,6 @@ import {
   filterItems,
   parseFilter,
   pickThumbs,
-  weeksOf,
   filterString,
   tagOf,
   tierOf,
@@ -19,36 +18,6 @@ function item(issue: number, shipped_at: string, over: Partial<UpdateLogItem> = 
 const ev = (name: string, kind: "image" | "video" = "image"): EvidenceRef => ({ pull: 1, path: `abc1234/${name}`, kind, name });
 const img = (n: string): EvidenceRef => ev(n, "image");
 const vid = (n: string): EvidenceRef => ev(n, "video");
-
-describe("weeksOf", () => {
-  it("同一週的放一起，週一起算，新的週在前", () => {
-    // 2026-12-14 是週一
-    const items = [item(3, "2026-12-16T05:00:00Z"), item(2, "2026-12-14T05:00:00Z"), item(1, "2026-12-13T05:00:00Z")];
-    const weeks = weeksOf(items, "UTC");
-    expect(weeks.map((w) => [w.start, w.items.map((i) => i.issue)])).toEqual([
-      ["2026-12-14", [3, 2]],
-      ["2026-12-07", [1]],
-    ]);
-  });
-
-  it("跨午夜：同一個瞬間，在不同時區落在不同週", () => {
-    // UTC 週日 23:30 = 台北 週一 07:30
-    const items = [item(1, "2026-12-13T23:30:00Z")];
-    expect(weeksOf(items, "UTC")[0]!.start).toBe("2026-12-07");
-    expect(weeksOf(items, "Asia/Taipei")[0]!.start).toBe("2026-12-14");
-  });
-
-  it("空週被跳過，不產生空頁", () => {
-    const items = [item(2, "2026-12-16T05:00:00Z"), item(1, "2026-11-25T05:00:00Z")];
-    const weeks = weeksOf(items, "UTC");
-    expect(weeks.map((w) => w.start)).toEqual(["2026-12-14", "2026-11-23"]);
-  });
-
-  it("沒有任何一則回空陣列；時間壞掉的則不進任何週", () => {
-    expect(weeksOf([], "UTC")).toEqual([]);
-    expect(weeksOf([item(1, "壞掉")], "UTC")).toEqual([]);
-  });
-});
 
 describe("filterItems", () => {
   const items = [

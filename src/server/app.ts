@@ -270,6 +270,8 @@ export function createApp(opts: AppOptions): Hono {
   // 開著的任務暫存：/api/poll 餵它，/api/notify-watch 讀它。與 notifyCache 分開（那份含已關的）。
   const openCache = createNotifyCache(OPEN_FRESH_MS);
   const nowFn = () => (opts.now ? opts.now() : new Date().toISOString());
+  // 剛啟動的那一筆，通知那一支、外迴圈的讀與啟動共用。本機與區網是同一個 app，所以電腦與手機看到的也是同一份。
+  const startedOuter = createStartedOuter(opts.events);
   registerNotifyWatchRoutes(app, {
     reader: opts.reader,
     line,
@@ -278,6 +280,8 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.seedDir ? { seedDir: opts.seedDir } : {}),
     cache: openCache,
     memo: pollMemo,
+    started: startedOuter,
+    outerDir: opts.outerDir,
   });
   registerPollRoutes(app, {
     openCache,
@@ -428,8 +432,6 @@ export function createApp(opts: AppOptions): Hono {
     ...(opts.factoryLogFile ? { file: opts.factoryLogFile } : {}),
   });
   // 外迴圈頁：讀本機的狀態檔與開著的任務清單；點開來源才讀執行紀錄。
-  // 剛啟動的那一筆，讀的與啟動的共用。本機與區網是同一個 app，所以電腦與手機看到的也是同一份。
-  const startedOuter = createStartedOuter(opts.events);
   registerOuterRoutes(app, {
     reader: opts.reader,
     started: startedOuter,

@@ -51,7 +51,8 @@
 
 @media (max-width: 639.98px) {
   .framed {
-    scroll-margin-top: 64px;
+    /* 根元素的 scroll-padding-top 已經讓過頁首。最少 16px：頁首比 64px 高時扣過頭會停在頁首後面。 */
+    scroll-margin-top: max(16px, calc(64px - var(--page-top, 0px)));
   }
 }
 

@@ -44,6 +44,10 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+.kind {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
 .no {
   flex: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -14,7 +14,6 @@
   --ul-added: #237b3a;
   --ul-improved: #1971c2;
   --ul-fixed: #6b7280;
-  --ul-pop: 0 8px 28px rgba(0, 0, 0, 0.14);
   max-width: 1280px;
   margin: 0 auto;
   padding: 16px 20px 48px;
@@ -35,7 +34,6 @@
   --ul-added: #8ce99a;
   --ul-improved: #74c0fc;
   --ul-fixed: #adb5bd;
-  --ul-pop: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
 .update-log [hidden] {
   display: none !important;
@@ -64,140 +62,7 @@
   color: var(--ul-dim);
   font-size: 13px;
 }
-.ul-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding-bottom: 12px;
-}
-.update-log .ul-ctl {
-  height: 34px;
-  border: 1px solid var(--ul-line);
-  border-radius: 8px;
-  padding: 0 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--ul-bg);
-  white-space: nowrap;
-  font: inherit;
-  color: inherit;
-}
-.update-log .ul-ctl:hover:not(:disabled) {
-  background: var(--ul-hover);
-}
-.update-log .ul-ctl:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.ul-ctl em {
-  font-style: normal;
-  background: var(--ul-pbg);
-  border-radius: 5px;
-  padding: 0 7px;
-  font-size: 12px;
-}
-.update-log input[type="search"].ul-ctl {
-  width: 220px;
-  flex: 0 1 220px;
-  cursor: text;
-}
-.ul-dd {
-  position: relative;
-}
-/* 類型與證據一組：中間沒有間隔、邊框合一，只有最外側圓角。選單對群組左邊對齊。 */
-.ul-seg {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.update-log .ul-seg .ul-ctl:not(:first-of-type) {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  margin-left: -1px;
-}
-.update-log .ul-seg .ul-ctl:not(:last-of-type) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.ul-pop {
-  position: absolute;
-  z-index: 5;
-  top: 40px;
-  left: 0;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  overflow-wrap: normal;
-  min-width: 210px;
-  background: var(--ul-bg);
-  border: 1px solid var(--ul-line);
-  border-radius: 10px;
-  box-shadow: var(--ul-pop);
-  padding: 6px;
-}
-.ul-pop.up {
-  top: auto;
-  bottom: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 250px;
-  max-height: 300px;
-  overflow: auto;
-}
-.ul-opt-row {
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  padding: 7px 10px;
-  border-radius: 6px;
-}
-.ul-opt-row > :first-child {
-  flex: 1;
-}
-.ul-opt-row:hover {
-  background: var(--ul-soft);
-}
-.ul-search {
-  flex: 0 1 220px;
-}
-.ul-pop .ul-opt {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-}
-.ul-pop .ul-opt:hover {
-  background: var(--ul-soft);
-}
-.ul-pop input {
-  accent-color: var(--ul-p);
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-.ul-pop i {
-  margin-left: auto;
-  padding-left: 16px;
-  font-style: normal;
-  color: var(--ul-dim);
-  font-variant-numeric: tabular-nums;
-}
-.ul-opt[aria-current="true"] {
-  font-weight: 600;
-  background: var(--ul-pbg);
-}
-.update-log .ul-clear {
-  width: 100%;
-  margin-top: 6px;
-  padding: 7px;
-  background: var(--ul-soft);
-  border-radius: 6px;
-}
+/* 條件列與換頁是共用元件，樣式在 ../lists/lists.module.css。 */
 .ul-card {
   border: 1px solid var(--ul-line);
   border-radius: 12px;
@@ -354,26 +219,26 @@ button.ul-t:hover span {
   background: var(--ul-hover);
   color: var(--ul-fg);
 }
-.ul-pager {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: center;
-  padding: 10px 0;
-}
-.ul-week {
-  min-width: 200px;
-  justify-content: center;
-  font-weight: 600;
-}
-.ul-n {
-  color: var(--ul-dim);
-  font-size: 13px;
+/* 清單下面那一組換頁。 */
+.ul-below {
+  padding-top: 12px;
 }
 .ul-empty {
   padding: 48px;
   text-align: center;
   color: var(--ul-dim);
+}
+.update-log .ul-all {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--ul-line);
+  border-radius: 8px;
+  color: var(--ul-fg);
+}
+.update-log .ul-all:hover {
+  background: var(--ul-hover);
 }
 /* 縮圖 */
 .ul-ms {
@@ -471,12 +336,6 @@ button.ul-thumb:hover {
   padding-left: 0;
   padding-right: 0;
 }
-.ul-m .ul-bar {
-  flex-wrap: wrap;
-}
-.ul-m .ul-search {
-  flex: 1 1 100%;
-}
 .ul-m .ul-row {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -496,18 +355,24 @@ button.ul-thumb:hover {
 .ul-m .ul-rest {
   padding-left: 12px;
 }
-.ul-m .ul-pager {
-  flex-wrap: wrap;
-}
-.ul-m .ul-week {
-  min-width: 0;
-}
-.ul-m .ul-pop {
-  max-width: calc(100vw - 32px);
-  overflow-wrap: normal;
-}
 .ul-m .ul-thumbs {
   overflow: hidden;
+}
+/* 手機點得到的高度（specs/list-open-drawer/design.md 6.4）。三個 class：蓋得過小事那一列的 28px。 */
+.update-log.ul-m .ul-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.update-log.ul-m .ul-t,
+.update-log.ul-m .ul-rest,
+.update-log.ul-m .ul-all {
+  min-height: 44px;
+}
+/* 抽屜裡的內頁：內距由抽屜給。 */
+.ul-m.update-log.ul-drawer {
+  padding: 0;
 }
 .update-log-detail.ul-m img,
 .update-log-detail.ul-m video,

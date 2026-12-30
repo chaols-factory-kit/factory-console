@@ -21,6 +21,27 @@
 .note {
   color: var(--mantine-color-dimmed);
 }
+/* 標題下的入口：「看最近一次外迴圈」與腳手架排成一行。照 docs/design/outer-loop-entry 的 log.png。 */
+.doors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+}
+/* 有新版的腳手架入口是有外框的一整列，自己佔一行。 */
+.doors > [data-scaffold-door="offer"] {
+  flex: 1 0 100%;
+}
+.latest {
+  display: flex;
+  align-items: center;
+  margin: 0 0 12px;
+  color: var(--mantine-color-anchor);
+  font-size: 14px;
+}
+:global(.m-shell) .doors .latest {
+  min-height: 44px;
+}
 .card {
   margin: 0 0 14px;
   padding: 18px 20px;

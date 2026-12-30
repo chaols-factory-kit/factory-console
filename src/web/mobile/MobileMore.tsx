@@ -16,7 +16,7 @@ function OuterItems({ open }: { open: boolean }): ReactNode {
         </UnstyledButton>
       </div>
       <div className="m-more-item" role="listitem">
-        <a href="#/m/outer-loop">外迴圈</a>
+        <a href="#/m/outer-loop-log">外迴圈</a>
       </div>
     </>
   );

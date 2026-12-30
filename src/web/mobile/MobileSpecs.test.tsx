@@ -72,7 +72,7 @@ const wait = async (ms: number): Promise<void> => {
 const order = (el: Element): (string | undefined)[] =>
   [...el.children].map((c) => ["ul-head", "ul-t", "ul-ms", "ul-body", "ul-kind", "ul-go"].find((k) => c.classList.contains(k)));
 
-const ok = (list: unknown[]) => new Response(JSON.stringify({ items: list }), { status: 200 });
+const ok = (list: unknown[]) => new Response(JSON.stringify({ items: list, built_at: NOW }), { status: 200 });
 
 describe("手機更新日誌清單", () => {
   it("看規格連 #/m/specs/<規格名>，只讀一次 /api/update-log", async () => {
@@ -80,7 +80,7 @@ describe("手機更新日誌清單", () => {
     window.location.hash = "#/m/specs";
     const host = await mount(<MobileSpecs />);
     const links = [...host.querySelectorAll("a.ul-go")].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(["#/m/specs/alpha", "#/m/specs/" + encodeURIComponent("手 機")]);
+    expect(links).toEqual(["#/m/specs/alpha", "#/m/specs/" + encodeURIComponent("手 機"), "#/m/task/3"]);
     expect(host.innerHTML).not.toContain("#/m/spec/");
     expect(host.innerHTML).not.toContain("#/update-log/");
     const gets = (): number => f.mock.calls.filter((c) => String(c[0]) === "/api/update-log").length;
@@ -102,13 +102,15 @@ describe("手機更新日誌清單", () => {
     expect(row.querySelector(".ul-t")!.textContent).toBe("第一則");
   });
 
-  it("沒有規格的一則沒有動作；沒有頁面標題；有篩選列", async () => {
+  it("沒有規格的一則有「看任務」連到手機任務頁；沒有看得到的頁面標題；有篩選列", async () => {
     stub(() => ok([mk(3, "沒規格的", { spec: null })]));
     window.location.hash = "#/m/specs";
     const host = await mount(<MobileSpecs />);
-    expect(host.querySelector(".ul-go")).toBeNull();
-    expect(host.querySelector("h1")).toBeNull();
-    expect(host.querySelector(".ul-bar")).not.toBeNull();
+    const go = host.querySelector(".ul-head a.ul-go")!;
+    expect(go.textContent).toBe("看任務");
+    expect(go.getAttribute("href")).toBe("#/m/task/3");
+    expect(host.querySelector("h1")!.className).toContain("VisuallyHidden");
+    expect(host.querySelector('input[type="search"]')).not.toBeNull();
     expect(host.querySelector(".update-log")!.classList.contains("ul-m")).toBe(true);
   });
 
@@ -213,7 +215,8 @@ describe("手機三處不橫向捲動（寬度斷言）", () => {
   const logCss = readFileSync(resolve(process.cwd(), "src/web/updatelog/updatelog.css"), "utf8");
 
   it("外殼不橫向捲、每個元素不超出外殼", () => {
-    expect(/\.m-shell\s*\{[^}]*overflow-x:\s*hidden/.test(mobileCss)).toBe(true);
+    // clip 一樣不橫向捲，而且不讓外殼變成捲動範圍，頁首才黏得住（specs/sticky-header 6.2）。
+    expect(/\.m-shell\s*\{[^}]*overflow-x:\s*clip/.test(mobileCss)).toBe(true);
     expect(/\.m-shell \*[^{]*\{[^}]*max-width:\s*100%/.test(mobileCss)).toBe(true);
   });
 

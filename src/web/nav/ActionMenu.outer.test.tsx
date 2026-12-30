@@ -246,10 +246,10 @@ describe("電腦選單", () => {
 });
 
 describe("手機更多頁的「外迴圈」", () => {
-  it("連到手機版外迴圈頁，按了不送任何事件", async () => {
+  it("連到手機版外迴圈紀錄頁，按了不送任何事件", async () => {
     const s = stubFetch();
     const item = await places[1]!.open();
-    expect(item("外迴圈")!.getAttribute("href")).toBe("#/m/outer-loop");
+    expect(item("外迴圈")!.getAttribute("href")).toBe("#/m/outer-loop-log");
     await click(item("外迴圈"));
     expect(s.posts()).toEqual([]);
   });

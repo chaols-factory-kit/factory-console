@@ -118,7 +118,9 @@ describe("外迴圈紀錄頁的提示與小連結", () => {
     expect(offer.querySelector("small")?.textContent).toBe("看有什麼不一樣，再決定要不要升級");
     expect(offer.getAttribute("href")).toBe("#/scaffold-diff");
     expect(offer.textContent).toContain("›");
-    expect(offer.previousElementSibling?.textContent).toBe("工人的做法、規則、派工的改動。產品的改動在「更新日誌」。");
+    // 升級入口跟「看最近一次外迴圈」在同一個容器裡（outer-loop-entry 3.2）。這裡沒有狀況可讀，容器裡只有升級入口。
+    expect(offer.previousElementSibling).toBeNull();
+    expect(offer.parentElement?.previousElementSibling?.textContent).toBe("工人的做法、規則、派工的改動。產品的改動在「更新日誌」。");
   });
 
   it.each([

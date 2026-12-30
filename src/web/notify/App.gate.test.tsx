@@ -61,6 +61,8 @@ function stub(initial: Task[], repo: string = info.repo): void {
   ];
   vi.stubGlobal("fetch", async (url: string) => {
     if (url === "/api/load") return new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
+    // 開頁讀一次外迴圈狀況，不是背景讀取迴圈：不算進 watches，也不吃排好的回應。
+    if (url === "/api/notify-watch?only=outer") return new Response(JSON.stringify({ now: info.now }));
     if (url.startsWith("/api/notify-watch")) {
       watches.push(url);
       return (watchAnswers.shift() ?? (() => new Response("x", { status: 502 })))();

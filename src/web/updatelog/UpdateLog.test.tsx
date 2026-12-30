@@ -2,10 +2,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecFeature } from "../../shared/model.ts";
 import type { EvidenceRef, UpdateLogItem } from "../../shared/update-log.ts";
 import { asSpecLoad } from "../load/specLoadStub.ts";
+import { TaskDrawerProvider, useTaskDrawer, type TaskDrawerValue } from "../taskDrawer/TaskDrawerContext.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { ReadyRegistry, useIsReady } from "../ready/ReadyRegistry.tsx";
 import { TestShell } from "../testing.tsx";
@@ -102,11 +103,52 @@ const byText = (host: ParentNode, sel: string, text: string): HTMLElement | unde
 const issues = (host: HTMLElement): string[] => [...host.querySelectorAll(".ul-row")].map((e) => e.getAttribute("data-issue") ?? "");
 const search = (host: HTMLElement): HTMLInputElement => host.querySelector<HTMLInputElement>('input[type="search"]')!;
 
+// 條件列、時段、換頁（lists-unified）。
+const pagers = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('nav[aria-label="翻週"]')];
+const weekText = (host: HTMLElement): string | undefined => pagers(host)[0]?.querySelector("span")?.textContent ?? undefined;
+const turn = (host: HTMLElement, text: "‹ 較新一週" | "較舊一週 ›", which = 0): HTMLElement | undefined => byText(pagers(host)[which]!, "button", text);
+const presets = (host: HTMLElement): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="時段"] button')];
+const preset = (host: HTMLElement, label: string): HTMLButtonElement | undefined => presets(host).find((b) => b.textContent === label);
+const pressed = (host: HTMLElement): (string | null)[] => presets(host).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+const rangeButton = (host: HTMLElement): HTMLButtonElement => host.querySelector<HTMLButtonElement>('button[aria-label^="自訂時段"]')!;
+const range = (host: HTMLElement): string => rangeButton(host).getAttribute("aria-label")!.replace("自訂時段，現在是 ", "");
+const filterButton = (host: HTMLElement, name: string): HTMLElement | undefined => byText(host, "button[aria-haspopup]", name);
+const popup = (host: HTMLElement, name: string): HTMLElement => host.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`)!;
+const options = (host: HTMLElement, name: string): (string | null)[] => [...popup(host, name).querySelectorAll("label")].map((l) => l.textContent);
+const boxes = (host: HTMLElement, name: string): NodeListOf<HTMLInputElement> => popup(host, name).querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+
+// 自訂一段：打開、填兩欄、取消「到現在」、套用。
+async function applyCustom(host: HTMLElement, from: string, to: string): Promise<void> {
+  await click(rangeButton(host));
+  const panel = popup(host, "自訂時段");
+  await click(panel.querySelector('input[type="checkbox"]'));
+  const [start, end] = panel.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+  await typeInto(start!, from);
+  await typeInto(end!, to);
+  await click(byText(panel, "button", "套用"));
+}
+
+// 換網址：replaceState 之後自己發 hashchange，同一個 act 裡處理完。
+async function go(hash: string): Promise<void> {
+  await act(async () => {
+    window.history.replaceState(null, "", hash);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+}
+
+async function rerender(root: Root, node: React.ReactNode): Promise<void> {
+  await act(async () => {
+    root.render(<TestShell>{node}</TestShell>);
+  });
+}
+
 describe("一列", () => {
-  it("沒有頁面標題；一列由左到右是類型、標題、縮圖、動作鈕；不顯示編號、沒有副標、沒有「細節」與 >", async () => {
+  it("沒有看得到的頁面標題；一列由左到右是類型、標題、縮圖、動作鈕；不顯示編號、沒有副標、沒有「細節」與 >", async () => {
     stubApi([item(7, { kind: "bug", title: "修好了", evidence: [ev("a.png")] })]);
     const host = await mountHost(<UpdateLog />);
-    expect(host.querySelector("h1")).toBeNull();
+    const h1 = host.querySelector("h1")!;
+    expect(h1.textContent).toBe("更新日誌");
+    expect(h1.className).toContain("VisuallyHidden");
     const row = host.querySelector(".ul-row")!;
     const order = ["ul-kind", "ul-x", "ul-ms", "ul-go"];
     expect([...row.children].map((c) => order.find((k) => c.classList.contains(k)))).toEqual(order);
@@ -153,31 +195,132 @@ describe("一列", () => {
 
 describe("分週", () => {
   const items = [
-    item(3, { shipped_at: at(12, 16, 10) }),
+    item(3, { shipped_at: at(12, 16, 8) }),
     item(2, { shipped_at: at(12, 14, 10) }),
     // 12/7–12/13 沒有資料
     item(1, { shipped_at: at(11, 30, 10) }),
   ];
 
-  it("一週一頁，最新的一週先顯示；翻到下一頁跳過沒有資料的週", async () => {
+  it("打開是「全部」與最新一週；上下各一組換頁，單位是「則」，跳過沒有資料的週", async () => {
     stubApi(items);
     const host = await mountHost(<UpdateLog />);
+    expect(pressed(host)).toEqual(["全部"]);
+    expect(range(host)).toBe("11/30 0:00 到 現在");
     expect(issues(host)).toEqual(["3", "2"]);
-    expect(host.querySelector(".ul-week")!.textContent).toBe("12/14 – 12/20");
-    expect(byText(host, ".ul-pager button", "‹ 較新一週")!.hasAttribute("disabled")).toBe(true);
-    await click(byText(host, ".ul-pager button", "較舊一週"));
+    expect(pagers(host)).toHaveLength(2);
+    expect(pagers(host)[1]!.textContent).toBe(pagers(host)[0]!.textContent);
+    expect(weekText(host)).toBe("12/14 – 12/16　2 則");
+    expect(turn(host, "‹ 較新一週")!.hasAttribute("disabled")).toBe(true);
+    await click(turn(host, "較舊一週 ›"));
     expect(issues(host)).toEqual(["1"]);
-    expect(host.querySelector(".ul-week")!.textContent).toBe("11/30 – 12/6");
-    expect(byText(host, ".ul-pager button", "較舊一週")!.hasAttribute("disabled")).toBe(true);
+    expect(weekText(host)).toBe("11/30 – 12/6　1 則");
+    expect(turn(host, "較舊一週 ›")!.hasAttribute("disabled")).toBe(true);
+    // 沒有選週的下拉：中間是字
+    expect(pagers(host)[0]!.querySelectorAll("button")).toHaveLength(2);
+    expect(host.textContent).not.toContain("共 ");
   });
 
-  it("週的下拉只列有資料的週，點了就跳過去", async () => {
+  it("換頁在清單上面與下面；按下面那一組捲回清單開頭，上面那一組不捲", async () => {
+    const into = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { value: into, configurable: true });
+    try {
+      stubApi(items);
+      const host = await mountHost(<UpdateLog />);
+      const card = host.querySelector(".ul-card")!;
+      expect(pagers(host)[0]!.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(card.compareDocumentPosition(pagers(host)[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await click(turn(host, "較舊一週 ›", 0));
+      expect(into).not.toHaveBeenCalled();
+      await click(turn(host, "‹ 較新一週", 1));
+      expect(into).toHaveBeenCalledTimes(1);
+      expect((into.mock.contexts[0] as HTMLElement).contains(pagers(host)[0]!)).toBe(true);
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("一週的則全部列出", async () => {
+    stubApi([...Array.from({ length: 150 }, (_, i) => item(1000 - i)), item(1, { shipped_at: at(11, 30, 10) })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toHaveLength(150);
+    expect(weekText(host)).toContain("150 則");
+  });
+
+  it("時段在 7 天以內：全部列出、不放換頁；時段外的則不列", async () => {
     stubApi(items);
     const host = await mountHost(<UpdateLog />);
-    await click(host.querySelector(".ul-week"));
-    expect([...host.querySelectorAll(".ul-opt")].map((o) => o.textContent)).toEqual(["12/14 – 12/202 則", "11/30 – 12/61 則"]);
-    await click(host.querySelectorAll(".ul-opt")[1]);
-    expect(issues(host)).toEqual(["1"]);
+    await click(preset(host, "7 天"));
+    expect(pressed(host)).toEqual(["7 天"]);
+    expect(issues(host)).toEqual(["3", "2"]);
+    expect(pagers(host)).toHaveLength(0);
+    await click(preset(host, "24 小時"));
+    expect(range(host)).toBe("12/15 9:00 到 現在");
+    expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("改時段、搜尋、篩選都回到最新一週；網址不帶時段", async () => {
+    stubApi(items);
+    const host = await mountHost(<UpdateLog />);
+    const older = async (): Promise<void> => {
+      await click(turn(host, "較舊一週 ›"));
+      expect(turn(host, "‹ 較新一週")!.hasAttribute("disabled")).toBe(false);
+    };
+    await older();
+    await click(preset(host, "30 天"));
+    expect(issues(host)).toEqual(["3", "2"]);
+    expect(window.location.hash).toBe("#/update-log");
+    await older();
+    await typeInto(search(host), "標題");
+    expect(issues(host)).toEqual(["3", "2"]);
+    await older();
+    await click(filterButton(host, "類型"));
+    await click(boxes(host, "類型")[1]);
+    expect(issues(host)).toEqual(["3", "2"]);
+    await older();
+    await applyCustom(host, "2026-11-01T00:00", "2026-12-16T09:00");
+    expect(issues(host)).toEqual(["3", "2"]);
+    expect(pressed(host)).toEqual([]);
+    expect(rangeButton(host).getAttribute("data-on")).not.toBeNull();
+  });
+
+  it("目前時段沒有而全部時間有：寫「這段時間沒有符合的更新」，按「看全部」換成全部", async () => {
+    stubApi(items);
+    const host = await mountHost(<UpdateLog />);
+    await applyCustom(host, "2026-12-01T00:00", "2026-12-02T00:00");
+    expect(host.textContent).toContain("這段時間沒有符合的更新");
+    expect(host.querySelector(".ul-card")).toBeNull();
+    expect(pagers(host)).toHaveLength(0);
+    await click(byText(host, "button", "全部時間有 3 則，看全部"));
+    expect(pressed(host)).toEqual(["全部"]);
+    expect(issues(host)).toEqual(["3", "2"]);
+  });
+
+  it("「看全部」的則數是過了搜尋與篩選的；全部時間也沒有就不放那顆鈕", async () => {
+    stubApi(items);
+    const host = await mountHost(<UpdateLog />);
+    await applyCustom(host, "2026-12-01T00:00", "2026-12-02T00:00");
+    await typeInto(search(host), "標題1");
+    expect(byText(host, "button", "全部時間有 1 則，看全部")).toBeTruthy();
+    await typeInto(search(host), "不存在的字");
+    expect(host.textContent).toContain("這段時間沒有符合的更新");
+    expect(host.textContent).not.toContain("看全部");
+  });
+
+  it("背景更新多出一週：打開的仍是最新一週", async () => {
+    vi.useFakeTimers();
+    let done = false;
+    const old = [item(2, { shipped_at: at(12, 8, 10) }), item(1, { shipped_at: at(11, 30, 10) })];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ items: done ? [item(3), ...old] : old, built_at: at(12, 16, 9), refreshing: !done, refresh_error: null })),
+    );
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["2"]);
+    done = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(issues(host)).toEqual(["3"]);
   });
 
   it("跨午夜的兩則在不同天", async () => {
@@ -285,32 +428,64 @@ describe("篩選與搜尋", () => {
     item(3, { kind: "copy", shipped_at: at(12, 8, 9), evidence: [] }),
   ];
 
-  it("類型多選，清除之後回到全部", async () => {
+  it("類型多選，勾兩個任一符合就列；清除之後回到全部", async () => {
     stubApi(list);
     const host = await mountHost(<UpdateLog />);
-    await click(byText(host, ".ul-ctl", "類型"));
+    await click(filterButton(host, "類型"));
     // 選單只有三個選項：新增、改進、修正。沒有 tier 的功能與文案算改進、修錯算修正
-    expect([...host.querySelectorAll(".ul-pop .ul-opt-row")].map((l) => l.textContent)).toEqual(["新增0", "改進2", "修正1"]);
-    await click(host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')[1]);
-    // 篩選時跨週一起列
-    expect(issues(host)).toEqual(["1", "3"]);
-    await click(host.querySelectorAll<HTMLInputElement>('.ul-pop input[type="checkbox"]')[2]);
-    expect(issues(host)).toEqual(["1", "2", "3"]);
-    expect(window.location.hash).toBe("#/update-log?kind=improved%2Cfixed");
-    await click(host.querySelector(".ul-clear"));
-    // 沒有條件了：回到只看最新的一週，第 3 則在較舊的週
+    expect(options(host, "類型")).toEqual(["新增0", "改進2", "修正1"]);
+    await click(boxes(host, "類型")[1]);
+    // 篩選時也按週換頁：第 3 則在較舊的週
+    expect(issues(host)).toEqual(["1"]);
+    expect(weekText(host)).toContain("1 則");
+    await click(boxes(host, "類型")[2]);
     expect(issues(host)).toEqual(["1", "2"]);
+    expect(filterButton(host, "類型")!.textContent).toBe("類型改進、修正");
+    expect(window.location.hash).toBe("#/update-log?kind=improved%2Cfixed");
+    // 選項的數量是全部資料裡的，不隨條件與時段變
+    await click(preset(host, "1 小時"));
+    expect(options(host, "類型")).toEqual(["新增0", "改進2", "修正1"]);
+    await click(byText(popup(host, "類型"), "button", "清除"));
     expect(window.location.hash).toBe("#/update-log");
+    expect(filterButton(host, "類型")!.textContent).toBe("類型");
   });
 
   it("證據：有截圖、有錄影、沒有證據", async () => {
     stubApi(list);
     const host = await mountHost(<UpdateLog />);
-    await click(byText(host, ".ul-ctl", "證據"));
-    const labels = [...host.querySelectorAll(".ul-pop .ul-opt-row")].map((l) => l.textContent);
-    expect(labels).toEqual(["有截圖1", "有錄影1", "沒有證據1"]);
-    await click(host.querySelectorAll('.ul-pop input[type="checkbox"]')[2]);
+    await click(filterButton(host, "證據"));
+    expect(options(host, "證據")).toEqual(["有截圖1", "有錄影1", "沒有證據1"]);
+    await click(boxes(host, "證據")[2]);
     expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("兩個下拉都有勾：都符合才列；「清除全部」清掉勾選與搜尋字、留著時段", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    expect(byText(host, "button", "清除全部")).toBeUndefined();
+    await click(preset(host, "30 天"));
+    await click(filterButton(host, "類型"));
+    await click(boxes(host, "類型")[1]);
+    await click(filterButton(host, "證據"));
+    await click(boxes(host, "證據")[2]);
+    expect(issues(host)).toEqual(["3"]);
+    await typeInto(search(host), "標題3");
+    await click(byText(host, "button", "清除全部"));
+    expect(search(host).value).toBe("");
+    expect(filterButton(host, "類型")!.textContent).toBe("類型");
+    expect(filterButton(host, "證據")!.textContent).toBe("證據");
+    expect(pressed(host)).toEqual(["30 天"]);
+    expect(issues(host)).toEqual(["1", "2"]);
+  });
+
+  it("由上到下是搜尋、篩選、時段、換頁、清單；搜尋框寫「搜尋標題、說明、編號」", async () => {
+    stubApi(list);
+    const host = await mountHost(<UpdateLog />);
+    expect(search(host).getAttribute("placeholder")).toBe("搜尋標題、說明、編號");
+    const inOrder = [search(host), filterButton(host, "類型")!, rangeButton(host), pagers(host)[0]!, host.querySelector<HTMLElement>(".ul-card")!];
+    for (let i = 1; i < inOrder.length; i++) {
+      expect(inOrder[i - 1]!.compareDocumentPosition(inOrder[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it("搜尋比對標題、說明、任務編號", async () => {
@@ -322,17 +497,6 @@ describe("篩選與搜尋", () => {
     expect(issues(host)).toEqual(["12"]);
     await typeInto(search(host), "12");
     expect(issues(host)).toEqual(["12"]);
-  });
-
-  it("篩選時不翻頁，寫共幾則；沒有符合寫「沒有符合的更新」", async () => {
-    stubApi(list);
-    const host = await mountHost(<UpdateLog />);
-    await typeInto(search(host), "標題");
-    expect(host.querySelector(".ul-pager")!.textContent).toBe("共 3 則");
-    expect(host.querySelector("nav.ul-pager")).toBeNull();
-    await typeInto(search(host), "不存在的字");
-    expect(host.textContent).toContain("沒有符合的更新");
-    expect(host.querySelector(".ul-card")).toBeNull();
   });
 
   it("網址帶著篩選進來：還原", async () => {
@@ -347,77 +511,44 @@ describe("篩選與搜尋", () => {
     stubApi(list);
     const host = await mountHost(<UpdateLog />);
     expect(issues(host)).toEqual(["1", "2"]);
-    expect(host.querySelector(".ul-ctl em")).toBeNull();
+    expect(filterButton(host, "類型")!.textContent).toBe("類型");
   });
 
-  it("空的寫「還沒有更新」", async () => {
+  it("空的寫「還沒有更新」，不寫「看全部」；「全部」從今天 0:00 起算", async () => {
     stubApi([]);
-    expect((await mountHost(<UpdateLog />)).textContent).toContain("還沒有更新");
+    const host = await mountHost(<UpdateLog />);
+    expect(host.textContent).toContain("還沒有更新");
+    expect(host.textContent).not.toContain("看全部");
+    expect(range(host)).toBe("12/16 0:00 到 現在");
   });
 });
 
-describe("篩選選單一次開一個", () => {
-  const list = [item(1, { kind: "feature", evidence: [ev("a.png")] })];
-  const expanded = (host: HTMLElement, name: string): string | null => byText(host, ".ul-ctl", name)?.getAttribute("aria-expanded") ?? null;
+describe("現在", () => {
+  const list = [item(2, { shipped_at: at(12, 16, 8) }), item(1, { shipped_at: at(11, 30, 10) })];
+  const minute = (ms: number): string => new Date(Date.parse(at(12, 16, 9)) + ms).toISOString();
 
-  it("開一個就收另一個，再點同一個全收", async () => {
+  it("照傳進來的現在，到分鐘；往後一分鐘按鈕的起訖跟著走，固定的一段不動", async () => {
     stubApi(list);
-    const host = await mountHost(<UpdateLog />);
-    await click(byText(host, ".ul-ctl", "類型"));
-    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
-    await click(byText(host, ".ul-ctl", "證據"));
-    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
-    expect(host.querySelector(".ul-pop")!.getAttribute("aria-label")).toBe("證據");
-    expect(expanded(host, "類型")).toBe("false");
-    expect(expanded(host, "證據")).toBe("true");
-    await click(byText(host, ".ul-ctl", "證據"));
-    expect(host.querySelectorAll(".ul-pop")).toHaveLength(0);
-    expect(expanded(host, "證據")).toBe("false");
+    const { host, root } = await mount(<UpdateLog now={minute(42_000)} />);
+    await click(preset(host, "24 小時"));
+    expect(range(host)).toBe("12/15 9:00 到 現在");
+    await rerender(root, <UpdateLog now={minute(62_000)} />);
+    expect(range(host)).toBe("12/15 9:01 到 現在");
+    await applyCustom(host, "2026-12-15T00:00", "2026-12-16T08:30");
+    const fixed = range(host);
+    await rerender(root, <UpdateLog now={minute(600_000)} />);
+    expect(range(host)).toBe(fixed);
   });
 
-  it("開收不改篩選與網址", async () => {
+  it("沒有傳現在就用 built_at；兩個都沒有畫讀取畫面", async () => {
     stubApi(list);
-    const host = await mountHost(<UpdateLog />);
-    const before = window.location.hash;
-    await click(byText(host, ".ul-ctl", "類型"));
-    await click(byText(host, ".ul-ctl", "證據"));
-    await click(byText(host, ".ul-ctl", "證據"));
-    expect(window.location.hash).toBe(before);
-    expect(issues(host)).toEqual(["1"]);
-  });
-
-  const press = async (el: Element): Promise<void> => {
-    await act(async () => {
-      el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    });
-  };
-
-  it("點選單外面任何地方就關掉，類型與證據都一樣", async () => {
-    stubApi(list);
-    const host = await mountHost(<UpdateLog />);
-    for (const name of ["類型", "證據"]) {
-      await click(byText(host, ".ul-ctl", name));
-      expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
-      await press(document.body);
-      expect(host.querySelectorAll(".ul-pop")).toHaveLength(0);
-      expect(expanded(host, name)).toBe("false");
-    }
-  });
-
-  it("點選單裡面或自己的鈕不會被當成外面", async () => {
-    stubApi(list);
-    const host = await mountHost(<UpdateLog />);
-    await click(byText(host, ".ul-ctl", "類型"));
-    await press(host.querySelector(".ul-pop input")!);
-    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
-    await press(byText(host, ".ul-ctl", "類型")!);
-    expect(host.querySelectorAll(".ul-pop")).toHaveLength(1);
-  });
-
-  it("兩個鈕在同一個群組裡", async () => {
-    stubApi(list);
-    const host = await mountHost(<UpdateLog />);
-    expect(host.querySelectorAll(".ul-bar > .ul-seg .ul-ctl")).toHaveLength(2);
+    const host = await mountHost(<UpdateLog now="" />);
+    await click(preset(host, "1 小時"));
+    expect(range(host)).toBe("12/16 8:00 到 現在");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ items: list, built_at: null, refreshing: false, refresh_error: null })));
+    const none = await mountHost(<UpdateLog />);
+    expect(none.querySelector(".loading-screen")).not.toBeNull();
+    expect(none.querySelector(".ul-row")).toBeNull();
   });
 });
 
@@ -436,18 +567,8 @@ describe("篩選與縮圖的樣式宣告", () => {
     expect(rule(".ul-row.minor .ul-thumb.more")).not.toMatch(/display|align-items|justify-content|padding|margin/);
   });
 
-  it("兩鈕相接", () => {
-    expect(rule(".ul-seg")).toMatch(/display:\s*inline-flex/);
-    expect(css).toMatch(/\.ul-seg[^{]*\.ul-ctl/);
-  });
-
-  it("選單寬度跟著字，手機不超出螢幕", () => {
-    const pop = rule(".ul-pop");
-    expect(pop).toMatch(/width:\s*max-content/);
-    expect(pop).toMatch(/max-width:/);
-    expect(pop).toMatch(/overflow-wrap:\s*normal/);
-    expect(rule(".ul-m .ul-pop")).toMatch(/max-width:/);
-    expect(rule(".ul-m .ul-pop")).toMatch(/overflow-wrap:\s*normal/);
+  it("舊的條件列與換頁樣式拿掉了", () => {
+    expect(css).not.toMatch(/\.ul-(bar|seg|ctl|pop|opt|opt-row|search|pager|week|dd|clear)(?![\w-])/);
   });
 
   it("播放記號：圓底在 ::after、三角形用 clip-path 畫在 ::before，沒有內嵌圖片，小格不另寫一份", () => {
@@ -791,13 +912,111 @@ describe("返回位置", () => {
   it("離開再回來：頁、展開都還原（記憶體，不靠網址）", async () => {
     stubApi(list);
     const first = await mount(<UpdateLog />);
-    await click(byText(first.host, ".ul-pager button", "較舊一週"));
+    await click(turn(first.host, "較舊一週 ›"));
     await click(first.host.querySelector("button.ul-t"));
     await act(async () => first.root.unmount());
     first.host.remove();
     const host = await mountHost(<UpdateLog />);
     expect(issues(host)).toEqual(["1"]);
     expect(host.querySelector(".ul-body")!.textContent).toBe("說明1");
+  });
+
+  // 去一趟別的網址再回來。回傳重新掛上的清單。
+  async function leaveAndReturn(first: { host: HTMLElement; root: Root }, away: string): Promise<HTMLElement> {
+    await go(away);
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    await go("#/update-log");
+    return mountHost(<UpdateLog />);
+  }
+
+  it("到規格頁再回來：時段與那一週還原，新多出一週也停在原本那一週", async () => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    await click(preset(first.host, "30 天"));
+    await click(turn(first.host, "較舊一週 ›"));
+    stubApi([item(3, { shipped_at: at(12, 16, 8) }), item(4, { shipped_at: at(12, 8, 8) }), ...list.slice(1)]);
+    const host = await leaveAndReturn(first, "#/update-log/1");
+    expect(pressed(host)).toEqual(["30 天"]);
+    expect(issues(host)).toEqual(["1"]);
+  });
+
+  it("沒翻過頁就去規格頁，回來仍是看著的那一週", async () => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    stubApi([item(3, { shipped_at: at(12, 23, 8) }), ...list], undefined, { built_at: at(12, 23, 9) });
+    const host = await leaveAndReturn(first, "#/update-log/2");
+    expect(issues(host)).toEqual(["2"]);
+  });
+
+  it("到別頁再回來：「全部」與最新一週", async () => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    await click(preset(first.host, "30 天"));
+    await click(turn(first.host, "較舊一週 ›"));
+    const host = await leaveAndReturn(first, "#/done");
+    expect(pressed(host)).toEqual(["全部"]);
+    expect(issues(host)).toEqual(["2"]);
+  });
+
+  // 12/23 在下一週：離開之後才上線的那一則。
+  const stubNextWeek = (): void => void stubApi([item(3, { shipped_at: at(12, 23, 8) }), ...list], undefined, { built_at: at(12, 23, 9) });
+
+  // 離開的那一刻清單還掛著，它不可以把當時最新的週記回去。
+  it.each([
+    ["電腦版", false, "#/update-log", "#/done"],
+    ["手機版", true, "#/m/specs", "#/m/done"],
+  ])("到別頁之後多出一週，再回來打開最新一週（%s）", async (_name, mobile, home, away) => {
+    await go(home);
+    stubApi(list);
+    const first = await mount(<UpdateLog mobile={mobile} />);
+    await go(away);
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    stubNextWeek();
+    await go(home);
+    const host = await mountHost(<UpdateLog mobile={mobile} />);
+    expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("手機在別的分頁時先掛起來的清單不記週：之後多出一週，打開最新一週", async () => {
+    await go("#/m/done");
+    stubApi(list);
+    const first = await mount(<UpdateLog mobile />);
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    stubNextWeek();
+    await go("#/m/specs");
+    const host = await mountHost(<UpdateLog mobile />);
+    expect(issues(host)).toEqual(["3"]);
+  });
+
+  it("手機掛著的清單切回來看著、沒翻頁就去規格頁：回來仍是看著的那一週", async () => {
+    await go("#/m/done");
+    stubApi(list);
+    const first = await mount(<UpdateLog mobile />);
+    await go("#/m/specs");
+    await go("#/m/specs/alpha");
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    stubNextWeek();
+    await go("#/m/specs");
+    const host = await mountHost(<UpdateLog mobile />);
+    expect(issues(host)).toEqual(["2"]);
+  });
+
+  it("手機掛著沒卸載的清單：到別頁也回到「全部」與最新一週，到規格頁不動", async () => {
+    await go("#/m/specs");
+    stubApi(list);
+    const host = await mountHost(<UpdateLog mobile />);
+    await click(preset(host, "30 天"));
+    await click(turn(host, "較舊一週 ›"));
+    await go("#/m/specs/alpha");
+    expect(pressed(host)).toEqual(["30 天"]);
+    expect(issues(host)).toEqual(["1"]);
+    await go("#/m/done");
+    expect(pressed(host)).toEqual(["全部"]);
+    expect(issues(host)).toEqual(["2"]);
   });
 
   it("離開再回來：篩選、搜尋與捲動位置還原", async () => {
@@ -1027,5 +1246,106 @@ describe("更新日誌內頁", () => {
     stubApi([item(1)]);
     const host = await mountHost(<UpdateLogDetail number={null} raw="abc" />);
     expect(host.querySelector('[role="alert"]')!.textContent).toContain("找不到 #abc");
+  });
+});
+
+describe("看規格與看任務開抽屜", () => {
+  function DrawerSpy({ out }: { out: { value: TaskDrawerValue | null } }): React.ReactNode {
+    out.value = useTaskDrawer();
+    return null;
+  }
+
+  async function mountWithDrawer(mobile: boolean): Promise<{ host: HTMLElement; drawer: { value: TaskDrawerValue | null } }> {
+    stubApi([item(1, { spec: "alpha" }), item(2)]);
+    window.history.replaceState(null, "", mobile ? "#/m/specs" : "#/update-log");
+    const drawer: { value: TaskDrawerValue | null } = { value: null };
+    const host = await mountHost(
+      <TaskDrawerProvider repo="o/r">
+        <UpdateLog mobile={mobile} />
+        <DrawerSpy out={drawer} />
+      </TaskDrawerProvider>,
+    );
+    return { host, drawer };
+  }
+
+  const press = async (el: Element, init: MouseEventInit = {}): Promise<MouseEvent> => {
+    const ev = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+    await act(async () => {
+      el.dispatchEvent(ev);
+    });
+    return ev;
+  };
+  const go = (host: HTMLElement, issue: number): HTMLAnchorElement => host.querySelector<HTMLAnchorElement>(`[data-issue="${issue}"] a.ul-go`)!;
+
+  it.each([
+    ["電腦版", false, "#/update-log/1", "#/task/2"],
+    ["手機版", true, "#/m/specs/alpha", "#/m/task/2"],
+  ])("%s：兩個連結的 href 照舊是整頁，一般左鍵點開抽屜、網址不變", async (_name, mobile, specHref, taskHref) => {
+    const { host, drawer } = await mountWithDrawer(mobile);
+    const before = window.location.hash;
+    expect(go(host, 1).textContent).toBe("看規格");
+    expect(go(host, 1).getAttribute("href")).toBe(specHref);
+    expect(go(host, 2).textContent).toBe("看任務");
+    expect(go(host, 2).getAttribute("href")).toBe(taskHref);
+    expect((await press(go(host, 1))).defaultPrevented).toBe(true);
+    expect(drawer.value?.current).toBe(1);
+    expect(drawer.value?.currentLog).toEqual({ href: specHref, title: "標題1" });
+    expect((await press(go(host, 2))).defaultPrevented).toBe(true);
+    expect(drawer.value?.current).toBe(2);
+    expect(drawer.value?.currentLog).toBeNull();
+    expect(window.location.hash).toBe(before);
+  });
+
+  it.each([false, true])("mobile=%s：按住 Ctrl 或 Cmd 點沒有被攔", async (mobile) => {
+    const { host, drawer } = await mountWithDrawer(mobile);
+    for (const issue of [1, 2]) {
+      for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
+        expect((await press(go(host, issue), init)).defaultPrevented).toBe(false);
+      }
+    }
+    expect(drawer.value?.current).toBeNull();
+  });
+
+  it.each([false, true])("mobile=%s：點標題照舊展開，不開抽屜", async (mobile) => {
+    const { host, drawer } = await mountWithDrawer(mobile);
+    await click(host.querySelector('[data-issue="1"] button.ul-t'));
+    expect(host.querySelector('[data-issue="1"] .ul-body')!.textContent).toBe("說明1");
+    expect(drawer.value?.current).toBeNull();
+  });
+});
+
+describe("手機的可點高度", () => {
+  const sheet = document.createElement("style");
+  sheet.textContent = readFileSync(`${process.cwd()}/src/web/updatelog/updatelog.css`, "utf8");
+  beforeAll(() => document.head.append(sheet));
+  afterAll(() => sheet.remove());
+
+  const styleOf = (row: string, inner: string): CSSStyleDeclaration => {
+    document.body.innerHTML = `<div class="update-log ul-m"><div class="${row}">${inner}</div></div>`;
+    return getComputedStyle(document.body.querySelector("[data-probe]")!);
+  };
+
+  it("「看規格」「看任務」至少 44px、字置中", () => {
+    // 外面包一層一般的 div：直接放在彈性容器裡，inline-flex 會被算成 flex。
+    const s = styleOf("ul-row", '<div><a class="ul-go" data-probe href="#">看任務</a></div>');
+    expect(s.display).toBe("inline-flex");
+    expect(s.alignItems).toBe("center");
+    expect(s.minHeight).toBe("44px");
+  });
+
+  it.each(["ul-row", "ul-row minor"])("%s 的標題至少 44px", (row) => {
+    expect(styleOf(row, '<button type="button" class="ul-x ul-t" data-probe>標題</button>').minHeight).toBe("44px");
+    expect(styleOf(row, '<div class="ul-x ul-t" data-probe>標題</div>').minHeight).toBe("44px");
+  });
+
+  it("「還有 N 則」至少 44px", () => {
+    expect(styleOf("ul-day", '<button type="button" class="ul-rest" data-probe>還有 4 則</button>').minHeight).toBe("44px");
+  });
+
+  it("「看全部」至少 44px、置中", () => {
+    const s = styleOf("ul-empty", '<button type="button" class="ul-all" data-probe>看全部</button>');
+    expect(s.minHeight).toBe("44px");
+    // 手機外殼會把按鈕變成一整塊，靠左右自動邊距置中，不靠外層的 text-align。
+    expect([s.display, s.marginLeft, s.marginRight]).toEqual(["block", "auto", "auto"]);
   });
 });

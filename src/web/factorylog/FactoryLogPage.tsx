@@ -5,8 +5,10 @@ import { FilterBar, FilterResult } from "../filters/FilterBar.tsx";
 import { matches, type FilterGroup } from "../filters/filterRows.ts";
 import { STATION_OPTIONS, stationsOf } from "../filters/stations.ts";
 import { useFilters } from "../filters/useFilters.ts";
+import { outerHref } from "../map/taskHref.ts";
 import { Breadcrumb } from "../nav/NavBar.tsx";
 import type { Crumb } from "../nav/navModel.ts";
+import { useOuterStatusContext } from "../outer/OuterStatusContext.tsx";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { ScaffoldDoor } from "../scaffold/ScaffoldDoor.tsx";
 import { readFactoryLog } from "./api.ts";
@@ -21,7 +23,6 @@ const NONE = "當時沒有記";
 // 手機外殼沒有麵包屑，頁面自己畫。電腦版的在 navModel。
 const MOBILE_CRUMBS: Crumb[] = [
   { label: "產線", href: "#/m/line" },
-  { label: "外迴圈", href: "#/m/outer-loop" },
   { label: "外迴圈紀錄", href: null },
 ];
 
@@ -221,6 +222,18 @@ function Body({ log }: { log: FactoryLogResponse | null }): ReactNode {
   return <List entries={log.entries} />;
 }
 
+// 往下一層的入口：沒有頁首 icon 的時候，也要有路到最近一次（specs/outer-loop-entry 需求 5）。
+// 還沒讀到、從來沒跑過不畫；讀不到照畫，點進去看得到讀不到的原因。
+function LatestDoor({ mobile }: { mobile: boolean }): ReactNode {
+  const { status } = useOuterStatusContext();
+  if (status === null || (status.ok && !status.ran)) return null;
+  return (
+    <a className={styles.latest} href={outerHref(mobile)}>
+      看最近一次外迴圈 ›
+    </a>
+  );
+}
+
 export function FactoryLogPage({ mobile = false }: { mobile?: boolean } = {}): ReactNode {
   const [log, setLog] = useState<FactoryLogResponse | null>(null);
   // 打開這一頁讀一次，不輪詢。
@@ -239,7 +252,10 @@ export function FactoryLogPage({ mobile = false }: { mobile?: boolean } = {}): R
       {mobile ? <Breadcrumb crumbs={MOBILE_CRUMBS} /> : null}
       <h1 className={styles.title}>外迴圈紀錄</h1>
       <p className={styles.sub}>工人的做法、規則、派工的改動。產品的改動在「更新日誌」。</p>
-      <ScaffoldDoor mobile={mobile} />
+      <div className={styles.doors}>
+        <LatestDoor mobile={mobile} />
+        <ScaffoldDoor mobile={mobile} />
+      </div>
       <Body log={log} />
     </div>
   );

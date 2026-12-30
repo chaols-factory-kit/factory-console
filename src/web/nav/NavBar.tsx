@@ -10,7 +10,7 @@ export function MainNav({ current }: { current: NavKey | null }) {
     { key: "home", label: "產線", href: "#/" },
     { key: "done", label: "已完成", href: "#/done" },
     { key: "specs", label: "更新日誌", href: "#/update-log" },
-    { key: "outer", label: "外迴圈", href: "#/outer-loop" },
+    { key: "outer", label: "外迴圈", href: "#/outer-loop-log" },
     { key: "usage", label: "用量", href: "#/usage" },
   ];
   const shown = SHOWCASE ? items.filter((i) => i.key !== "outer") : items;

@@ -158,7 +158,7 @@ describe("手機泡泡只算親自決定", () => {
 });
 
 describe("不重讀的手機頁跟著背景讀取", () => {
-  for (const hash of ["#/m/done", "#/m/more", "#/m/specs", "#/m/new-task", "#/m/dispatch", "#/m/task/1"]) {
+  for (const hash of ["#/m/more", "#/m/specs", "#/m/new-task", "#/m/dispatch", "#/m/task/1"]) {
     it(`${hash}：背景讀到多一筆親自決定，泡泡加一；多一筆待開工與自動決定不變`, async () => {
       opened = [owner(1), parked(3)];
       watched = opened;
@@ -175,7 +175,7 @@ describe("不重讀的手機頁跟著背景讀取", () => {
   it("背景某一次失敗：維持上一次；下一輪成功再更新", async () => {
     opened = [owner(1)];
     watched = [owner(1), owner(2)];
-    const host = await mount("#/m/done");
+    const host = await mount("#/m/more");
     await advance(10_000);
     expect(badge(host)).toBe("2");
     watchFails = true;
@@ -213,10 +213,10 @@ describe("不重讀的手機頁跟著背景讀取", () => {
 });
 
 describe("請求預算", () => {
-  it("手機停在 m-done 走 60 秒：notify-watch 不超過 7 次、poll 為 0、沒有新增別的請求", async () => {
+  it("手機停在 m-more 走 60 秒：notify-watch 不超過 7 次、poll 為 0、沒有新增別的請求", async () => {
     opened = [owner(1)];
     watched = opened;
-    await mount("#/m/done");
+    await mount("#/m/more");
     await advance(1_000);
     // 只比路徑（鈴鐺的計數自己帶時間參數）：這一輪沒有出現原本沒有的路徑。
     const path = (u: string): string => u.split("?")[0] ?? u;

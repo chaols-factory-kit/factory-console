@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { OuterLoopResponse } from "../../shared/outer-loop.ts";
 import { useSend } from "../actions/common.tsx";
 import { formatTime } from "../time.ts";
+import { useOuterStatusContext } from "./OuterStatusContext.tsx";
 import { readOuterLoop } from "./useOuterLoop.ts";
 
 export interface OuterStart {
@@ -34,8 +35,11 @@ export function useOuterStart(open: boolean, page: "#/outer-loop" | "#/m/outer-l
       setRes(null);
     };
   }, [open]);
+  const { refresh } = useOuterStatusContext();
   const { pending, send } = useSend(
     () => {
+      // 頁首的 icon 換成新那一次的，不等下一個 10 秒。
+      refresh();
       window.location.hash = page;
     },
     { task: null, actionKey: "outer-loop:start", label: "啟動外迴圈", doneLabel: "啟動外迴圈已送出" },

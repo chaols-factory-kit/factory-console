@@ -1,8 +1,10 @@
 import type { Hono } from "hono";
 import type { Task } from "../../shared/model.ts";
-import type { NotifyWatchResponse } from "../../shared/notify-watch.ts";
+import type { NotifyWatchResponse, OuterOnlyResponse } from "../../shared/notify-watch.ts";
 import type { Source } from "../config.ts";
 import type { NotifyCache, NotifySnapshot } from "../notify/cache.ts";
+import type { StartedOuter } from "../outer/started.ts";
+import { createOuterStatus } from "../outer/status.ts";
 import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import type { ReadSource, SpecFile } from "../source/types.ts";
@@ -53,13 +55,17 @@ export function registerNotifyWatchRoutes(
     seedDir?: string;
     cache: NotifyCache;
     memo?: Memo;
+    // 外迴圈狀況要的兩樣：剛啟動的那一筆與狀態檔目錄。跟外迴圈路由同一份。
+    started?: StartedOuter;
+    outerDir?: string | undefined;
   },
 ): void {
   const memo = opts.memo ?? createMemo();
+  const outer = opts.reader && createOuterStatus({ reader: opts.reader, started: opts.started, dir: opts.outerDir, now: opts.now });
 
   app.get("/api/notify-watch", async (c) => {
     const { reader, line } = opts;
-    if (!reader || !line) return c.text("找不到", 404);
+    if (!reader || !line || !outer) return c.text("找不到", 404);
 
     const search = new URL(c.req.url).search;
     if (new TextEncoder().encode(search).length > MAX_QUERY_BYTES) return c.text("查詢字串太長", 414);
@@ -69,14 +75,26 @@ export function registerNotifyWatchRoutes(
     const simulated = !sim.fail && sim.reader !== reader ? sim.reader : null;
     const useMemo = opts.source === "seed" ? undefined : memo;
 
+    // 模擬過的來源直接讀它；其他走共用的那一份清單。
+    const status = () => outer.status(simulated ?? undefined);
+
+    if (c.req.query("only") === "outer") {
+      const body: OuterOnlyResponse = { now: opts.now(), outer: await status() };
+      c.header("Cache-Control", "no-store");
+      return c.json(body);
+    }
+
     try {
       const now = opts.now();
       // 模擬過的來源讀到的是假的變化：不讀暫存，也不餵暫存。
-      const snap: NotifySnapshot =
+      // 任務重讀與狀況同時發，併成同一次開著清單的讀取。
+      const [snap, current] = await Promise.all([
         simulated !== null
-          ? await readOpenForNotify(simulated, line, now)
-          : await opts.cache.load(now, () => readOpenForNotify(reader, line, now, useMemo));
-      const body: NotifyWatchResponse = { now: snap.now, tasks: [...snap.tasks] as Task[] };
+          ? readOpenForNotify(simulated, line, now)
+          : opts.cache.load(now, () => readOpenForNotify(outer.shared, line, now, useMemo)),
+        status(),
+      ]);
+      const body: NotifyWatchResponse = { now: snap.now, tasks: [...snap.tasks] as Task[], outer: current };
       c.header("Cache-Control", "no-store");
       return c.json(body);
     } catch (e) {

@@ -3,6 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateLogItem } from "../../shared/update-log.ts";
+import { setSnapshotTime } from "../showcase/snapshotTime.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { UpdateLog } from "./UpdateLog.tsx";
@@ -73,9 +74,23 @@ describe("展示版的更新日誌", () => {
     expect(host.querySelector('[aria-label="證據"]')).toBeNull();
     expect([...host.querySelectorAll("button")].some((b) => (b.textContent ?? "").startsWith("證據"))).toBe(false);
     expect(host.querySelector('[role="dialog"]')).toBeNull();
-    const seg = host.querySelectorAll(".ul-seg .ul-ctl");
-    expect(seg).toHaveLength(1);
-    expect(seg[0]!.textContent).toBe("類型");
+    const menus = host.querySelectorAll("button[aria-haspopup]");
+    expect(menus).toHaveLength(1);
+    expect(menus[0]!.textContent).toBe("類型");
+  });
+
+  it("「現在」是快照的時間，不是傳進來的、也不是 built_at", async () => {
+    setSnapshotTime(new Date(2026, 11, 20, 12, 0).toISOString());
+    try {
+      stubApi();
+      const host = await mountHost(<UpdateLog now={new Date(2027, 0, 5, 8).toISOString()} />);
+      await act(async () => {
+        [...host.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="時段"] button')].find((b) => b.textContent === "24 小時")!.click();
+      });
+      expect(host.querySelector('button[aria-label^="自訂時段"]')!.getAttribute("aria-label")).toBe("自訂時段，現在是 12/19 12:00 到 現在");
+    } finally {
+      setSnapshotTime(null);
+    }
   });
 
   it("網址帶證據篩選也不套用，清單不會被濾空", async () => {

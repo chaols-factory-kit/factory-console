@@ -10,6 +10,7 @@ import type {
 import type { Source } from "../config.ts";
 import { matchPulls } from "../line/pull.ts";
 import { readQueueInput } from "../line/queue.ts";
+import { withSeedRevealed } from "../poll/overlay.ts";
 import type { OnProgress, PullInfo, ReadSource } from "../source/types.ts";
 import { SEED_CACHE_AT, lineFor, queueReader, seedCacheNumber, toTask, type LineContext } from "./read.ts";
 
@@ -68,12 +69,14 @@ export function registerTaskLoadRoutes(
 ): void {
   app.get("/api/tasks/:number/load", (c) => {
     if (!/^\d+$/.test(c.req.param("number"))) return c.text("任務編號不合法", 400);
-    const { reader, line } = opts;
-    if (!reader || !line) return c.text("找不到", 404);
+    const { line } = opts;
+    if (!opts.reader || !line) return c.text("找不到", 404);
     const number = Number(c.req.param("number"));
 
     // 預覽造慢與失敗的開關。只有 seed 模式才讀，github 模式連看都不看。
     const seed = opts.source === "seed";
+    // 預覽：重讀放出來的藏著的任務，單筆也要讀得到。
+    const reader = seed ? withSeedRevealed(opts.reader) : opts.reader;
     const slowMs = seed ? seedSlowMs(c.req.query("seed-task-slow")) : 0;
     const failKey = seed ? seedFailKey(c.req.query("seed-task-fail")) : undefined;
     const seedCache = seedCacheNumber(opts.source, c.req.query("seed-cache"));

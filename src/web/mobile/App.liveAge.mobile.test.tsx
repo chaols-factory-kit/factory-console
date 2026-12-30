@@ -112,8 +112,8 @@ async function mount(hash = ""): Promise<HTMLElement> {
 const cell = (host: HTMLElement): HTMLElement | null => host.querySelector<HTMLElement>('.m-header [data-top="live-age"]');
 
 describe("手機頂端即時資料更新時間（App 接線）", () => {
-  it("待決定、產線、規格、答覆、審查、驗證六頁有，鈴鐺在這一格右邊", async () => {
-    for (const hash of ["#/m", "#/m/line", "#/m/spec/x", "#/m/answer/7", "#/m/review/7", "#/m/verify/7"]) {
+  it("待決定、產線、已完成、規格、答覆、審查、驗證七頁有，鈴鐺在這一格右邊", async () => {
+    for (const hash of ["#/m", "#/m/line", "#/m/done", "#/m/spec/x", "#/m/answer/7", "#/m/review/7", "#/m/verify/7"]) {
       stub();
       document.body.innerHTML = "";
       const host = await mount(hash);
@@ -126,8 +126,8 @@ describe("手機頂端即時資料更新時間（App 接線）", () => {
     }
   });
 
-  it("已完成、更多、任務頁、更新日誌列表沒有", async () => {
-    for (const hash of ["#/m/done", "#/m/more", "#/m/task/7", "#/m/specs"]) {
+  it("更多、任務頁、更新日誌列表沒有", async () => {
+    for (const hash of ["#/m/more", "#/m/task/7", "#/m/specs"]) {
       stub();
       document.body.innerHTML = "";
       const host = await mount(hash);

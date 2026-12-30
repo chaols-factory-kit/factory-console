@@ -1,12 +1,20 @@
-import { Checkbox, TextInput, UnstyledButton } from "@mantine/core";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { UnstyledButton, VisuallyHidden } from "@mantine/core";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { UpdateLogItem, UpdateLogTier } from "../../shared/update-log.ts";
+import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
+import { SearchBox } from "../lists/SearchBox.tsx";
+import { inInterval, intervalOf, toMinute, type TimeSelection } from "../lists/time.ts";
+import { TimeBar } from "../lists/TimeBar.tsx";
+import { WeekPager } from "../lists/WeekPager.tsx";
+import { weekPages } from "../lists/weeks.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
 import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
 import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
+import { getSnapshotTime } from "../showcase/snapshotTime.ts";
+import { useDrawerLinks } from "../taskDrawer/drawerLink.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
@@ -23,8 +31,6 @@ import {
   parseFilter,
   tagOf,
   tierOf,
-  weekLabel,
-  weeksOf,
   type DeskDay,
   type EvidenceFilter,
   type Filter,
@@ -32,7 +38,7 @@ import {
 } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
 import { type Feed, useUpdateLogFeed } from "./useUpdateLogFeed.ts";
-import { viewState } from "./viewState.ts";
+import { onHashChange, onViewLeft, viewState, watchingList } from "./viewState.ts";
 
 export function KindTag({ item }: { item: UpdateLogItem }): ReactNode {
   const t = tagOf(item);
@@ -58,39 +64,12 @@ function toggled<T>(list: T[], v: T): T[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 }
 
-// 一個多選的下拉。選項後面的數字是全部資料裡有幾則，不隨目前的條件變。
-function Menu<K extends string>(props: {
-  name: string;
-  options: { key: K; label: string; count: number }[];
-  selected: K[];
-  onToggle: (k: K) => void;
-  onClear: () => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}): ReactNode {
-  const { open } = props;
-  const labels = props.options.filter((o) => props.selected.includes(o.key)).map((o) => o.label);
-  return (
-    <>
-      <UnstyledButton type="button" className="ul-ctl" aria-haspopup="true" aria-expanded={open} onClick={() => props.onOpenChange(!open)}>
-        {props.name}
-        {labels.length > 0 ? <em>{labels.join("、")}</em> : null}
-      </UnstyledButton>
-      {open ? (
-        <div className="ul-pop" role="group" aria-label={props.name}>
-          {props.options.map((o) => (
-            <div key={o.key} className="ul-opt-row">
-              <Checkbox label={o.label} checked={props.selected.includes(o.key)} onChange={() => props.onToggle(o.key)} />
-              <i>{o.count}</i>
-            </div>
-          ))}
-          <UnstyledButton type="button" className="ul-clear" onClick={props.onClear}>
-            清除
-          </UnstyledButton>
-        </div>
-      ) : null}
-    </>
-  );
+const shippedAt = (item: UpdateLogItem): number => Date.parse(item.shipped_at);
+
+// 最早一則的上線時間。「全部」從那天的 0:00 起算。
+function earliestOf(items: UpdateLogItem[]): number | null {
+  const times = items.map(shippedAt).filter((t) => !Number.isNaN(t));
+  return times.length === 0 ? null : times.reduce((a, b) => Math.min(a, b));
 }
 
 function Row({
@@ -108,13 +87,15 @@ function Row({
   onOpen: (index: number, from: HTMLElement) => void;
   mobile: boolean;
 }): ReactNode {
-  // 手機沒有任務頁，沒有規格的一則不放動作；有規格的連手機規格頁。
-  const action = SHOWCASE ? null : item.spec !== null ? (
-    <a className="ul-go" href={mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter)} aria-label={`看規格：${item.title}`}>
+  // 兩個連結一般左鍵點開右側抽屜；href 是整頁，開新分頁與抽屜的「開整頁」去那裡。
+  const drawerLinks = useDrawerLinks();
+  const specHref = item.spec === null ? null : mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter);
+  const action = SHOWCASE ? null : specHref !== null ? (
+    <a className="ul-go" href={specHref} onClick={drawerLinks.log(item.issue, { href: specHref, title: item.title })} aria-label={`看規格：${item.title}`}>
       看規格
     </a>
-  ) : mobile ? null : (
-    <a className="ul-go" href={`#/task/${item.issue}`} aria-label={`看任務：${item.title}`}>
+  ) : (
+    <a className="ul-go" href={mobile ? `#/m/task/${item.issue}` : `#/task/${item.issue}`} onClick={drawerLinks.task(item.issue)} aria-label={`看任務：${item.title}`}>
       看任務
     </a>
   );
@@ -249,39 +230,49 @@ const initialFilter =(): Filter => {
   return isFilterActive(fromUrl) ? fromUrl : viewState.filter;
 };
 
-// 更新日誌（桌面）：已上線的任務，分週，一週一頁。唯讀。
+// 更新日誌（桌面）：已上線的任務，照時段列出，超過 7 天按週換頁。唯讀。
 // mobile 為真時是手機版：同一份資料與篩選，一列改成類型在上、標題獨立一行。
-export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactNode {
+// now 是 App 從 server 給的時間往下算的現在；沒有就用清單讀到的時間。
+export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?: string } = {}): ReactNode {
   const feed = useUpdateLogFeed();
   useReadyWhen("update-log", feed.error !== null || (feed.items !== null && feed.settled));
   const [filter, setFilterState] = useState<Filter>(initialFilter);
-  const [weekKey, setWeekKey] = useState<string | null>(viewState.week);
+  const [time, setTimeState] = useState<TimeSelection>(viewState.time);
+  const [week, setWeekState] = useState<number | null>(viewState.week);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set(viewState.expanded));
   const [minorOpen, setMinorOpen] = useState<Set<string>>(() => new Set(viewState.minorOpen));
-  const [weekMenu, setWeekMenu] = useState(false);
-  // 篩選列的選單一次只開一個。只在畫面裡，不進 viewState 與網址。
-  const [openMenu, setOpenMenu] = useState<"kind" | "evidence" | null>(null);
   const [box, setBox] = useState<{ item: UpdateLogItem; index: number; from: HTMLElement } | null>(null);
   const restored = useRef(false);
+  const listStart = useRef<HTMLDivElement>(null);
 
-  const setFilter = useCallback((f: Filter) => {
-    setFilterState(f);
-    viewState.filter = f;
-    const target = deskListHref(f);
-    if (window.location.hash !== target && /^#\/update-log\/?(?:\?|$)/.test(window.location.hash)) window.history.replaceState(null, "", target);
+  const setWeek = useCallback((w: number | null) => {
+    setWeekState(w);
+    viewState.week = w;
   }, []);
+  const setTime = (t: TimeSelection): void => {
+    setTimeState(t);
+    viewState.time = t;
+    setWeek(null);
+  };
+  const setFilter = useCallback(
+    (f: Filter) => {
+      setFilterState(f);
+      viewState.filter = f;
+      setWeek(null);
+      const target = deskListHref(f);
+      if (window.location.hash !== target && /^#\/update-log\/?(?:\?|$)/.test(window.location.hash)) window.history.replaceState(null, "", target);
+    },
+    [setWeek],
+  );
 
-  // 選單開著時，點選單與它的鈕以外的任何地方就關掉。
-  useEffect(() => {
-    if (openMenu === null) return;
-    const onDown = (e: Event): void => {
-      const t = e.target;
-      if (t instanceof Element && t.closest(".ul-pop, .ul-seg .ul-ctl") !== null) return;
-      setOpenMenu(null);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [openMenu]);
+  useEffect(
+    () =>
+      onViewLeft(() => {
+        setTimeState(viewState.time);
+        setWeekState(viewState.week);
+      }),
+    [],
+  );
 
   // 網址帶來的篩選也記進記憶體，從規格頁返回時沒有查詢參數也能還原。
   useEffect(() => {
@@ -310,21 +301,23 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
   const all = feed.items;
   const hits = useMemo(() => (all === null ? [] : filterItems(all, filter)), [all, filter]);
   const filtering = isFilterActive(filter);
-  const weeks = useMemo(() => weeksOf(hits), [hits]);
-  const wi = Math.max(0, weeks.findIndex((w) => w.start === weekKey));
-  const shown = filtering ? hits : (weeks[wi]?.items ?? []);
-  const days = useMemo(() => dayGroups(shown, filtering), [shown, filtering]);
+  const earliest = useMemo(() => (all === null ? null : earliestOf(all)), [all]);
+  // 展示版的「現在」是快照的時間。只到分鐘。
+  const clock = toMinute((SHOWCASE ? getSnapshotTime() : now) || (feed.built_at ?? ""));
+  const nowMs = clock === "" ? null : Date.parse(clock);
+  const interval = useMemo(() => (nowMs === null ? null : intervalOf(time, nowMs, earliest)), [time, nowMs, earliest]);
+  const inRange = useMemo(() => (interval === null ? [] : hits.filter((i) => inInterval(shippedAt(i), interval))), [hits, interval]);
+  const page = useMemo(() => (interval === null ? { rows: [], pager: null } : weekPages(inRange, shippedAt, interval, week)), [inRange, interval, week]);
+  const days = useMemo(() => dayGroups(page.rows, filtering), [page, filtering]);
 
-  const pick = (i: number): void => {
-    const w = weeks[i];
-    if (w === undefined) return;
-    setWeekKey(w.start);
-    viewState.week = w.start;
-    setWeekMenu(false);
-    const pane = scrollPane();
-    if (pane !== null) pane.scrollTop = 0;
-    else window.scrollTo(0, 0);
-  };
+  // 記週一，不記第幾頁。背景更新還沒完時不記：新的一週讀進來，打開的仍是最新一週。
+  // 沒看著清單也不記：記了，下次打開會停在舊的那一週。
+  const pagerWeek = page.pager?.week ?? null;
+  const watching = useSyncExternalStore(onHashChange, watchingList);
+  useEffect(() => {
+    if (watching && week === null && pagerWeek !== null && feed.settled) setWeek(pagerWeek);
+  }, [watching, week, pagerWeek, feed.settled, setWeek]);
+
   const toggleExpanded = (issue: number): void => {
     setExpanded((s) => {
       const n = new Set(s);
@@ -343,16 +336,20 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
   };
 
   const rootClass = mobile ? "update-log ul-m" : "update-log";
+  // 看得到的頁面標題拿掉了，這一個只給報讀軟體。
+  const heading = <VisuallyHidden component="h1">更新日誌</VisuallyHidden>;
   if (feed.error !== null) {
     return (
       <div className={rootClass}>
+        {heading}
         <p role="alert">{feed.error}</p>
       </div>
     );
   }
-  if (all === null) {
+  if (all === null || interval === null || nowMs === null) {
     return (
       <div className={rootClass}>
+        {heading}
         <Loading />
       </div>
     );
@@ -361,100 +358,75 @@ export function UpdateLog({ mobile = false }: { mobile?: boolean } = {}): ReactN
   const countKind = (k: UpdateLogTier): number => all.filter((i) => tierOf(i) === k).length;
   const countEv = (e: EvidenceFilter): number =>
     all.filter((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video")))).length;
+  const menus: FilterMenu[] = [
+    { key: "kind", name: "類型", options: KINDS.map((k) => ({ key: k, label: TIER_LABEL[k], count: countKind(k) })), selected: filter.kinds },
+    ...(SHOWCASE ? [] : [{ key: "evidence", name: "證據", options: EVIDENCE_FILTERS.map((e) => ({ ...e, count: countEv(e.key) })), selected: filter.evidence }]),
+  ];
+  const onToggleOption = (menu: string, option: string): void => {
+    if (menu === "kind") setFilter({ ...filter, kinds: toggled(filter.kinds, option as UpdateLogTier) });
+    else setFilter({ ...filter, evidence: toggled(filter.evidence, option as EvidenceFilter) });
+  };
+  // 下面那一組換頁另外捲回清單開頭。
+  const turnFromBottom = (w: number): void => {
+    setWeek(w);
+    listStart.current?.scrollIntoView?.({ block: "start" });
+  };
 
   return (
     <div className={rootClass}>
+      {heading}
       <Status feed={feed} />
-      <div className="ul-bar">
-        <div className="ul-seg">
-          <Menu
-            name="類型"
-            options={KINDS.map((k) => ({ key: k, label: TIER_LABEL[k], count: countKind(k) }))}
-            selected={filter.kinds}
-            onToggle={(k) => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}
-            onClear={() => setFilter({ ...filter, kinds: [] })}
-            open={openMenu === "kind"}
-            onOpenChange={(o) => setOpenMenu(o ? "kind" : null)}
-          />
-          {SHOWCASE ? null : (
-            <Menu
-              name="證據"
-              options={EVIDENCE_FILTERS.map((e) => ({ key: e.key, label: e.label, count: countEv(e.key) }))}
-              selected={filter.evidence}
-              onToggle={(k) => setFilter({ ...filter, evidence: toggled(filter.evidence, k) })}
-              onClear={() => setFilter({ ...filter, evidence: [] })}
-              open={openMenu === "evidence"}
-              onOpenChange={(o) => setOpenMenu(o ? "evidence" : null)}
-            />
-          )}
-        </div>
-        <TextInput
-          className="ul-search"
-          classNames={{ input: "ul-ctl" }}
-          type="search"
-          aria-label="搜尋更新或編號"
-          placeholder="搜尋"
-          value={filter.q}
-          onChange={(e) => setFilter({ ...filter, q: e.target.value })}
-        />
-        {filtering ? (
-          <UnstyledButton type="button" className="ul-ctl" onClick={() => setFilter(EMPTY_FILTER)}>
-            清除全部
-          </UnstyledButton>
-        ) : null}
+      <SearchBox value={filter.q} placeholder="搜尋標題、說明、編號" onChange={(q) => setFilter({ ...filter, q })} />
+      <FilterBar
+        menus={menus}
+        active={filtering}
+        onToggle={onToggleOption}
+        onClear={(menu) => setFilter(menu === "kind" ? { ...filter, kinds: [] } : { ...filter, evidence: [] })}
+        onClearAll={() => setFilter(EMPTY_FILTER)}
+      />
+      <TimeBar
+        selection={time}
+        interval={interval}
+        now={nowMs}
+        onPreset={(preset) => setTime({ preset, custom: null, zoom: null })}
+        onCustom={(custom) => setTime({ ...time, custom, zoom: null })}
+      />
+      <div ref={listStart}>
+        {page.pager === null ? null : <WeekPager pager={page.pager} unit="則" onPick={setWeek} />}
+        {all.length === 0 ? (
+          <p className="ul-empty">還沒有更新</p>
+        ) : days.length === 0 ? (
+          <div className="ul-empty">
+            <p>這段時間沒有符合的更新</p>
+            {hits.length === 0 ? null : (
+              <UnstyledButton type="button" className="ul-all" onClick={() => setTime({ preset: "all", custom: null, zoom: null })}>
+                全部時間有 {hits.length} 則，看全部
+              </UnstyledButton>
+            )}
+          </div>
+        ) : (
+          <div className="ul-card">
+            {days.map((g) => (
+              <Day
+                key={g.day}
+                group={g}
+                filter={filter}
+                open={minorOpen.has(g.day)}
+                onFold={() => toggleMinor(g.day)}
+                expanded={(n) => expanded.has(n)}
+                onToggle={toggleExpanded}
+                onOpen={(item, index, from) => setBox({ item, index, from })}
+                mobile={mobile}
+              />
+            ))}
+          </div>
+        )}
       </div>
-      {all.length === 0 ? (
-        <p className="ul-empty">還沒有更新</p>
-      ) : days.length === 0 ? (
-        <p className="ul-empty">沒有符合的更新</p>
-      ) : (
-        <div className="ul-card">
-          {days.map((g) => (
-            <Day
-              key={g.day}
-              group={g}
-              filter={filter}
-              open={minorOpen.has(g.day)}
-              onFold={() => toggleMinor(g.day)}
-              expanded={(n) => expanded.has(n)}
-              onToggle={toggleExpanded}
-              onOpen={(item, index, from) => setBox({ item, index, from })}
-              mobile={mobile}
-            />
-          ))}
+      {page.pager === null ? null : (
+        <div className="ul-below">
+          <WeekPager pager={page.pager} unit="則" onPick={turnFromBottom} />
         </div>
       )}
-      {filtering ? (
-        hits.length > 0 ? (
-          <div className="ul-pager">
-            <span className="ul-n">共 {hits.length} 則</span>
-          </div>
-        ) : null
-      ) : weeks.length > 0 ? (
-        <nav className="ul-pager" aria-label="翻週">
-          <UnstyledButton type="button" className="ul-ctl" disabled={wi === 0} onClick={() => pick(wi - 1)}>
-            ‹ 較新一週
-          </UnstyledButton>
-          <div className="ul-dd">
-            <UnstyledButton type="button" className="ul-ctl ul-week" aria-haspopup="true" aria-expanded={weekMenu} onClick={() => setWeekMenu((o) => !o)}>
-              {weekLabel(weeks[wi]!.start)}
-            </UnstyledButton>
-            {weekMenu ? (
-              <div className="ul-pop up" role="group" aria-label="選一週">
-                {weeks.map((w, i) => (
-                  <UnstyledButton key={w.start} type="button" className="ul-opt" aria-current={i === wi} onClick={() => pick(i)}>
-                    {weekLabel(w.start)}
-                    <i>{w.items.length} 則</i>
-                  </UnstyledButton>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          <UnstyledButton type="button" className="ul-ctl" disabled={wi >= weeks.length - 1} onClick={() => pick(wi + 1)}>
-            較舊一週 ›
-          </UnstyledButton>
-        </nav>
-      ) : null}
       {SHOWCASE || box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </div>
   );
