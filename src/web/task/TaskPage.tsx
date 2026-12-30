@@ -430,6 +430,9 @@ function TaskPageBody({
       queueCache={queueCache}
       repo={repo}
       history={taskHistory}
+      historyShown={historyShown}
+      onPickHistory={setHistoryTarget}
+      touch={mobileHistory}
       onJump={jumpTo}
     />
   );

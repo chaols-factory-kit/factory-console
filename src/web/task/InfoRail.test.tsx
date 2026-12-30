@@ -91,6 +91,7 @@ async function mount(
   cache: { current: Held | null } = { current: null },
   repo?: string,
   history?: HistoryState,
+  extra: { historyShown?: boolean; onPickHistory?: (id: string | null) => void } = {},
 ): Promise<{ host: HTMLElement; rerender: (t: Task) => Promise<void> }> {
   const host = document.createElement("div");
   document.body.append(host);
@@ -99,7 +100,7 @@ async function mount(
     await act(async () => {
       root.render(
         <Providers>
-          <InfoRail task={t} tasks={tasks} relation={relation} queueCache={cache} history={history} {...(repo ? { repo } : {})} />
+          <InfoRail task={t} tasks={tasks} relation={relation} queueCache={cache} history={history} {...(repo ? { repo } : {})} {...extra} />
         </Providers>,
       );
     });
@@ -148,20 +149,67 @@ describe("InfoRail 停下來那幾種", () => {
     const history = { phase: "loaded", response: { entries, failed: [] } } as unknown as HistoryState;
     const t = makeTask({ status_labels: ["fac-ready"], pulls: [], waiting_note: { code: "worker-failed", reason: "x" } });
     const { host } = await mount(t, okRelation(), [t], { current: null }, undefined, history);
-    expect(host.querySelector("[data-history-last]")!.textContent).toContain(entries[0]!.text);
+    expect(host.querySelector("[data-history-recent]")!.textContent).toContain(entries[0]!.text);
   });
 });
 
 describe("InfoRail 區塊標題", () => {
-  it("每個區塊一個 .info-title，沒有說明按鈕", async () => {
+  it("上半部不畫「這筆任務」標題，區塊的 aria-label 留著", async () => {
     const { host } = await mount(makeTask(), okRelation());
-    const blocks = host.querySelectorAll("[data-info]");
-    expect(blocks.length).toBeGreaterThan(0);
-    for (const b of Array.from(blocks)) {
-      expect(b.querySelectorAll("h3.info-title").length).toBe(1);
-      expect(b.querySelector('h3.info-title [aria-label="說明"]')).toBeNull();
-      expect(b.querySelector('[aria-label="說明"]')).toBeNull();
+    expect(section(host, "task").querySelector("h3")).toBeNull();
+    expect(section(host, "task").getAttribute("aria-label")).toBe("這筆任務");
+    expect(host.textContent).not.toContain("這筆任務");
+  });
+
+  it("決定與最近的歷史各一個 .info-title，沒有說明按鈕", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect([...host.querySelectorAll("h3.info-title")].map((h) => h.textContent)).toEqual(["決定", "最近的歷史"]);
+    expect(host.querySelector('[aria-label="說明"]')).toBeNull();
+  });
+});
+
+describe("InfoRail 連到 GitHub", () => {
+  const link = (host: HTMLElement, key: string): HTMLAnchorElement | null => row(host, key)!.querySelector<HTMLAnchorElement>("a");
+
+  it("PR 編號與 commit 七碼是開新分頁的文字連結，commit 用完整的 sha", async () => {
+    const { host } = await mount(makeTask(), okRelation(), undefined, undefined, "o/r");
+    expect(link(host, "pr")!.getAttribute("href")).toBe("https://github.com/o/r/pull/9");
+    expect(link(host, "sha")!.getAttribute("href")).toBe("https://github.com/o/r/commit/bbbbbbb1234567");
+    expect(link(host, "sha")!.textContent).toBe("bbbbbbb");
+    for (const k of ["pr", "sha"]) {
+      expect(link(host, k)!.getAttribute("target"), k).toBe("_blank");
+      expect(link(host, k)!.getAttribute("rel"), k).toContain("noopener");
+      expect(link(host, k)!.classList.contains("text-link"), k).toBe(true);
+      expect(link(host, k)!.classList.contains("chip"), k).toBe(false);
     }
+  });
+
+  it("repo 名稱讀不到：照寫編號與七碼，不是連結", async () => {
+    const { host } = await mount(makeTask(), okRelation());
+    expect(rowText(host, "pr")).toContain("#9");
+    expect(rowText(host, "sha")).toContain("bbbbbbb");
+    expect(link(host, "pr")).toBeNull();
+    expect(link(host, "sha")).toBeNull();
+  });
+});
+
+describe("InfoRail 最近的歷史", () => {
+  const history = {
+    phase: "loaded",
+    response: { entries: [{ at: "2026-12-22T01:00:00Z", source: "status", text: "進審查站", parts: [] }], failed: [] },
+  } as unknown as HistoryState;
+
+  it("歷史頁開著時不畫", async () => {
+    const { host } = await mount(makeTask(), okRelation(), undefined, undefined, undefined, history, { historyShown: true });
+    expect([...host.querySelectorAll("[data-info]")].map((e) => e.getAttribute("data-info"))).toEqual(["task", "decisions"]);
+    expect(host.textContent).not.toContain("最近的歷史");
+  });
+
+  it("點一件交出它的識別字串", async () => {
+    const onPick = vi.fn();
+    const { host } = await mount(makeTask(), okRelation(), undefined, undefined, undefined, history, { onPickHistory: onPick });
+    await act(async () => host.querySelector<HTMLAnchorElement>("a[data-history-recent]")!.click());
+    expect(onPick).toHaveBeenCalledWith("2026-12-22T01:00:00Z|status|進審查站");
   });
 });
 
@@ -327,13 +375,13 @@ describe("InfoRail 五區", () => {
     expect(section(host, "decisions").textContent).toContain("沒有決定");
   });
 
-  it("歷史入口的筆數與最近一筆來自傳入的歷史狀態；右欄自己不讀 /history", async () => {
+  it("最近的歷史與件數來自傳入的歷史狀態；右欄自己不讀 /history", async () => {
     const history = {
       phase: "loaded",
-      response: { entries: [{ at: "2026-12-22T01:00:00Z", source: "status", text: "進審查站", raw: { event: "labeled" } }], failed: [] },
+      response: { entries: [{ at: "2026-12-22T01:00:00Z", source: "status", text: "進審查站", parts: [] }], failed: [] },
     } as never;
     const { host } = await mount(makeTask(), okRelation(), undefined, undefined, undefined, history);
-    expect(section(host, "history").textContent).toContain("1 件事");
+    expect(section(host, "history").textContent).toContain("看完整歷史（1）");
     expect(section(host, "history").textContent).toContain("進審查站");
     expect(urls.some((u) => u.endsWith("/history"))).toBe(false);
   });

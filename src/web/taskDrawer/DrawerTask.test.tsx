@@ -134,7 +134,7 @@ describe("抽屜裡的完整歷史", () => {
 });
 
 describe("抽屜裡的完整歷史：停在開頭", () => {
-  it("打開歷史，抽屜的內容捲到歷史的開頭；再按一次也是，底下那一頁不動", async () => {
+  it("打開歷史，抽屜的內容捲到歷史的開頭；回到某一站再打開也是，底下那一頁不動", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     await act(async () => {
@@ -163,6 +163,7 @@ describe("抽屜裡的完整歷史：停在開頭", () => {
       await click(host.querySelector("a[data-history-link]")!);
       expect(host.querySelector("[data-history]")).not.toBeNull();
       expect(top).toBe(1800);
+      await click(host.querySelector('nav [role="tab"]:not([aria-disabled="true"])')!);
       top = 2500;
       await click(host.querySelector("a[data-history-link]")!);
       expect(top).toBe(3300);
@@ -228,6 +229,74 @@ describe("抽屜裡的完整歷史：手機寬度", () => {
     const history = host.querySelector<HTMLElement>("[data-history]")!;
     expect(history.querySelector("[data-history-run]")?.textContent).toBe("看這一輪");
     expect(getComputedStyle(history.querySelector<HTMLElement>("[data-history-filter]")!).minHeight).not.toBe("44px");
+  });
+});
+
+describe("抽屜裡點最近的一件", () => {
+  const NEW = "2026-01-01T02:00:00Z";
+  const OLD = "2026-01-01T01:00:00Z";
+  const one = (at: string, text: string) => ({ at, source: "decision", text, parts: [{ at, text, body: `${text}的全文`, ref: { kind: "none" } }] });
+  let desktopMatchMedia: typeof window.matchMedia;
+  let historyCalls = 0;
+
+  beforeEach(() => {
+    desktopMatchMedia = window.matchMedia;
+    historyCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) => {
+        if (!String(url).includes("/history")) return new Response("{}", { status: 404 });
+        historyCalls += 1;
+        return new Response(JSON.stringify({ entries: [one(NEW, "新的那一件"), one(OLD, "舊的那一件")], failed: [] }), { status: 200 });
+      }),
+    );
+  });
+  afterEach(() => {
+    window.matchMedia = desktopMatchMedia;
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it.each([
+    ["電腦寬度", false],
+    ["手機寬度", true],
+  ])("%s：展開那一件並停在那一件，不停在開頭；歷史只讀 1 次", async (_name, phone) => {
+    if (phone) window.matchMedia = ((query: string) => ({ ...desktopMatchMedia(query), matches: query.includes("max-width: 639") })) as typeof window.matchMedia;
+    const host = document.createElement("div");
+    document.body.append(host);
+    await act(async () => {
+      createTestRoot(host).render(
+        <Providers>
+          <SubtaskProvider tasks={seedTasks} relations={{ phase: "loading" }}>
+            <TaskDrawerProvider repo="seed/example">
+              <Opener to={running.number} />
+              <TaskLinkDrawer tasks={seedTasks} relations={{ phase: "loading" }} now={NOW} repo="seed/example" pollAt={null} seedQuery="" settled />
+            </TaskDrawerProvider>
+          </SubtaskProvider>
+        </Providers>,
+      );
+    });
+    await click(host.querySelector("button[data-opener]")!);
+    await act(async () => {});
+    // 捲動的先後：抽屜先捲到歷史開頭，之後捲到那一件。
+    const moves: string[] = [];
+    const body = host.querySelector<HTMLElement>("[data-drawer-scroll]")!;
+    Object.defineProperty(body, "scrollTop", { configurable: true, get: () => 0, set: () => void moves.push("開頭") });
+    (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView = function (this: HTMLElement) {
+      moves.push(this.querySelector("[data-history-text]")?.textContent ?? "");
+    };
+    const rail = host.querySelector<HTMLElement>('[data-block="info-rail"]')!;
+    const recent = rail.querySelectorAll<HTMLAnchorElement>("a[data-history-recent]");
+    expect(recent).toHaveLength(2);
+    expect(recent[1]!.closest('[class*="touch"]') !== null).toBe(phone);
+    await click(recent[1]!);
+    await act(async () => {});
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-history-row]")];
+    expect(rows.map((r) => r.querySelector("[data-history-body]")?.textContent ?? "")).toEqual(["舊的那一件的全文", ""]);
+    expect(moves).toEqual(["開頭", "舊的那一件"]);
+    expect(window.location.hash).toBe("");
+    // 歷史頁開著時右欄不畫最近的歷史。
+    expect(host.querySelector("a[data-history-recent]")).toBeNull();
+    expect(historyCalls).toBe(1);
   });
 });
 

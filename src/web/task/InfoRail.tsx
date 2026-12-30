@@ -14,6 +14,7 @@ import { HANDLING_NAME, shownHandling } from "../state/AutoMark.tsx";
 import { useHandlingCtx } from "../state/useHandlingCtx.ts";
 import { HistoryLink } from "./history/HistoryLink.tsx";
 import type { HistoryState } from "./history/useTaskHistory.ts";
+import rail from "./infoRail.module.css";
 import { KindTag } from "./tags/KindTag.tsx";
 import { SeverityTag } from "./tags/SeverityTag.tsx";
 import { kindTag } from "./tags/tagTable.ts";
@@ -110,16 +111,7 @@ function GateModeRow(props: Omit<Parameters<typeof useGateMode>[0], "layout">): 
   );
 }
 
-function Block({ name, title, children }: { name: string; title: string; children: ReactNode }): ReactNode {
-  return (
-    <section data-info={name} aria-label={title}>
-      <h3 className="info-title">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-// 右欄：這筆任務、決定、歷史。不依賴選中的步驟，不放按鈕。
+// 右欄：上半部、決定、最近的歷史。不依賴選中的步驟。
 // 每一區各自處理失敗；右欄自己只在展開合併佇列時發請求。
 export function InfoRail({
   task,
@@ -130,10 +122,19 @@ export function InfoRail({
   onJump,
   repo,
   history,
+  historyShown = false,
+  onPickHistory,
+  touch = false,
 }: {
   repo?: string | undefined;
-  // 歷史的讀取結果由任務頁讀一次，右欄與中欄共用。沒傳就只畫按鈕。
+  // 歷史的讀取結果由任務頁讀一次，右欄與中欄共用。沒傳就當讀取中。
   history?: HistoryState | undefined;
+  // 中欄是歷史頁：不畫最近的歷史。
+  historyShown?: boolean;
+  // 點了最近的一件（entryKey），歷史頁照它展開。
+  onPickHistory?: ((id: string | null) => void) | undefined;
+  // 手機寬度的任務抽屜：最近的歷史能點的地方高 44px。
+  touch?: boolean;
   task: Task;
   tasks: Task[];
   relation: RelationView | undefined;
@@ -161,7 +162,7 @@ export function InfoRail({
   const decisions = task.decisions ?? [];
   return (
     <div className="info-rail">
-      <Block name="task" title="這筆任務">
+      <section data-info="task" aria-label="這筆任務">
         <dl className="info-facts">
           <FactRow rowKey="sev" label="等級">
             {help("sev", level === null ? [] : [sevText], <SeverityTag severity={task.severity} bare />)}
@@ -180,11 +181,11 @@ export function InfoRail({
             ) : (
               <>
                 {repo ? (
-                  <a className="chip text-link" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
+                  <a className={`${rail.link} text-link`} href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
                     #{pull.number}
                   </a>
                 ) : (
-                  <Tag>#{pull.number}</Tag>
+                  <span>#{pull.number}</span>
                 )}
                 {help("pr", [PR_STATE_NAME[pull.state]], <Tag>{PR_STATE_NAME[pull.state]}</Tag>)}
               </>
@@ -196,28 +197,37 @@ export function InfoRail({
                 {help("ci", [CI_NAME[pull.ci]], <Tag>{CI_NAME[pull.ci]}</Tag>)}
               </FactRow>
               <FactRow rowKey="sha" label="commit">
-                <span className="info-sha">{pull.head_sha.slice(0, 7)}</span>
+                {repo ? (
+                  <a className={`${rail.link} ${rail.sha} text-link`} href={`https://github.com/${repo}/commit/${pull.head_sha}`} target="_blank" rel="noreferrer noopener">
+                    {pull.head_sha.slice(0, 7)}
+                  </a>
+                ) : (
+                  <span className="info-sha">{pull.head_sha.slice(0, 7)}</span>
+                )}
               </FactRow>
             </>
           )}
         </dl>
         {pull === undefined ? null : <StuckRow task={task} pull={pull} cache={queueCache} />}
         <BlockedNote blockedBy={blockedBy} tasks={tasks} />
-      </Block>
-      <Block name="decisions" title="決定">
+      </section>
+      <section data-info="decisions" aria-label="決定">
+        <h3 className="info-title">決定</h3>
         {decisions.length === 0 ? (
           <MText className="info-muted">沒有決定</MText>
         ) : (
-          <div className="decision-rows">
+          <div className={`decision-rows ${rail.rows}`}>
             {decisions.map((d) => (
               <DecisionRow key={decisionKey(task, d)} task={task} decision={d} onJump={onJump ?? noJump} />
             ))}
           </div>
         )}
-      </Block>
-      <Block name="history" title="歷史">
-        <HistoryLink number={task.number} history={history} />
-      </Block>
+      </section>
+      {historyShown ? null : (
+        <section data-info="history" aria-label="最近的歷史">
+          <HistoryLink number={task.number} history={history} touch={touch} onPick={onPickHistory} />
+        </section>
+      )}
     </div>
   );
 }

@@ -65,8 +65,8 @@ export function DrawerTask({
   );
   const nav = useMemo<TaskNav>(() => ({ go, inDrawer: true }), [go]);
 
-  // 打開歷史，抽屜的內容停在歷史的開頭。認 pos 這個物件：歷史開著時再按一次「完整歷史」也要回到開頭。
-  // 只改抽屜自己的捲動位置，底下那一頁不動。指定了哪一件的，歷史頁之後才用 useEffect 捲過去，蓋過這裡。
+  // 打開歷史，抽屜的內容停在歷史的開頭。
+  // 只改抽屜自己的捲動位置，底下那一頁不動。點最近的一件（指定了哪一件）的，歷史頁之後才用 useEffect 捲過去，蓋過這裡。
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!pos.history) return;

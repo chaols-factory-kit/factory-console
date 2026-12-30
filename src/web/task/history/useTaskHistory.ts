@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { HistoryResponse } from "../../../shared/history.ts";
+import { HISTORY_SOURCES, type HistoryResponse } from "../../../shared/history.ts";
 import { fetchHistory } from "../../api.ts";
 
 // 這一筆的狀態標籤數、PR 數、留言數。任一個變了才重讀。不輪詢，不計時。
@@ -13,6 +13,14 @@ export type HistoryState =
   | { phase: "loading" }
   | { phase: "loaded"; response: HistoryResponse }
   | { phase: "failed"; reason: string };
+
+// 整個讀不到的原因：請求失敗，或每個來源都讀不到而一件也沒有。不是就回 null。歷史頁與最近的歷史共用。
+export function wholeFailure(history: HistoryState): string | null {
+  if (history.phase === "failed") return history.reason;
+  if (history.phase !== "loaded") return null;
+  const { entries, failed } = history.response;
+  return entries.length === 0 && failed.length === HISTORY_SOURCES.length ? (failed[0]?.reason ?? "") : null;
+}
 
 type Held = { number: number; key: string; state: HistoryState };
 

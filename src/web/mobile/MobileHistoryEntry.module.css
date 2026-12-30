@@ -1,53 +1,6 @@
-/* 手機任務頁最下面的「完整歷史」入口。不用粗體。 */
+/* 手機任務頁最下面的「最近的歷史」：跟「決定」之間一條線。列的樣子在 task/history/historyLink.module.css。 */
 .root {
   border-top: 1px solid var(--mantine-color-default-border);
-}
-
-/* 兩個類別：要贏過外殼的 .m-shell a（橫排、置中）。 */
-.root .link {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.top {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--mantine-color-anchor);
-}
-
-.count {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--mantine-color-dimmed);
-}
-
-.last {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
-  color: var(--mantine-color-dimmed);
-}
-
-.time {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.lastText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.failed {
-  margin: 0 0 8px;
-  font-size: 14px;
-  overflow-wrap: anywhere;
+  margin-top: 12px;
+  padding: 12px 0 8px;
 }

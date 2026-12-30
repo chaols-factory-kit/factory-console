@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Decision, Task } from "../../shared/model.ts";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
+import { formatTime } from "../time.ts";
 import { DecisionRow } from "./DecisionRow.tsx";
 import { decisionKey } from "./decisionKey.ts";
 
@@ -55,7 +56,7 @@ async function mount(onJump: (key: string) => void = () => {}): Promise<HTMLElem
 }
 
 describe("DecisionRow", () => {
-  it("自動、親自、判不出三種各一列，各兩行", async () => {
+  it("自動、親自、判不出三種各一列，有結論的各兩行", async () => {
     const host = await mount();
     const rows = host.querySelectorAll<HTMLAnchorElement>("a.decision-row");
     expect(rows).toHaveLength(3);
@@ -83,12 +84,19 @@ describe("DecisionRow", () => {
     expect(rows.map((r) => r.querySelector(".decision-row-result")!.getAttribute("title"))).toEqual(decisions.map((d) => d.result));
   });
 
-  it("站名 chip 與時間帶不換行的 class", async () => {
+  it("第一行是圖示加站名、誰與動作、月日時分", async () => {
     const host = await mount();
-    const row = host.querySelector(".decision-row")!;
-    expect(row.querySelector(".decision-row-station .chip")).not.toBeNull();
-    expect(row.querySelector(".decision-row-station .chip")!.getAttribute("data-kind")).toBe("station");
-    expect(row.querySelector(".decision-row-time")).not.toBeNull();
+    const row = host.querySelectorAll(".decision-row")[1]!;
+    const station = row.querySelector(".decision-row-station")!;
+    expect(station.querySelector(".station-name svg")).not.toBeNull();
+    expect(station.textContent).toBe("審查");
+    expect(row.querySelector(".decision-row-who")!.textContent).toBe("你決定");
+    expect(row.querySelector(".decision-row-time")!.textContent).toBe(formatTime(decisions[1]!.at).slice(5));
+  });
+
+  it("照交進來的順序一個一列", async () => {
+    const host = await mount();
+    expect([...host.querySelectorAll(".decision-row-station")].map((s) => s.textContent)).toEqual(["規格", "審查", "驗證"]);
   });
 
   it("點了呼叫 onJump，帶那一筆的 key", async () => {
@@ -107,7 +115,7 @@ describe("DecisionRow 有 gate", () => {
     station: "spec",
     at: "2026-12-20T00:19:00Z",
     what: "核准",
-    result: "代設核准：design",
+    result: "先做兩個畫面",
     who: "owner",
     gate,
   });
@@ -126,19 +134,27 @@ describe("DecisionRow 有 gate", () => {
     return host.querySelector<HTMLAnchorElement>("a.decision-row")!;
   }
 
-  it("第二行是白話，網址帶那一道", async () => {
-    const want = { requirements: "需求與畫面", design: "設計", tasks: "拆單" } as const;
+  it("哪一關寫需求、設計、拆單，第二行是結論，網址帶那一道", async () => {
+    const want = { requirements: "需求", design: "設計", tasks: "拆單" } as const;
     for (const g of ["requirements", "design", "tasks"] as const) {
       const a = await mountOne(gated(g));
-      expect(a.querySelector(".decision-row-result")!.textContent).toBe(want[g]);
+      expect(a.querySelector(".decision-row-station")!.textContent).toBe(want[g]);
+      expect(a.querySelector(".decision-row-result")!.textContent).toBe("先做兩個畫面");
       expect(a.getAttribute("href")).toBe(`#/task/7/spec/${g}`);
       document.body.innerHTML = "";
     }
   });
 
-  it("沒有 gate 的（含舊快取）照舊", async () => {
+  it("規格那一道沒有結論：只畫一行", async () => {
+    const a = await mountOne({ ...gated("design"), result: "" });
+    expect(a.querySelector(".decision-row-result")).toBeNull();
+    expect(a.textContent).toContain("設計");
+  });
+
+  it("沒有 gate 的（含舊快取）寫站名，開規格站", async () => {
     const a = await mountOne({ ...gated("design"), gate: undefined } as unknown as Decision);
-    expect(a.querySelector(".decision-row-result")!.textContent).toBe("代設核准：design");
+    expect(a.querySelector(".decision-row-station")!.textContent).toBe("規格");
+    expect(a.querySelector(".decision-row-result")!.textContent).toBe("先做兩個畫面");
     expect(a.getAttribute("href")).toBe("#/task/7/spec");
   });
 });
@@ -181,29 +197,37 @@ describe("DecisionRow 的誰與動作", () => {
 });
 
 describe("決定列的樣式", () => {
-  const css = readFileSync(join(process.cwd(), "src/web/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = readFileSync(join(process.cwd(), "src/web/task/infoRail.module.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const bodyOf = (selector: string): string =>
     [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter((m) => m[1]!.split(",").map((s) => s.trim()).includes(selector))
       .map((m) => m[2])
       .join("\n");
 
-  it("站名與時間 nowrap，時間等寬數字", () => {
-    expect(bodyOf(".decision-row-station")).toMatch(/white-space:\s*nowrap/);
-    expect(bodyOf(".decision-row-time")).toMatch(/white-space:\s*nowrap/);
-    expect(bodyOf(".decision-row-time")).toMatch(/tabular-nums/);
+  it("三欄：哪一關、誰、時間；站名與時間 nowrap，時間等寬數字", () => {
+    expect(bodyOf(".row")).toMatch(/grid-template-columns:\s*5\.2em 1fr auto/);
+    expect(bodyOf(".station")).toMatch(/white-space:\s*nowrap/);
+    expect(bodyOf(".time")).toMatch(/white-space:\s*nowrap/);
+    expect(bodyOf(".time")).toMatch(/tabular-nums/);
   });
 
-  it("第二行兩行刪節號，長字可斷", () => {
-    const b = bodyOf(".decision-row-result");
+  it("帶圖示的站名照字的基線對齊，不比同一列的字高", () => {
+    expect(bodyOf(".station :global(.station-name)")).toMatch(/align-items:\s*baseline/);
+    expect(bodyOf(".station :global(.station-name svg)")).toMatch(/align-self:\s*center/);
+  });
+
+  it("結論在誰那一欄下面，兩行刪節號，長字可斷", () => {
+    const b = bodyOf(".result");
+    expect(b).toMatch(/grid-column:\s*2 \/ -1/);
     expect(b).toMatch(/line-clamp:\s*2/);
     expect(b).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it("決定區沒有 max-height 與 overflow-y", () => {
-    const all = [".decision-row", ".decision-row-head", ".decision-row-result", ".decision-rows"].map(bodyOf).join("\n");
-    expect(all).not.toMatch(/max-height/);
-    expect(all).not.toMatch(/overflow-y/);
-    expect(all).not.toMatch(/font-weight:\s*(600|700|bold)/);
+  it("決定區沒有 max-height、overflow-y 與粗體", () => {
+    expect(css).not.toMatch(/max-height|overflow-y|font-weight:\s*(600|700|bold)/);
+  });
+
+  it("舊樣式從 styles.css 搬走了", () => {
+    expect(readFileSync(join(process.cwd(), "src/web/styles.css"), "utf8")).not.toContain("decision-row");
   });
 });

@@ -13,7 +13,6 @@ export const PENDING: string[] = [
   "styles.css",
   "task/design/DesignPreview.module.css",
   "task/history/history.module.css",
-  "task/history/historyLink.module.css",
   "taskDrawer/TaskLinkDrawer.module.css",
   "updatelog/updatelog.css",
 ];

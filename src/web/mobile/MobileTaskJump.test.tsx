@@ -177,7 +177,7 @@ describe("手機任務頁：點了決定", () => {
 
   it("點規格的決定：只換到規格、捲到內容開頭、沒有東西亮", async () => {
     const host = await render();
-    await click(decision(host, "設計"));
+    await click(decision(host, "規格過"));
     expect(selected(host)).toEqual(["m-step-spec"]);
     expect(scrolls.map((s) => s.el)).toEqual([content(host)]);
     expect(scrollOptions).toEqual([{ block: "start" }]);
@@ -199,7 +199,7 @@ describe("手機任務頁：點了決定", () => {
     const host = await render(task, { 5: rel({ parent: 1 }), 1: rel({ children: [5] }) }, [task, parent]);
     expect(step(host, "spec")).toBeNull();
     const before = selected(host);
-    await click(decision(host, "設計"));
+    await click(decision(host, "規格過"));
     expect(selected(host)).toEqual(before);
     expect(scrolls).toEqual([]);
     expect(flashed(host)).toEqual([]);
@@ -237,7 +237,7 @@ describe("手機任務頁：點了決定", () => {
     await click(decision(host, "舊驗證"));
     await click(decision(host, "新驗證"));
     expect(flashed(host)).toEqual([keyed(host, "d-1")]);
-    await click(decision(host, "設計"));
+    await click(decision(host, "規格過"));
     expect(flashed(host)).toEqual([]);
   });
 
@@ -260,7 +260,7 @@ describe("手機任務頁：點了決定", () => {
   it("網址不變", async () => {
     window.location.hash = "#/m/task/5";
     const host = await render();
-    for (const r of ["新驗證", "審查過", "設計"]) {
+    for (const r of ["新驗證", "審查過", "規格過"]) {
       await click(decision(host, r));
       expect(window.location.hash).toBe("#/m/task/5");
     }

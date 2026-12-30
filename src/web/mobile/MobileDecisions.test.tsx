@@ -45,26 +45,24 @@ async function show(decisions: Decision[], onDecision: (d: Decision, key: string
 }
 
 describe("手機任務頁：決定的每一筆", () => {
-  it("新的在上面", async () => {
+  it("舊的在上面", async () => {
     const host = await show([
       dec({ result: "最舊", at: "2026-01-01T00:00:00Z" }),
       dec({ result: "最新", at: "2026-01-03T00:00:00Z" }),
       dec({ result: "中間", at: "2026-01-02T00:00:00Z" }),
     ]);
-    expect(rows(host).map((r) => part(r, "m-decision-result"))).toEqual(["最新", "中間", "最舊"]);
+    expect(rows(host).map((r) => part(r, "m-decision-result"))).toEqual(["最舊", "中間", "最新"]);
   });
 
-  it("第一行是站名標籤、誰與動作、時間", async () => {
+  it("第一行是圖示加站名、誰與動作、時間", async () => {
     const at = "2026-01-02T03:04:05Z";
     const host = await show([dec({ station: "review", at })]);
     const head = rows(host)[0]!.querySelector(".m-decision-head")!;
-    const chip = head.querySelector(".chip")!;
-    expect(chip.textContent).toBe("審查");
-    expect(chip.getAttribute("data-kind")).not.toBeNull();
-    expect(chip.querySelector("svg")).not.toBeNull();
+    expect(part(head, "m-decision-station")).toBe("審查");
+    expect(head.querySelector(".m-decision-station .station-name svg")).not.toBeNull();
     expect(part(head, "m-decision-who")).toBe("你決定");
     expect(part(head, "m-decision-time")).toBe(formatTime(at).slice(5));
-    expect([...head.children].map((c) => c.className)).toEqual(["chip", "m-decision-who", "m-decision-time"]);
+    expect([...head.children].map((c) => c.className)).toEqual(["m-decision-station", "m-decision-who", "m-decision-time"]);
   });
 
   it("自動合併寫自動合併", async () => {
@@ -82,7 +80,7 @@ describe("手機任務頁：決定的每一筆", () => {
       dec({ who: "proxy", action: "合併", at: "2026-01-02T00:00:00Z" }),
       dec({ station: "review", who: "proxy", action: "決定", at: "2026-01-01T00:00:00Z" }),
     ]);
-    expect(rows(host).map((r) => part(r, "m-decision-who"))).toEqual(["代你合併", "代你決定"]);
+    expect(rows(host).map((r) => part(r, "m-decision-who"))).toEqual(["代你決定", "代你合併"]);
   });
 
   it("結論空的不畫那一行", async () => {
@@ -90,20 +88,22 @@ describe("手機任務頁：決定的每一筆", () => {
     expect(rows(host)[0]!.querySelector(".m-decision-result")).toBeNull();
   });
 
-  it("規格有 gate：第二行寫需求與畫面、設計、拆單", async () => {
+  it("規格有 gate：哪一關寫需求、設計、拆單，第二行寫結果", async () => {
     const host = await show([
-      dec({ station: "spec", gate: "requirements", at: "2026-01-03T00:00:00Z" }),
-      dec({ station: "spec", gate: "design", at: "2026-01-02T00:00:00Z" }),
-      dec({ station: "spec", gate: "tasks", at: "2026-01-01T00:00:00Z" }),
+      dec({ station: "spec", gate: "requirements", at: "2026-01-01T00:00:00Z", result: "" }),
+      dec({ station: "spec", gate: "design", at: "2026-01-02T00:00:00Z", result: "" }),
+      dec({ station: "spec", gate: "tasks", at: "2026-01-03T00:00:00Z", result: "分兩筆" }),
     ]);
-    expect(rows(host).map((r) => part(r, "m-decision-result"))).toEqual(["需求與畫面", "設計", "拆單"]);
+    expect(rows(host).map((r) => part(r, "m-decision-station"))).toEqual(["需求", "設計", "拆單"]);
+    expect(rows(host).map((r) => r.querySelector(".m-decision-result")?.textContent ?? null)).toEqual([null, null, "分兩筆"]);
   });
 
-  it("規格沒有 gate、或別的站帶 gate：第二行寫結果", async () => {
+  it("規格沒有 gate、或別的站帶 gate：哪一關寫站名", async () => {
     const host = await show([
-      dec({ station: "spec", result: "核准了", at: "2026-01-02T00:00:00Z" }),
-      dec({ station: "verify", gate: "design", result: "合併了", at: "2026-01-01T00:00:00Z" }),
+      dec({ station: "spec", result: "核准了", at: "2026-01-01T00:00:00Z" }),
+      dec({ station: "verify", gate: "design", result: "合併了", at: "2026-01-02T00:00:00Z" }),
     ]);
+    expect(rows(host).map((r) => part(r, "m-decision-station"))).toEqual(["規格", "驗證"]);
     expect(rows(host).map((r) => part(r, "m-decision-result"))).toEqual(["核准了", "合併了"]);
   });
 
@@ -116,8 +116,8 @@ describe("手機任務頁：決定的每一筆", () => {
     await act(async () => rows(host)[0]!.click());
     await act(async () => rows(host)[1]!.querySelector<HTMLElement>(".m-decision-result")!.click());
     expect(onDecision.mock.calls).toEqual([
-      [fresh, "d-1"],
       [old, "d-0"],
+      [fresh, "d-1"],
     ]);
   });
 
@@ -131,12 +131,17 @@ describe("手機任務頁：決定的每一筆", () => {
 describe("手機任務頁：決定的樣式", () => {
   const css = (): string => readFileSync("src/web/mobile/mobile.css", "utf8");
 
-  it("整筆至少 44px、直排、筆與筆之間一條線", () => {
+  it("帶圖示的站名照字的基線對齊，不比同一列的字高", () => {
+    expect(css()).toMatch(/\.m-decision-station \.station-name\s*\{[^}]*align-items:\s*baseline/);
+    expect(css()).toMatch(/\.m-decision-station \.station-name svg\s*\{[^}]*align-self:\s*center/);
+  });
+
+  it("整筆至少 44px、三欄、筆與筆之間沒有線", () => {
     const rule = /\.m-task \.m-decision\s*\{([^}]*)\}/.exec(css())![1]!;
     expect(rule).toMatch(/min-height:\s*44px/);
-    expect(rule).toMatch(/flex-direction:\s*column/);
-    expect(rule).toMatch(/align-items:\s*stretch/);
-    expect(rule).toMatch(/border-top:\s*1px solid var\(--mantine-color-default-border\)/);
+    expect(rule).toMatch(/display:\s*grid/);
+    expect(rule).toMatch(/grid-template-columns:\s*5\.2em 1fr auto/);
+    expect(rule).not.toMatch(/border-top/);
   });
 
   it("結果最多兩行", () => {

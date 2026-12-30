@@ -23,8 +23,9 @@
     border-right-color: var(--mantine-color-dimmed);
     border-bottom-color: var(--mantine-color-dimmed);
   }
-  /* 整列、整格能點、裡面沒有別的連結的三處：只變底色。分批圖的框色與虛線表示狀態，不動。 */
+  /* 整列、整格能點、裡面沒有別的連結的幾處：只變底色。分批圖的框色與虛線表示狀態，不動。 */
   a.status-item:hover,
+  a[data-history-recent]:hover,
   a[data-part="wave-box"]:hover {
     background-color: var(--hover-bg);
   }

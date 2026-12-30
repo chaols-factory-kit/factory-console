@@ -50,15 +50,16 @@ function PullRows({ task, repo }: { task: Task; repo: string }): ReactNode {
       </>
     );
   }
-  const number = <span className="chip">#{pull.number}</span>;
+  const number = `#${pull.number}`;
+  const sha = pull.head_sha.slice(0, 7);
   return (
     <>
       <dt data-row="pr">PR</dt>
       <dd data-row="pr">
         {repo === "" ? (
-          number
+          <span>{number}</span>
         ) : (
-          <a className="m-task-pr-link" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
+          <a className="m-task-pr-link text-link" href={`https://github.com/${repo}/pull/${pull.number}`} target="_blank" rel="noreferrer noopener">
             {number}
           </a>
         )}
@@ -70,7 +71,13 @@ function PullRows({ task, repo }: { task: Task; repo: string }): ReactNode {
       </dd>
       <dt data-row="sha">commit</dt>
       <dd data-row="sha">
-        <span className="info-sha">{pull.head_sha.slice(0, 7)}</span>
+        {repo === "" ? (
+          <span className="info-sha">{sha}</span>
+        ) : (
+          <a className="m-task-sha-link info-sha text-link" href={`https://github.com/${repo}/commit/${pull.head_sha}`} target="_blank" rel="noreferrer noopener">
+            {sha}
+          </a>
+        )}
       </dd>
     </>
   );

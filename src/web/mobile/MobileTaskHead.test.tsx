@@ -155,26 +155,35 @@ describe("手機任務頁頂端", () => {
       const dl = await show([pr(12)]);
       expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "決定模式", "PR", "CI", "commit", "被擋住"]);
       for (const row of ["pr", "ci", "sha"]) expect(dl.querySelector(`dt[data-row="${row}"]`)).not.toBeNull();
-      expect(chips(dl, "pr")).toEqual(["#12", "開著"]);
+      expect(cell(dl, "pr")!.textContent).toBe("#12開著");
+      expect(chips(dl, "pr")).toEqual(["開著"]);
       expect(chips(dl, "ci")).toEqual(["通過"]);
-      expect(cell(dl, "sha")!.querySelector(".info-sha")!.textContent).toBe("abcdef1");
+      expect(cell(dl, "sha")!.textContent).toBe("abcdef1");
     });
 
-    it("#<編號> 開那個 PR、新分頁，是唯一能點的", async () => {
+    it("PR 編號與 commit 七碼是開新分頁的文字連結", async () => {
       const dl = await show([pr(12)]);
-      const a = cell(dl, "pr")!.querySelector<HTMLAnchorElement>("a.m-task-pr-link")!;
-      expect(a.textContent).toBe("#12");
-      expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/pull/12");
-      expect(a.getAttribute("target")).toBe("_blank");
-      expect(a.getAttribute("rel")).toContain("noopener");
-      expect(cell(dl, "pr")!.querySelectorAll("a")).toHaveLength(1);
+      const link = (row: string): HTMLAnchorElement => cell(dl, row)!.querySelector<HTMLAnchorElement>("a")!;
+      expect(link("pr").textContent).toBe("#12");
+      expect(link("pr").getAttribute("href")).toBe("https://github.com/acme/widgets/pull/12");
+      expect(link("sha").textContent).toBe("abcdef1");
+      expect(link("sha").getAttribute("href")).toBe("https://github.com/acme/widgets/commit/abcdef1234567");
+      for (const row of ["pr", "sha"]) {
+        expect(link(row).getAttribute("target"), row).toBe("_blank");
+        expect(link(row).getAttribute("rel"), row).toContain("noopener");
+        expect(link(row).classList.contains("text-link"), row).toBe(true);
+        expect(link(row).querySelector(".chip"), row).toBeNull();
+        expect(cell(dl, row)!.querySelectorAll("a"), row).toHaveLength(1);
+      }
       expect(cell(dl, "ci")!.querySelector("a, button")).toBeNull();
     });
 
-    it("沒有 repo 名稱：#<編號> 照寫但不能點", async () => {
+    it("沒有 repo 名稱：編號與七碼照寫但不能點", async () => {
       const dl = await show([pr(12)], { repo: "" });
-      expect(chips(dl, "pr")).toEqual(["#12", "開著"]);
+      expect(cell(dl, "pr")!.textContent).toBe("#12開著");
+      expect(cell(dl, "sha")!.textContent).toBe("abcdef1");
       expect(cell(dl, "pr")!.querySelector("a")).toBeNull();
+      expect(cell(dl, "sha")!.querySelector("a")).toBeNull();
     });
 
     it.each([
@@ -182,7 +191,7 @@ describe("手機任務頁頂端", () => {
       ["merged", "已合併"],
       ["closed", "已關掉"],
     ])("PR 狀態 %s 寫 %s", async (state, name) => {
-      expect(chips(await show([pr(12, { state })]), "pr")).toEqual(["#12", name]);
+      expect((await show([pr(12, { state })])).querySelector('dd[data-row="pr"]')!.textContent).toBe(`#12${name}`);
     });
 
     it.each([
@@ -196,9 +205,9 @@ describe("手機任務頁頂端", () => {
 
     it("兩個以上的 PR：寫最後一個開著的，沒有開著的寫最後一個", async () => {
       const open = await show([pr(11), pr(12, { state: "closed" })]);
-      expect(chips(open, "pr")).toEqual(["#11", "開著"]);
+      expect(cell(open, "pr")!.textContent).toBe("#11開著");
       const none = await show([pr(11, { state: "merged" }), pr(12, { state: "closed" })]);
-      expect(chips(none, "pr")).toEqual(["#12", "已關掉"]);
+      expect(cell(none, "pr")!.textContent).toBe("#12已關掉");
     });
 
     it("沒有 PR：PR 列寫「還沒有 PR」，沒有 CI 與 commit 兩列", async () => {
@@ -207,10 +216,10 @@ describe("手機任務頁頂端", () => {
       expect(labels(dl)).toEqual(["等級", "類型", "誰處理", "決定模式", "PR", "被擋住"]);
     });
 
-    it("mobile.css：「看 diff」與 PR 連結高 44px", () => {
+    it("mobile.css：「看 diff」、PR 與 commit 連結高 44px", () => {
       const css = readFileSync("src/web/mobile/mobile.css", "utf8");
-      for (const selector of [".m-task .pr-line-diff", ".m-task-pr-link"]) {
-        const rule = css.split("}").find((r) => r.split("{")[0]!.trim().endsWith(selector));
+      for (const selector of [".m-task .pr-line-diff", ".m-task .m-task-pr-link", ".m-task .m-task-sha-link"]) {
+        const rule = css.split("}").find((r) => r.split("{")[0]!.split(",").some((s) => s.trim().endsWith(selector)));
         expect(rule, `mobile.css 沒有 ${selector}`).toBeDefined();
         expect(rule).toMatch(/min-height:\s*44px/);
       }

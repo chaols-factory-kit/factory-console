@@ -244,7 +244,7 @@ function TaskBody({
           )
         )}
         <MobileTaskLists task={shown} tasks={tasks} relation={relation} onDecision={jump.pick} />
-        <MobileHistoryEntry number={task.number} history={taskHistory} />
+        <MobileHistoryEntry number={task.number} history={taskHistory} onPick={setHistoryTarget} />
         {/* 按鈕那一排卸掉之後（換站、讀回新資料），下一筆那一條由這裡接手，貼底。 */}
         <NextBarOrphan task={{ number: task.number }} flow={false} />
       </div>

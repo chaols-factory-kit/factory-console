@@ -26,13 +26,17 @@ const DISPATCH_HEAD = "派工：autopilot ";
 const PROXY_WORDS = /依授權選的|依授權代為決定/;
 const SIGNED_QUOTE = /^\s*>\s*(——|—|--)\s*廠主/m;
 
+// 「設計稿」是畫面，不是設計那一道。
 const GATE_WORDS: [Gate, RegExp][] = [
   ["requirements", /需求|requirements/],
-  ["design", /設計|design/],
+  ["design", /設計(?!稿)|design/],
   ["tasks", /拆任務|拆單|tasks/],
 ];
+// 動詞與道的名字連在一起（「核准需求」「退回設計」）才一看就知道是規格的那一道。
+const GATE_NAMES = "(?:需求與畫面|需求|技術設計|設計(?!稿)|拆任務|拆單|requirements|design|tasks)";
+const SPEC_TITLE = new RegExp(`(?:核准|退回)${GATE_NAMES}|${GATE_NAMES}(?:核准|退回)`);
 // 整句只是重複動作：後面最多接一個道的名字。
-const REPEATS_ACTION = /^(核准|合併|退回)(需求與畫面|需求|技術設計|設計|拆任務|拆單|requirements|design|tasks)?。?$/;
+const REPEATS_ACTION = /^(核准合併|核准|合併|退回)(需求與畫面|需求|技術設計|設計|拆任務|拆單|requirements|design|tasks)?。?$/;
 
 const STATION_KEY: Partial<Record<Station, DecisionStation>> = {
   分辨: "triage",
@@ -82,12 +86,15 @@ function stationAt(at: string, states: StateEntry[], table: DispatchTable): Deci
   return station;
 }
 
+const gateOf = (text: string): Gate | undefined => GATE_WORDS.find(([, re]) => re.test(text))?.[0];
+const squeeze = (title: string): string => title.replace(/[「」\s]/g, "");
+
+// 從標題看得出是哪一站。看不出來回 null，照留言當下停在哪一站算。
 function placeOf(title: string): { station: DecisionStation; gate?: Gate } | null {
-  if (/核准|退回/.test(title)) {
-    const gate = GATE_WORDS.find(([, re]) => re.test(title))?.[0];
-    if (gate !== undefined) return { station: "spec", gate };
-  }
+  // 合併與證據先算：「核准合併，需求都做到了」是驗證站。
   if (/合併|證據/.test(title)) return { station: "verify" };
+  const spec = SPEC_TITLE.exec(squeeze(title))?.[0];
+  if (spec !== undefined) return { station: "spec", gate: gateOf(spec)! };
   // 舊標題先換成現在的名稱再比，兩種寫法都認。
   if (screenName(title).includes("程式檢查結果")) return { station: "review" };
   return null;
@@ -147,17 +154,18 @@ function itemOf(c: RawComment, states: StateEntry[], table: DispatchTable): Item
   } else {
     const place = placeOf(title);
     station = place?.station ?? stationAt(c.at, states, table);
-    gate = place?.gate;
+    // 停在規格而標題講得到某一道（「退回，需求少一條」）：那一道。
+    gate = place !== null ? place.gate : station === "spec" && /核准|退回/.test(title) ? gateOf(title) : undefined;
     who = decisionWho(c.body, first);
   }
 
   let action: Action = "決定";
   if (!(title + dispatched).includes("退回")) {
     if (station === "spec" && (title.includes("核准") || kind === "approval")) action = "核准";
-    else if (station === "verify" && (title.startsWith("合併") || kind === "dispatch")) action = "合併";
+    else if (station === "verify" && (/^(核准)?合併/.test(squeeze(title)) || kind === "dispatch")) action = "合併";
   }
 
-  const headline = title !== "" && !REPEATS_ACTION.test(title.replace(/[「」\s]/g, ""));
+  const headline = title !== "" && !REPEATS_ACTION.test(squeeze(title));
   const result = headline ? title : boldLead(c.body) || dispatched;
   const quote = quoteOf(c.body);
 
