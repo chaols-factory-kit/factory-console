@@ -1,4 +1,4 @@
-/* 固定欄寬（layout="fixed"）：四欄等寬，照原稿 mock.html 選單 B；390 px 不左右捲。 */
+/* 固定欄寬（layout="fixed"）：沒有位址那一行時四欄等寬；390 px 不左右捲。 */
 .table {
   font-variant-numeric: tabular-nums;
 }
@@ -28,6 +28,16 @@
 .table tbody th {
   padding: 4px 0;
   vertical-align: top;
+}
+
+/* 有位址那一行（docs/design/worker-count/ 的頭像選單）：名稱欄固定寬，後面三欄平分；整列上下置中。 */
+.addressed thead th:first-child {
+  width: 96px;
+}
+
+.addressed tbody th,
+.addressed tbody td {
+  vertical-align: middle;
 }
 
 .value {
