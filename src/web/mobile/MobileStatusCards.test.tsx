@@ -212,7 +212,7 @@ describe("MobileStatusCards", () => {
     for (const node of [
       <MobileHome tasks={null} now={NOW} failure={null} specs={[]} />,
       <MobileLine tasks={null} now={NOW} repo="o/r" failure={null} />,
-      <MobileDone tasks={null} repo="o/r" failure={null} relations={{ phase: "loading" }} />,
+      <MobileDone tasks={null} repo="o/r" failure={null} relations={{ phase: "loading" }} settled={false} now={NOW} />,
     ]) {
       const host = await render(node);
       expect(host.textContent).not.toContain("讀取中");
@@ -220,13 +220,13 @@ describe("MobileStatusCards", () => {
     }
   });
 
-  it("已完成：歷史到、關聯未到時關聯位置有占位；關聯到了換成內容", async () => {
+  it("已完成：任務到、關聯未到時寫讀取中，不寫 0 筆", async () => {
     const { MobileDone } = await import("./MobileDone.tsx");
     const closed = { ...(mk(1) as object), state: "closed", closed_at: NOW } as never;
-    const host = await render(<MobileDone tasks={[closed]} repo="o/r" failure={null} relations={{ phase: "loading" }} />);
-    expect(host.querySelector(".history")).not.toBeNull();
-    expect(host.textContent).not.toContain("讀取中");
-    expect(host.querySelector('.history [role="status"] .skel')).not.toBeNull();
+    const host = await render(<MobileDone tasks={[closed]} repo="o/r" failure={null} relations={{ phase: "loading" }} settled={false} now={NOW} />);
+    expect(host.querySelector("h1")!.textContent).toBe("已完成");
+    expect(host.textContent).toContain("讀取中");
+    expect(host.textContent).not.toContain("0 筆");
   });
 
   it("產線頁有它，待決定頁沒有", async () => {

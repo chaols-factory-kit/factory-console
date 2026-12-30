@@ -304,49 +304,6 @@ describe("seed-verify", () => {
       expect(r.stderr).toContain("沒有任何關係");
     }));
 
-  // 已完成頁的六種脈絡形狀（task-history H3）：拿掉一種，要失敗並指出缺哪一種。
-  // 每一種拿掉的是「符合那一種的全部」，編號寫明：別的任務補的資料也可能符合。
-  const ULOG_T = Array.from({ length: 12 }, (_, k) => 9040 + k);
-  // #9980–#9982 是 right-column-2 補的決定資料：已關、不掛父任務、三十天內關掉。
-  const DECIDE = [9980, 9981, 9982];
-  // #9983、#9984 是 right-column-2 補的歷史資料：同上。#9986 是 task-history-readable 補的，也一樣。
-  const HISTORY = [9983, 9984, 9986];
-  const historyCases = [
-    // #9400 是 done-page 補的：帶三筆已關子任務的主任務。
-    ["主單帶三張以上子單（其中一張標題很長）", [187, 188, 189, 190, 191, 9400]],
-    // #9002–#9017、#9100 是更新日誌的預覽資料：不掛父任務，所以各自是沒有子單的主單。
-    // #9020–#9022 是 update-log-shipped 補的：#9020 與它的子任務 #9021、獨立的 #9022。
-    // #9030–#9033 是 update-log-redesign 補的（多週、證據），一樣不掛父任務。
-    // #9040–#9051 是 update-log-order 補的：#9042 與它的子任務 #9043，其餘各自是沒有子單的主單。
-    // #9113 是 task-design-preview 補的：已關、不掛父任務，內文附設計稿。
-    // #9116、#9117 是 design-preview-open 補的：同 #9113。
-    // #9350 是 task-decide-mode 補的：已關、不掛父任務。
-    // #9404–#9406 是 done-page 補的：已關、不掛父任務。
-    ["沒有子單的主單", [9404, 9405, 9406, 9350,...DECIDE, ...HISTORY, 113, 192, 193, 194, 195, 196, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
-    ["三張主單依序衍生", [195]],
-    ["衍生自一張開著的任務", [196]],
-    ["只有一筆的脈絡", [9404, 9405, 9406, 9350,...DECIDE, ...HISTORY, 197, 9100, 9113, 9116, 9117, 9020, 9021, 9022, 9030, 9031, 9032, 9033, ...ULOG_T, ...Array.from({ length: 16 }, (_, k) => 9002 + k)]],
-    // #212、#230–#250 是 gate-related-tasks 補的關聯，也是已關的子單而主單還開著。
-    // #601–#612 是 usage-timeline 補的已關閉任務，掛在 #1201 底下（同 #516）。
-    // #815、#816 是 parent-waiting-children 補的：已關的子單，主單 #811 還開著。
-    // #9884 是 station-drawer-card 補的：已關的子單，主單 #9883 還開著。
-    // #9911–#9913 是 task-split-order 補的：已上線的子任務，主任務 #9910 還開著。
-    // #9996 是 #3335 補的：已關的子單，主單 #9995 還開著。
-    ["已關的子單而主單還開著", [117, 199, 212, 815, 816, 9884, 9911, 9912, 9913, 9996,...Array.from({ length: 30 }, (_, k) => 130 + k), ...Array.from({ length: 21 }, (_, k) => 230 + k), ...Array.from({ length: 12 }, (_, k) => 601 + k)]],
-  ];
-  for (const [name, numbers] of historyCases) {
-    it(`缺已完成頁的「${name}」就失敗並指出缺哪一種`, () =>
-      withSeed(async (dir) => {
-        edit(dir, ISSUES,(d) => {
-          d.issues = d.issues.filter((i) => !numbers.includes(i.number) && i.number !== 516);
-          return d;
-        });
-        const r = await run(dir);
-        expect(r.status).toBe(1);
-        expect(r.stderr).toContain(`已完成頁的初始資料沒有「${name}」這一種`);
-      }));
-  }
-
   // update-log-redesign 2.1：更新日誌的初始資料，改壞一處要失敗並指出缺哪一種。
   it("缺只有錄影的證據就失敗並指出", () =>
     withSeed(async (dir) => {

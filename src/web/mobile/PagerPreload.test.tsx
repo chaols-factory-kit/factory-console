@@ -9,7 +9,7 @@ import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 
 // 隔壁窗格預讀：目前頁 ready 之後才掛、與目前頁的登記隔離、不重讀、不送改動。
 
-const FETCH_BUDGET = 8; // 換頁後一段時間內 fetch 總數的寫死上限
+const FETCH_BUDGET = 9; // 換頁後一段時間內 fetch 總數的寫死上限
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -149,7 +149,8 @@ describe("隔壁窗格預讀", () => {
     expect(pane(h, "next").childElementCount).toBe(0);
     await h.release();
     expect(h.count("/api/specs")).toBe(1);
-    expect(h.count("/api/update-log")).toBe(1);
+    // 兩次：已完成頁自己讀一次（放「更新日誌」連結），隔壁的更新日誌頁讀一次
+    expect(h.count("/api/update-log")).toBe(2);
   });
 
   it("ready 之後左右隔壁掛上，內容與直接打開那一頁相同", async () => {
@@ -182,7 +183,8 @@ describe("隔壁窗格預讀", () => {
     await h.go("#/m/done");
     await h.step(1000);
     expect(h.count("/api/specs")).toBe(1);
-    expect(h.count("/api/update-log")).toBe(1);
+    // 已完成頁與更新日誌頁各一次，來回換頁不再多
+    expect(h.count("/api/update-log")).toBe(2);
   });
 
   it("隔壁讀取失敗：拖過去看到該頁現有的失敗文字", async () => {

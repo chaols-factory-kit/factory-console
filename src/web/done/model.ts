@@ -80,8 +80,9 @@ export interface DoneView {
 // 表外的邊的次數合計。精簡版（stations 與 edges 是空的）讀 summary。
 function backOf(line: SourceTask["line"]): number {
   if (line === undefined) return 0;
-  const summary = line.stations.length === 0 && line.edges.length === 0 ? line.summary : undefined;
-  return summary?.back ?? line.edges.filter((e) => !e.required).reduce((n, e) => n + e.count, 0);
+  const edges = line.edges ?? [];
+  const summary = line.stations.length === 0 && edges.length === 0 ? line.summary : undefined;
+  return summary?.back ?? edges.filter((e) => !e.required).reduce((n, e) => n + e.count, 0);
 }
 
 function toDoneTask(t: SourceTask, root: number | null, byNumber: ReadonlyMap<number, SourceTask>): DoneTask {
@@ -229,9 +230,14 @@ function emptyBuckets(interval: Interval, max: number): Bucket[] {
   }
 }
 
+// 這一筆自己的標題或編號有沒有命中。沒有搜尋字就是每一筆都命中。
+export function textHit(text: string): (t: DoneTask) => boolean {
+  const q = text.trim().toLowerCase().replace(/^#/, "");
+  return (t) => t.title.toLowerCase().includes(q) || String(t.number).includes(q);
+}
+
 function matcher(tasks: DoneTask[], query: Query): (t: DoneTask) => boolean {
-  const q = query.text.trim().toLowerCase().replace(/^#/, "");
-  const hit = (t: DoneTask): boolean => t.title.toLowerCase().includes(q) || String(t.number).includes(q);
+  const hit = textHit(query.text);
   const byNumber = new Map(tasks.map((t) => [t.number, t]));
   const childHit = new Set(tasks.flatMap((t) => (t.root !== null && hit(t) ? [t.root] : [])));
   // 主任務：自己或任一子任務命中。子任務：自己或它的主任務命中。

@@ -200,7 +200,7 @@ describe("App 接上 useLoad", () => {
       stubOpenLoad([...ready, ...done("relations"), { type: "relations", body: { status: "ok", relations: {} } }]);
       const host = await mount();
       expect(host.querySelector(".loading-screen")).toBeNull();
-      expect(host.textContent).toContain("還沒有任務");
+      expect(host.textContent).toContain("這段時間沒有符合的任務");
     });
 
     it("已完成頁、關係讀失敗：照樣畫已完成頁，上面有提示列，不是讀取畫面", async () => {

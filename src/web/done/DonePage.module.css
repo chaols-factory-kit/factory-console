@@ -1,0 +1,320 @@
+/* 已完成頁。版面照 docs/design/done-page/mock.html，顏色走 Mantine 變數，亮暗自動跟。 */
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+/* 一列條件 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.search {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.bar .field {
+  height: 36px;
+  min-height: 36px;
+}
+.control {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+.control[aria-pressed="true"],
+.count[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--mantine-color-anchor);
+  background: var(--mantine-color-blue-light);
+}
+.ranges {
+  display: flex;
+  margin-left: auto;
+}
+.ranges .range {
+  margin-left: -1px;
+  border-radius: 0;
+}
+.ranges .range:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.ranges .range:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.card {
+  margin-bottom: 20px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 12px;
+}
+
+/* 數字與圖 */
+.chart {
+  padding: 16px 20px 12px;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.lead {
+  margin-bottom: 6px;
+  font-size: 15px;
+  color: var(--mantine-color-dimmed);
+}
+.two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.count {
+  padding: 6px 16px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.count b {
+  font-size: 28px;
+}
+.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 3px;
+}
+.count[data-kind="main"] .key {
+  background: var(--mantine-color-green-filled);
+}
+.count[data-kind="sub"] .key {
+  background: var(--mantine-color-blue-filled);
+}
+.back2 {
+  height: 32px;
+}
+.hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* 清單 */
+.list {
+  overflow: hidden;
+}
+.day {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-default-hover);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+.day:first-child {
+  border-top: 0;
+}
+.row {
+  display: grid;
+  grid-template-columns: 20px 44px 56px minmax(0, 1fr) 40px 84px 76px 84px 72px;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 16px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.row[data-has] {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .row[data-has]:hover {
+    background: var(--mantine-color-default-hover);
+  }
+}
+.row[data-kid] {
+  background: var(--mantine-color-default-hover);
+}
+.row a {
+  color: var(--mantine-color-anchor);
+  text-decoration: none;
+}
+.arrowCell {
+  height: 20px;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.time,
+.cell {
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
+}
+.title {
+  font-weight: 600;
+}
+.row[data-kid] .title {
+  font-weight: 400;
+}
+.row[data-wont] .title {
+  color: var(--mantine-color-dimmed);
+}
+.badge {
+  margin-left: 8px;
+}
+.tag {
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.of {
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+.back {
+  font-size: 14px;
+  color: var(--mantine-color-orange-text);
+}
+.empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--mantine-color-dimmed);
+}
+.pager {
+  display: flex;
+  justify-content: center;
+}
+
+.page h1 {
+  font-size: 26px;
+}
+
+/* 手機版的通用規則 `.m-shell button` 把按鈕改成 flex、高 44px。這裡用兩個 class 蓋回來。 */
+.bar .control,
+.top .back2 {
+  justify-content: center;
+}
+/* flex 會吃掉「主任務 3 筆」中間的空白 */
+.two .count {
+  display: block;
+  text-align: center;
+}
+.arrowCell .arrow {
+  display: grid;
+  min-height: 0;
+}
+.empty .control,
+.pager .control {
+  display: inline-block;
+}
+/* `.m-shell a` 把每個連結撐成 44px 高的區塊 */
+.list .row a {
+  display: inline;
+  min-height: 0;
+}
+
+/* 深色的分組底色。default-hover 在深色太亮 */
+:global([data-mantine-color-scheme="dark"]) .day,
+:global([data-mantine-color-scheme="dark"]) .row[data-kid] {
+  background: var(--mantine-color-dark-6);
+}
+
+@media (min-width: 1240px) {
+  .search {
+    flex: 1 1 200px;
+  }
+}
+
+/* 手機：條件排成幾列，清單一筆分兩行，標題在前。 */
+@media (max-width: 700px) {
+  .search {
+    flex: 1 0 100%;
+  }
+  .bar .field {
+    height: 44px;
+    min-height: 44px;
+  }
+  .select {
+    flex: 1 1 40%;
+  }
+  .control {
+    height: 44px;
+  }
+  .toggle {
+    flex: 1 1 40%;
+  }
+  .ranges {
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-left: 0;
+  }
+  .ranges .range,
+  .ranges .range:first-child,
+  .ranges .range:last-child {
+    margin: 0;
+    padding: 0;
+    border-radius: 8px;
+  }
+  .chart {
+    padding: 14px 12px 10px;
+  }
+  .totals {
+    width: 100%;
+  }
+  .two {
+    flex-wrap: nowrap;
+  }
+  .count {
+    flex: 1;
+    padding: 6px 8px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .back2 {
+    height: 44px;
+  }
+  .row {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding: 12px 12px 12px 36px;
+  }
+  .arrowCell {
+    position: absolute;
+    top: 13px;
+    left: 8px;
+  }
+  .title {
+    flex: 0 0 100%;
+    order: -1;
+    margin-bottom: 2px;
+  }
+  .cell:empty,
+  .back:empty {
+    display: none;
+  }
+}

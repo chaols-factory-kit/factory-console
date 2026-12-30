@@ -122,6 +122,11 @@ describe("toDoneTasks", () => {
     expect(one(s, 3).back).toBe(0);
   });
 
+  it("line 沒有帶邊的，退回算 0，不當掉", () => {
+    const tasks = [task(1, { line: { stations: [] } as unknown as SourceTask["line"] })];
+    expect(one(sourceOf(tasks), 1).back).toBe(0);
+  });
+
   it("prs 只有已合併的", () => {
     const pulls = [
       { number: 7, state: "merged" as const },
