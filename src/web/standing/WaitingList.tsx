@@ -22,6 +22,9 @@ import { AgeBadge } from "../state/AgeBadge.tsx";
 import { subtaskView } from "../../shared/subtask.ts";
 import { OfParent, ofNote, useSubtaskContext } from "../relations/SubtaskContext.tsx";
 import { relationLine } from "./relationLine.ts";
+import { ScaffoldWaitingCard } from "../scaffold/ScaffoldWaitingCard.tsx";
+import { useScaffoldWatch } from "../scaffold/useScaffoldDiff.ts";
+import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 
 // 右欄：等你決定的任務，分三段：親自決定、待開工、自動決定。每段標題帶筆數，0 筆也寫。
 // 段內等級高的在最上面，同級等最久的在前，還沒分級的在已分級之後（同一個 compareWaiting）。
@@ -46,7 +49,11 @@ export function WaitingList({
   const uncounted = (t: Task): boolean => isSentCard(t, held) || isQueueChecking(t);
   const shownCount = visible.filter((t) => !uncounted(t)).length;
   const sub = useSubtaskContext();
-  const card = (t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
+  // 升級停下來的卡片不是任務：放在分段之上，不算進筆數。
+  const scaffold = useScaffoldWatch();
+  useReadyWhen("scaffold-card", scaffold.settled);
+  const upgrade = scaffold.view?.card ?? null;
+  const card =(t: Task, handling: (typeof SECTIONS)[number]["handling"]): ReactNode => {
     const place = t.place!;
     const view = subtaskView(t, sub.index, sub.relations);
     // 外迴圈任務的卡照原稿只有三行：框名、主句、動作句。沒有等級提示、畫面標記與關係。
@@ -107,7 +114,8 @@ export function WaitingList({
     <section aria-label="待決定" className="waiting-col">
       <div className="waiting-scroll">
       <Heading title="待決定任務" sub={`${shownCount} 筆`} help="待決定任務" />
-      {visible.length === 0 ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
+      {upgrade === null ? null : <ScaffoldWaitingCard card={upgrade} />}
+      {visible.length === 0 && upgrade === null ? <Text className="waiting-empty" fz={13} c="dimmed">沒有任務待決定</Text> : null}
       {visible.length === 0 ? null :<HandlingTabs groups={groups} label="待決定" render={card} muted={uncounted} />}
       </div>
     </section>

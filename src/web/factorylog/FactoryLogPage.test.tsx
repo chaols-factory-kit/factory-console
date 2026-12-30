@@ -69,7 +69,7 @@ const change = (n: number, over: Partial<Extract<LedgerEntry, { kind: "change" }
   links: [{ text: `PR #${n}`, href: `https://github.com/o/r/issues/${n}` }],
   ...over,
 });
-const upgrade: LedgerEntry = { kind: "upgrade", id: "upgrade-#1", date: "2026-12-27", stations: "規格站、派工", items: ["第一項", null] };
+const upgrade: LedgerEntry = { kind: "upgrade", id: "upgrade-#1", date: "2026-12-27", stations: "規格站、派工", items: ["第一項", null], count: 2 };
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 
@@ -169,7 +169,26 @@ describe("外迴圈紀錄頁：清單", () => {
     await click(rowOf(host, "腳手架更新 2 項"));
     expect(texts(host, "li")).toEqual(["第一項", "當時沒有記"]);
     expect(host.querySelector("dl")).toBeNull();
-    expect(host.querySelector("a")).toBeNull();
+    // 清單那一框裡沒有連結。框外那一行是升級的入口。
+    expect(host.querySelector("section a")).toBeNull();
+  });
+
+  it("升級的標題用帳本寫的項數；超過 5 項時最後一列寫另有幾項", async () => {
+    stubEntries([{ ...upgrade, items: ["甲", "乙", "丙", "丁", "戊"], count: 8 }]);
+    const host = await mount(<FactoryLogPage />);
+    await click(rowOf(host, "腳手架更新 8 項"));
+    expect(texts(host, "li")).toEqual(["甲", "乙", "丙", "丁", "戊", "另有 3 項，帳本沒有記"]);
+  });
+
+  it.each([
+    ["整格當一項、超過 5 項", ["7 項：甲、乙"], 7, ["7 項：甲、乙", "另有 2 項，帳本沒有記"]],
+    ["整格當一項、不超過 5 項", ["3 項：甲、乙"], 3, ["3 項：甲、乙"]],
+    ["十欄列併出來的超過 5 項，每一項都列了", ["1", "2", "3", "4", "5", "6"], 6, ["1", "2", "3", "4", "5", "6"]],
+  ])("%s", async (_name, items, count, want) => {
+    stubEntries([{ ...upgrade, items, count }]);
+    const host = await mount(<FactoryLogPage />);
+    await click(rowOf(host, `腳手架更新 ${count} 項`));
+    expect(texts(host, "li")).toEqual(want);
   });
 
   it("超過 20 列先畫 20 列，「看更早的」每按一次多 20 列；升級與壞列各算一列", async () => {
@@ -184,7 +203,8 @@ describe("外迴圈紀錄頁：清單", () => {
     await click(buttonOf(host, "看更早的"));
     expect(drawn()).toBe(45);
     expect(buttonOf(host, "看更早的")).toBeUndefined();
-    expect(calls, "展開與「看更早的」不再打 server").toEqual(["/api/factory-log"]);
+    // /api/scaffold-diff 是標題下升級入口打開時的那一次。
+    expect(calls, "展開與「看更早的」不再打 server").toEqual(["/api/scaffold-diff", "/api/factory-log"]);
   });
 
   it("剛好 20 列沒有「看更早的」", async () => {
@@ -234,7 +254,7 @@ describe("外迴圈紀錄頁：清單", () => {
     window.history.replaceState(null, "", `/${search}#/outer-loop-log`);
     const calls = stubEntries([]);
     await mount(<FactoryLogPage />);
-    expect(calls).toEqual([want]);
+    expect(calls).toEqual(["/api/scaffold-diff", want]);
   });
 
   it("讀完才登記 ready", async () => {

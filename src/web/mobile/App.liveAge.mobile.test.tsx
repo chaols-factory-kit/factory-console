@@ -192,7 +192,10 @@ describe("手機頂端即時資料更新時間（App 接線）", () => {
     // 派工暫停有自己的計時器，每 10 秒一次（specs/dispatch-paused），單獨算；其他請求的上限不變。
     const halt = after.filter((u) => u === "/api/dispatch-halt").length;
     expect(halt).toBeLessThanOrEqual(7);
-    expect(after.length - halt).toBeLessThanOrEqual(23);
+    // 待決定的升級卡每 30 秒讀一次（specs/scaffold-diff），一樣單獨算。
+    const scaffold = after.filter((u) => u === "/api/scaffold-diff").length;
+    expect(scaffold).toBeLessThanOrEqual(2);
+    expect(after.length - halt - scaffold).toBeLessThanOrEqual(23);
   });
 });
 

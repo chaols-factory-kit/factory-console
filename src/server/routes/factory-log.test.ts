@@ -123,6 +123,14 @@ describe("預覽的帳本 seed/factory-log.md", () => {
     expect(ledger).toContain(`| ${key} |`);
   });
 
+  it("有升級程式寫的四欄列：一列 2 項、一列超過 5 項，都排在前 20 筆", () => {
+    const listed = text.split("\n").flatMap((line) => /^\| \S+ \| 升級 \| 腳手架 \S+ → (\S+) \| (\d+) 項：/.exec(line) ?? []);
+    expect(listed.length).toBeGreaterThan(0);
+    const first = got.slice(0, 20).filter((e) => e.kind === "upgrade");
+    expect(first.some((e) => e.count === 2 && e.items.length === 2 && e.stations === null)).toBe(true);
+    expect(first.some((e) => e.count > 5 && e.items.length === 5)).toBe(true);
+  });
+
   it("四欄列、十欄列、壞列各至少一列", () => {
     expect(got.some((e) => e.kind === "raw")).toBe(true);
     // 四欄列沒有影響哪一站也沒有原話；十欄列有。

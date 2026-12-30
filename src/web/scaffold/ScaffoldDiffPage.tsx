@@ -13,7 +13,7 @@ import { ChangeDetail } from "./ChangeDetail.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import styles from "./ScaffoldDiffPage.module.css";
 import { useScaffoldDiff, type OpenView } from "./useScaffoldDiff.ts";
-import { releasedText, UNKNOWN_GATES } from "./words.ts";
+import { releasedText, UNKNOWN_GATES, WAIT_CONFIRM } from "./words.ts";
 
 // 「與腳手架差異」。畫面照 docs/design/factory-outer-loop 的 upgrade.png、latest.png、phone-upgrade.png。
 // 各狀態畫什麼照 specs/scaffold-diff/design.md 6.3。腳手架給的字一律當純文字畫。
@@ -145,7 +145,7 @@ function Checks({
 
 // 停下來的原因。派工沒寫字的照狀態寫一句。
 function whyText(view: OpenView): string | null {
-  if (view.state === "waiting-owner") return view.why ?? "這一版要你確認才會升級";
+  if (view.state === "waiting-owner") return view.why ?? WAIT_CONFIRM;
   if (view.state === "stopped") return view.why ?? "升級停下來了";
   return null;
 }

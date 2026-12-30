@@ -9,7 +9,7 @@ import { ProductStations } from "./StationPanels.tsx";
 const SHOWN = 4;
 
 function Row({ entry }: { entry: LedgerEntry }): ReactNode {
-  const title = entry.kind === "raw" ? entry.text : entry.kind === "upgrade" ? `腳手架更新 ${entry.items.length} 項` : (entry.title ?? "當時沒有記");
+  const title = entry.kind === "raw" ? entry.text : entry.kind === "upgrade" ? `腳手架更新 ${entry.count} 項` : (entry.title ?? "當時沒有記");
   const stations = entry.kind === "raw" ? null : entry.stations;
   return (
     <div role="listitem" className={styles.row}>
