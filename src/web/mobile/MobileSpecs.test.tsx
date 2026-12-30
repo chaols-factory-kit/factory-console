@@ -72,7 +72,7 @@ const wait = async (ms: number): Promise<void> => {
 const order = (el: Element): (string | undefined)[] =>
   [...el.children].map((c) => ["ul-head", "ul-t", "ul-ms", "ul-body", "ul-kind", "ul-go"].find((k) => c.classList.contains(k)));
 
-const ok = (list: unknown[]) => new Response(JSON.stringify({ items: list }), { status: 200 });
+const ok = (list: unknown[]) => new Response(JSON.stringify({ items: list, built_at: NOW }), { status: 200 });
 
 describe("手機更新日誌清單", () => {
   it("看規格連 #/m/specs/<規格名>，只讀一次 /api/update-log", async () => {
@@ -102,15 +102,15 @@ describe("手機更新日誌清單", () => {
     expect(row.querySelector(".ul-t")!.textContent).toBe("第一則");
   });
 
-  it("沒有規格的一則有「看任務」連到手機任務頁；沒有頁面標題；有篩選列", async () => {
+  it("沒有規格的一則有「看任務」連到手機任務頁；沒有看得到的頁面標題；有篩選列", async () => {
     stub(() => ok([mk(3, "沒規格的", { spec: null })]));
     window.location.hash = "#/m/specs";
     const host = await mount(<MobileSpecs />);
     const go = host.querySelector(".ul-head a.ul-go")!;
     expect(go.textContent).toBe("看任務");
     expect(go.getAttribute("href")).toBe("#/m/task/3");
-    expect(host.querySelector("h1")).toBeNull();
-    expect(host.querySelector(".ul-bar")).not.toBeNull();
+    expect(host.querySelector("h1")!.className).toContain("VisuallyHidden");
+    expect(host.querySelector('input[type="search"]')).not.toBeNull();
     expect(host.querySelector(".update-log")!.classList.contains("ul-m")).toBe(true);
   });
 

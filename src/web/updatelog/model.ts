@@ -166,47 +166,6 @@ export function dayIn(iso: string, tz?: string): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-// 這一天所在那一週的週一。day 是 YYYY-MM-DD。
-export function weekStart(day: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!m) return "";
-  const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
-  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
-}
-
-export interface Week {
-  // 週一的日期
-  start: string;
-  items: UpdateLogItem[];
-}
-
-// 依時區分週，一週一頁，新的在前。沒有則的週不產生。輸入已依上線時間由新到舊。
-export function weeksOf(items: UpdateLogItem[], tz?: string): Week[] {
-  const weeks: Week[] = [];
-  for (const item of items) {
-    const start = weekStart(dayIn(item.shipped_at, tz));
-    if (start === "") continue;
-    let w = weeks.find((x) => x.start === start);
-    if (w === undefined) {
-      w = { start, items: [] };
-      weeks.push(w);
-    }
-    w.items.push(item);
-  }
-  return weeks.sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
-}
-
-// 「12/14 – 12/20」。start 是週一。
-export function weekLabel(start: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start);
-  if (!m) return "日期不明";
-  const a = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  const b = new Date(a);
-  b.setUTCDate(b.getUTCDate() + 6);
-  return `${a.getUTCMonth() + 1}/${a.getUTCDate()} – ${b.getUTCMonth() + 1}/${b.getUTCDate()}`;
-}
-
 export interface DeskDay {
   day: string;
   // 直接列出來的則

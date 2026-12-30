@@ -356,6 +356,8 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const doneNow = toMinute(clockNow || (poll.lastOk ?? ready?.info.now ?? ""));
   // 「外迴圈」不接整座工廠的重讀，「已經多久」從打開時 server 給的現在往下走。
   const outerNow = useClock(ready?.info.now ?? null, rawRoute.page === "outer-loop" || rawRoute.page === "m-outer-loop", speed);
+  // 更新日誌的時段跟著時間走。只到分鐘，一分鐘換一次，不重讀資料。
+  const logNow = toMinute(useClock(ready?.info.now ?? null, rawRoute.page === "update-log" || rawRoute.page === "m-specs", speed, 60_000));
   // 頂端「多久前更新」那一格：跟著接重讀的頁畫（電腦版產線、任務頁、用量；手機六頁，任務頁有在佇列的也算），展示版不畫。
   const liveShow = polling && !SHOWCASE;
   // 第一次重讀回來之前 clockNow 是空的：「合併中」的分鐘數用打開時 server 給的現在。
@@ -569,7 +571,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
             </>
           );
         case "specs":
-          return <MobileSpecs />;
+          return <MobileSpecs now={logNow} />;
         case "more":
           return (
             <>
@@ -828,7 +830,7 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
       ) : route.page === "outer-loop" ? (
         <OuterLoopPage repo={state.info.repo} now={outerNow || state.info.now} />
       ) : (
-        <UpdateLog />
+        <UpdateLog now={logNow} />
       )}
     </Shell>
   );
