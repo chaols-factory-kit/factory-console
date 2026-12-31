@@ -7,7 +7,8 @@ import classes from "./lists.module.css";
 export interface FilterMenu {
   key: string;
   name: string;
-  options: { key: string; label: string; count: number }[];
+  // count 是 null：筆數還不知道，不寫
+  options: { key: string; label: string; count: number | null }[];
   selected: string[];
 }
 
@@ -63,7 +64,7 @@ export function FilterBar({ menus, active, onToggle, onClear, onClearAll }: Prop
                     label={
                       <>
                         <span>{o.label}</span>
-                        <i className={classes.count}>{o.count}</i>
+                        {o.count === null ? null : <i className={classes.count}>{o.count}</i>}
                       </>
                     }
                     checked={menu.selected.includes(o.key)}
