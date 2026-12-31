@@ -32,9 +32,9 @@ afterEach(() => {
 });
 
 let last: Toc;
-function Probe({ html, k }: { html: string; k: string }): ReactNode {
+function Probe({ html, k, articlesOnly }: { html: string; k: string; articlesOnly?: boolean }): ReactNode {
   const ref = useRef<HTMLDivElement | null>(null);
-  last = useReadingToc(ref, k);
+  last = useReadingToc(ref, k, articlesOnly === undefined ? undefined : { articlesOnly });
   return <div ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -98,6 +98,69 @@ describe("useReadingToc", () => {
     await act(async () => last.jump(target));
     expect(calls).toEqual([target]);
     expect(last.activeId).toBe(target);
+  });
+});
+
+const texts = (): string[] => last.items.map((i) => i.text);
+
+// 一篇文章 + 文章外面的介面標題 + 註腳區自動產生的標題 + 收合的段落。
+const MIXED =
+  "<h2>PR #12</h2>" +
+  '<div data-article-root=""><h2>甲</h2><h3>乙</h3>' +
+  "<details><summary>驗證紀錄</summary><h3>藏</h3></details>" +
+  '<section data-footnotes=""><h2>Footnotes</h2></section></div>' +
+  "<h3>先後順序</h3>";
+
+describe("useReadingToc 只列文章", () => {
+  it("文章外面的、註腳區的、收合裡面的標題不列", async () => {
+    await mount(<Probe k="a" html={MIXED} articlesOnly />);
+    expect(texts()).toEqual(["甲", "乙"]);
+  });
+
+  it("打開收合的段落之後列出", async () => {
+    await mount(<Probe k="a" html={MIXED} articlesOnly />);
+    await act(async () => {
+      document.querySelector("details")!.setAttribute("open", "");
+    });
+    await flush();
+    expect(texts()).toEqual(["甲", "乙", "藏"]);
+  });
+
+  it("不開選項時介面標題與註腳標題照舊列", async () => {
+    await mount(<Probe k="a" html={MIXED} />);
+    expect(texts()).toEqual(["PR #12", "甲", "乙", "Footnotes", "先後順序"]);
+  });
+
+  it("選項換了就重算", async () => {
+    const root = await mount(<Probe k="a" html={MIXED} articlesOnly={false} />);
+    expect(texts()).toContain("PR #12");
+    await act(async () => root.render(<Probe k="a" html={MIXED} articlesOnly />));
+    expect(texts()).toEqual(["甲", "乙"]);
+  });
+});
+
+describe("useReadingToc 同名的標題", () => {
+  const TWO =
+    '<div data-article-root=""><h3 id="未驗證項目">未驗證項目</h3></div>' +
+    '<div data-article-root=""><h3 id="未驗證項目">未驗證項目</h3></div>';
+
+  it.each([true, false])("照畫面順序兩項、id 不同，點第二項捲到第二個（articlesOnly %s）", async (articlesOnly) => {
+    await mount(<Probe k="a" html={TWO} articlesOnly={articlesOnly} />);
+    expect(texts()).toEqual(["未驗證項目", "未驗證項目"]);
+    expect(last.items[0]!.id).toBe("未驗證項目");
+    expect(last.items[1]!.id).not.toBe("未驗證項目");
+    const hit: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      hit.push(this);
+    };
+    await act(async () => last.jump(last.items[1]!.id));
+    expect(hit).toEqual([document.querySelectorAll("h3")[1]]);
+  });
+
+  it("前面有一個沒列出來的同 id 標題，列出來的那一個照樣跳得到", async () => {
+    await mount(<Probe k="a" html={`<h3 id="甲">甲</h3><div data-article-root=""><h3 id="甲">甲</h3></div>`} articlesOnly />);
+    expect(texts()).toEqual(["甲"]);
+    expect(document.getElementById(last.items[0]!.id)).toBe(document.querySelectorAll("h3")[1]);
   });
 });
 

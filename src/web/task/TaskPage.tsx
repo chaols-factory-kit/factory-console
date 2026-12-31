@@ -363,7 +363,8 @@ function TaskPageBody({
   const writingHere = docsListed && specStationActive(task) && selected === writingStep(specFeature, task);
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
-  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}:${at === undefined ? "" : "at"}`);
+  // 驗證站的證據上下有介面的字（PR 那一行、停下來的說明），目錄只列文章的。
+  const toc = useReadingToc(scopeRef, `${selected}:${run ?? ""}:${history ? "history" : ""}:${at === undefined ? "" : "at"}`, { articlesOnly: selected === "verify" });
 
   // 歷史頁的「回到」：記最後一個不是歷史頁也不是執行紀錄的站。重整後沒有記，回到跟隨的現在那一站。
   const backRef = useRef<{ href: string; label: string } | null>(null);

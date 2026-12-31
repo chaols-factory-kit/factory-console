@@ -43,3 +43,39 @@ describe("目錄按鈕在右上角", () => {
     expect(rule(".reading-toc-float + *")).toMatch(/padding-right:\s*44px/);
   });
 });
+
+// 「@media (max-width: 768px) {」到對應的右大括號之間。可能有好幾段。
+function narrowBlocks(source: string): string {
+  const head = "@media (max-width: 768px) {";
+  let out = "";
+  for (let at = source.indexOf(head); at >= 0; at = source.indexOf(head, at + 1)) {
+    let depth = 1;
+    let i = at + head.length;
+    for (; i < source.length && depth > 0; i++) depth += source[i] === "{" ? 1 : source[i] === "}" ? -1 : 0;
+    out += source.slice(at + head.length, i - 1);
+  }
+  return out;
+}
+
+describe("窄螢幕開著的選單不被底部的列蓋住", () => {
+  const mobile = readFileSync(resolve(import.meta.dirname, "../mobile/mobile.css"), "utf8");
+  const zOf = (selector: string): number => {
+    const start = mobile.indexOf(`\n${selector} {`);
+    if (start < 0) throw new Error(`找不到 ${selector}`);
+    return Number(/z-index:\s*(\d+)/.exec(mobile.slice(start, mobile.indexOf("}", start)))![1]);
+  };
+  const openRule = /\.reading-toc-float\[data-open="true"\] \{([^}]*)\}/.exec(narrowBlocks(css));
+
+  it("768px 以下、選單開著時層級是 40", () => {
+    expect(openRule?.[1]).toMatch(/z-index:\s*40;/);
+  });
+
+  it.each([".m-tabs", ".m-shell .answer-bar", ".m-shell .spec-bar", ".m-shell .m-wontdo-bar", ".m-shell .next-bar:not([data-flow])", ".m-float"])("高過 %s", (selector) => {
+    expect(Number(/z-index:\s*(\d+)/.exec(openRule?.[1] ?? "")?.[1])).toBeGreaterThan(zOf(selector));
+  });
+
+  it("選單沒開時仍是原本的值", () => {
+    expect(z(".reading-toc-float")).toBe(8);
+    expect(narrowBlocks(css)).not.toMatch(/\.reading-toc-float \{/);
+  });
+});

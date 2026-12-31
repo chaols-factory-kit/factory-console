@@ -2540,6 +2540,10 @@ html {
     border-radius: 12px 12px 0 0;
     animation: reading-toc-up 0.2s ease-out;
   }
+  /* 選單出不了按鈕外框那一層：開著的時候墊高，才不會被手機的分頁列、底部的按鈕列與浮鈕蓋住。 */
+  .reading-toc-float[data-open="true"] {
+    z-index: 40;
+  }
 }
 @keyframes reading-toc-up {
   from {

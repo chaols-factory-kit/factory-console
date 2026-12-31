@@ -115,7 +115,8 @@ export interface StepContentProps {
 // 被選著那一站的內容。在 stepper 之下，不在 stepper 裡。
 export function StepContent({ task, tasks, states, relation, relations, repo, specs, selected, now, unlisted = false }: StepContentProps): ReactNode {
   const scopeRef = useRef<HTMLDivElement | null>(null);
-  const toc = useReadingToc(scopeRef, selected);
+  // 驗證站的目錄只列文章的標題：停下來的說明是介面的字。
+  const toc = useReadingToc(scopeRef, selected, { articlesOnly: selected === "verify" });
   const paused = useContext(TaskHaltContext) !== null;
   // 讀取結果存在 ref：換站再換回來不重讀。
   const queueCache = useRef<Held | null>(null);
