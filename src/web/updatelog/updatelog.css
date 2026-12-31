@@ -35,6 +35,10 @@
   --ul-improved: #74c0fc;
   --ul-fixed: #adb5bd;
 }
+/* 更新日誌的標題照舊粗（#3431）。全站預設是一般粗細，這裡改回來。 */
+:where(.update-log) :is(h1, h2, h3, h4, th) {
+  font-weight: bold;
+}
 .update-log [hidden] {
   display: none !important;
 }

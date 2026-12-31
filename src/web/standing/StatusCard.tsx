@@ -223,7 +223,7 @@ export function StatusCard({ card, lessSpecs = false }: { card: Card; lessSpecs?
       <div className="status-top">
         <div className={card.machines === undefined ? undefined : styles.text}>
           <div className="status-head">
-            <Text fz="xs" fw={500} c="dimmed">
+            <Text fz="xs" fw={400} c="dimmed">
               {card.label}
             </Text>
             {card.key === "waiting" && lessSpecs ? <span className="count-warn">可能少算</span> : null}
