@@ -8,6 +8,7 @@ import { parseUpgradeFile } from "../server/local/scaffold-upgrade.ts";
 import { buildScaffoldView } from "../server/scaffold/view.ts";
 import type { SeedScaffold, SeedScaffoldName } from "../server/source/seed-scaffold.ts";
 import { LoadingScreen } from "./load/LoadingScreen.tsx";
+import { Tip } from "./load/Tip.tsx";
 import { initialLoad, type LoadState } from "./load/useLoad.ts";
 import { Providers } from "./Providers.tsx";
 import { ScaffoldDiffPage } from "./scaffold/ScaffoldDiffPage.tsx";
@@ -176,6 +177,20 @@ describe("渲染出來的失敗標題帶粗體", () => {
     vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
     const host = await mount(createElement(ScaffoldDiffPage));
     expect(heading(host, "讀取中").classList.contains(scaffold["alert"]!)).toBe(false);
+  });
+
+  it("名詞提示的名詞本身細：沒有另外包在 b 或 strong 裡", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ status: "ok", missing: [], entries: [{ term: "站", definition: "一道工序", source: "CONTEXT.md" }] })),
+    );
+    const host = await mount(createElement("div", { className: "loading-screen" }, createElement(Tip)));
+    // 直接裝著名詞文字的那個元素，不是外面任何一層。
+    const holder = [...host.querySelectorAll<HTMLElement>(".tip *")].find((el) =>
+      [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent === "站"),
+    );
+    expect(holder?.closest("b, strong")).toBeNull();
+    expect(holder?.matches(".loading-screen .tip .w")).toBe(true);
   });
 
   const failed: LoadState = { ...initialLoad(0), failed: true };

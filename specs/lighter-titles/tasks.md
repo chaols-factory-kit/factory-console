@@ -94,6 +94,7 @@
   - _Depends: 1_
 - [x] 4.1 抽屜、通知、設定、選單改細
   - _偏離原計畫：`.m-sheet-head` 改 400 之後，裡面的「關閉」鈕（`font: inherit`）會跟著變細；改成在 `.m-sheet-close` 寫 700。通知的小標題 `b` 在樣式裡改，元件不動_
+  - _偏離原計畫：規格寫 `.settings-presets` 改 400；樣式改了，但模式鈕上的字由 Mantine 的 `label` 自己給 600，畫面上照舊粗。它們是按鈕（需求 1.4 按鈕照舊粗），退回的一輪又寫明只改名詞提示，所以沒有往裡面改_
   - `TaskLinkDrawer.module.css` 的 `.title` 改 400；`.closed` 不動
   - `styles.css`：`.sd-name`、`.bell-day`、`.settings-title`、`.settings-presets`、`.repo-popover-repo`、`.usage-title`、`.container-name`、`.loading-screen .tip .w` 改 400
   - `mobile.css`：`.m-avatar-repo`、`.m-sheet-head`、`.m-usage-title` 改 400
