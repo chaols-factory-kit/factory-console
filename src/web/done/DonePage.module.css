@@ -81,6 +81,17 @@
   color: var(--mantine-color-dimmed);
 }
 
+/* 讀取中的圖：上下的位置跟 DoneChart.module.css 的 .root 加圖高一樣。flex：占位塊是行內的，不這樣會照基線往下掉。 */
+.skelPlot {
+  display: flex;
+  height: 132px;
+  margin-top: 12px;
+}
+/* 筆數的占位塊：行內的空方塊照基線放會比「主任務」「筆」高出一截 */
+.count b :global(.skel) {
+  vertical-align: middle;
+}
+
 /* 清單 */
 .list {
   overflow: hidden;
@@ -311,5 +322,11 @@
   .cell:empty,
   .back:empty {
     display: none;
+  }
+  /* 讀取中的那幾筆：標題那一格跟讀完的連結一樣高 */
+  .skelRow .title {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

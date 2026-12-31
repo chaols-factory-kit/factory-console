@@ -6,13 +6,15 @@ import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
 import { SearchBox } from "../lists/SearchBox.tsx";
 import { presetPhrase, type TimeSelection } from "../lists/time.ts";
 import { RangeText, TimeBar } from "../lists/TimeBar.tsx";
+import { useLate } from "../lists/useLate.ts";
 import { WeekPager } from "../lists/WeekPager.tsx";
-import { weekPages } from "../lists/weeks.ts";
+import { isLong, weekPages } from "../lists/weeks.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { useUpdateLogFeed, type Feed } from "../updatelog/useUpdateLogFeed.ts";
 import { DoneChart } from "./DoneChart.tsx";
 import { DoneList, KIND_TEXT } from "./DoneList.tsx";
+import { DoneSkeleton } from "./DoneSkeleton.tsx";
 import { buildView, hasResult, textHit, toDoneTasks, type DoneTask, type Query, type Result } from "./model.ts";
 import classes from "./DonePage.module.css";
 
@@ -116,6 +118,9 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
   const logged = useMemo(() => new Map((feed.items ?? []).map((i) => [i.issue, i.title])), [feed.items]);
   const hit = useMemo(() => (query.text.trim() === "" ? null : textHit(query.text)), [query.text]);
 
+  const loading = source.status === "loading";
+  const late = useLate(loading);
+
   const mode = source.status === "degraded" ? "main" : query.mode;
   // 下拉的數量：目前看的那一種全部已關的任務，不看時段與條件。
   const pool = useMemo(
@@ -125,7 +130,8 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
   const menu = (key: MenuKey, name: string, options: [string, string][], has: (t: DoneTask, option: string) => boolean): FilterMenu => ({
     key,
     name,
-    options: options.map(([value, label]) => ({ key: value, label, count: pool.filter((t) => has(t, value)).length })),
+    // 讀取中不寫數量
+    options: options.map(([value, label]) => ({ key: value, label, count: loading ? null : pool.filter((t) => has(t, value)).length })),
     selected: query[key],
   });
   const menus = [
@@ -141,6 +147,17 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
 
   const { preset, custom, zoom } = query.time;
   const unit = mode === "sub" ? "筆子任務" : "筆";
+  // 「全部」的起點要讀完才知道
+  const unknownFrom = loading && preset === "all" && custom === null && zoom === null;
+  // 圖卡第一行「完成」前面那一段
+  const phrase =
+    zoom === null && custom === null ? (
+      presetPhrase(preset)
+    ) : (
+      <>
+        <RangeText interval={view.interval} />{" "}
+      </>
+    );
 
   return (
     <section className={classes.page}>
@@ -159,12 +176,20 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
         selection={query.time}
         interval={view.interval}
         now={nowMs}
+        unknownFrom={unknownFrom ? (late ? true : "blank") : undefined}
         onPreset={(next) => changeTime({ preset: next, custom: null, zoom: null })}
         onCustom={(span) => changeTime({ custom: span, zoom: null })}
       />
 
       {source.status === "loading" ? (
-        <p role="status">讀取中</p>
+        <DoneSkeleton
+          late={late}
+          lead={phrase}
+          mode={mode}
+          onMode={(next) => change({ mode: next })}
+          pager={unknownFrom || isLong(view.interval)}
+          narrow={narrow}
+        />
       ) : (
         <>
           <section className={`${classes.card} ${classes.chart}`} aria-label="結束的任務">
@@ -176,14 +201,7 @@ function Body({ tasks, relations, settled, now, repo, feed }: Props & { feed: Fe
             <div className={classes.top}>
               <div className={classes.totals}>
                 <div className={classes.lead} data-part="lead" aria-live="polite">
-                  {zoom === null && custom === null ? (
-                    presetPhrase(preset)
-                  ) : (
-                    <>
-                      <RangeText interval={view.interval} />{" "}
-                    </>
-                  )}
-                  完成
+                  {phrase}完成
                 </div>
                 {source.status === "degraded" ? (
                   <div className={classes.two}>
