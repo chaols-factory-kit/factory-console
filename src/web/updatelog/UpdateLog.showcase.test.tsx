@@ -75,8 +75,7 @@ describe("展示版的更新日誌", () => {
     expect([...host.querySelectorAll("button")].some((b) => (b.textContent ?? "").startsWith("證據"))).toBe(false);
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     const menus = host.querySelectorAll("button[aria-haspopup]");
-    expect(menus).toHaveLength(1);
-    expect(menus[0]!.textContent).toBe("類型");
+    expect([...menus].map((m) => m.textContent)).toEqual(["類型", "等級"]);
   });
 
   it("有同一張等級圖", async () => {
@@ -106,6 +105,13 @@ describe("展示版的更新日誌", () => {
     window.history.replaceState(null, "", "#/update-log?ev=image");
     const host = await mountHost(<UpdateLog />);
     expect(host.querySelectorAll(".ul-row")).toHaveLength(1);
+  });
+
+  it("網址帶等級篩選照樣套用", async () => {
+    stubApi();
+    window.history.replaceState(null, "", "#/update-log?sev=major");
+    const host = await mountHost(<UpdateLog />);
+    expect(host.querySelectorAll(".ul-row")).toHaveLength(0);
   });
 
   it("已上線的規格頁沒有縮圖", async () => {
