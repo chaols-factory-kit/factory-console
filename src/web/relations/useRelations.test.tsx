@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Relations, RelationsResponse } from "../../shared/model.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import {
+  loadRelations,
   mergeRelations,
   relationOf,
   relationsUrl,
@@ -47,6 +48,37 @@ describe("relationsUrl：預覽情境", () => {
   it("relations-no-credential：每次重讀都帶，可與其他值並存", () => {
     expect(relationsUrl("?seed-fail=relations-no-credential")).toBe("/api/relations?seed-fail=relations-no-credential");
     expect(relationsUrl("?seed-fail=specs,relations-no-credential")).toBe("/api/relations?seed-fail=relations-no-credential");
+  });
+});
+
+describe("補讀的網址：預覽情境", () => {
+  async function urlFor(search: string, numbers: number[] = [5, 6], fresh = false): Promise<string> {
+    vi.stubGlobal("location", { search });
+    const urls: string[] = [];
+    const doFetch = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ status: "ok", relations: {} }));
+    }) as unknown as typeof fetch;
+    await loadRelations(doFetch, numbers, fresh);
+    return urls[0] ?? "";
+  }
+
+  it("沒帶參數：網址不變", async () => {
+    expect(await urlFor("")).toBe("/api/relations?numbers=5,6");
+    expect(await urlFor("", [5], true)).toBe("/api/relations?numbers=5&fresh=1");
+  });
+  it("seed-closed-relations 只帶 fail", async () => {
+    expect(await urlFor("?seed-closed-relations=fail")).toBe("/api/relations?numbers=5,6&seed-closed-relations=fail");
+    expect(await urlFor("?seed-closed-relations=missing")).toBe("/api/relations?numbers=5,6");
+    expect(await urlFor("?seed-closed-relations=yes")).toBe("/api/relations?numbers=5,6");
+  });
+  it("seed-relations-slow 只帶整數，接在 fresh 後面", async () => {
+    expect(await urlFor("?seed-relations-slow=5000", [5], true)).toBe("/api/relations?numbers=5&fresh=1&seed-relations-slow=5000");
+    expect(await urlFor("?seed-relations-slow=abc")).toBe("/api/relations?numbers=5,6");
+    expect(await urlFor("?seed-relations-slow=1%261")).toBe("/api/relations?numbers=5,6");
+  });
+  it("seed-fail=relations 不帶到補讀", async () => {
+    expect(await urlFor("?seed-fail=relations")).toBe("/api/relations?numbers=5,6");
   });
 });
 

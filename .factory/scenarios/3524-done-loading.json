@@ -1,0 +1,6 @@
+{
+  "name": "已完成頁：讀取中與讀不到",
+  "tasks": "all",
+  "how": "seed 模式。電腦開 #/done，手機寬 390 開 #/m/done。占位塊：/?seed-closed-relations=missing&seed-relations-slow=5000#/done。快到不出現占位塊：只帶 /?seed-closed-relations=missing#/done。讀不到：/?seed-closed-relations=fail#/done。不重讀：只帶 /?seed-relations-slow=5000#/done，進頁直接是內容。手機把 #/done 換成 #/m/done。占位塊出現時頁面還沒就緒，不要等就緒標記",
+  "from": "specs/list-loading/"
+}

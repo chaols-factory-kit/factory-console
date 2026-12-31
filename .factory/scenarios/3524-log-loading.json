@@ -1,0 +1,6 @@
+{
+  "name": "更新日誌：讀取中與讀不到",
+  "tasks": "all",
+  "how": "seed 模式。電腦開 #/update-log，手機寬 390 開 #/m/specs。占位塊：/?seed-update-log-slow=8000#/update-log。快到不出現占位塊：不帶參數。讀不到：/?seed-update-log-slow=3000&seed-update-log=fail#/update-log。手機把 #/update-log 換成 #/m/specs。占位塊出現時頁面還沒就緒，不要等就緒標記",
+  "from": "specs/list-loading/"
+}

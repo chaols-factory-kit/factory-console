@@ -18,14 +18,17 @@ export interface Feed {
 }
 
 // 預覽情境開關：網址的 seed-update-log 只放行這些值，其餘丟掉。沒帶時網址不變。
-export const SEED_UPDATE_LOG_VALUES = ["refreshing"] as const;
+export const SEED_UPDATE_LOG_VALUES = ["refreshing", "fail"] as const;
 
 export function updateLogUrl(search: string): string {
-  const raw = new URLSearchParams(search).get("seed-update-log");
-  if (raw !== null && (SEED_UPDATE_LOG_VALUES as readonly string[]).includes(raw)) {
-    return `/api/update-log?seed-update-log=${raw}`;
-  }
-  return "/api/update-log";
+  const params = new URLSearchParams(search);
+  const parts: string[] = [];
+  const raw = params.get("seed-update-log");
+  if (raw !== null && (SEED_UPDATE_LOG_VALUES as readonly string[]).includes(raw)) parts.push(`seed-update-log=${raw}`);
+  // seed-update-log-slow 只放行整數，上限由 server 收。
+  const slow = params.get("seed-update-log-slow");
+  if (slow !== null && /^\d+$/.test(slow)) parts.push(`seed-update-log-slow=${slow}`);
+  return parts.length === 0 ? "/api/update-log" : `/api/update-log?${parts.join("&")}`;
 }
 
 async function readOnce(): Promise<UpdateLogResponse> {
