@@ -221,6 +221,12 @@ describe("抽屜外殼", () => {
     expect(btn("關閉")).toBeDefined();
   });
 
+  it("抽屜標題是一般粗細", () => {
+    const css = readFileSync(resolve(__dirname, "TaskLinkDrawer.module.css"), "utf8");
+    const rule = /\.title\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/font-weight:\s*400/);
+  });
+
   it("在抽屜裡開第二筆後上一筆可按，按了回第一筆", async () => {
     const host = await mount();
     await click(link(host, 2));

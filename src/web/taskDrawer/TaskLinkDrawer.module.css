@@ -72,7 +72,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 600;
+  font-weight: 400;
 }
 /* 任務頁裡窄寬度時 fixed 的「資訊」鈕與右欄：抽屜自己有 transform，它們本來以整個抽屜為基準，會蓋住標頭。
    這一層 contain: layout，讓它們以標頭底下這一塊為基準。 */
