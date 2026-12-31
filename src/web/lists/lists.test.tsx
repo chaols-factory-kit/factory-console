@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { FilterBar, type FilterMenu } from "./FilterBar.tsx";
+import { PagerSkel } from "./PagerSkel.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { TimeBar } from "./TimeBar.tsx";
 import { intervalOf, type TimeSelection } from "./time.ts";
@@ -160,6 +161,17 @@ describe("FilterBar", () => {
     expect(onClearAll).not.toHaveBeenCalled();
   });
 
+  it("筆數是 null：選項照列、照樣能勾，不寫數量", async () => {
+    const menus: FilterMenu[] = [{ ...MENUS[0]!, options: MENUS[0]!.options.map((o) => ({ ...o, count: null })) }];
+    const { trigger, pops, onToggle } = await filterBar({ menus });
+    await click(trigger("類型"));
+    const labels = [...pops()[0]!.querySelectorAll("label")];
+    expect(labels.map((l) => l.textContent)).toEqual(["功能", "修錯", "文案"]);
+    expect(pops()[0]!.querySelectorAll("i")).toHaveLength(0);
+    await click(labels[1]!);
+    expect(onToggle.mock.calls).toEqual([["kind", "bug"]]);
+  });
+
   it("沒有勾也沒有字，沒有「清除全部」", async () => {
     const { host } = await filterBar();
     expect(buttons(host).map((b) => b.textContent)).not.toContain("清除全部");
@@ -207,10 +219,12 @@ describe("WeekPager", () => {
 const select = (o: Partial<TimeSelection> = {}): TimeSelection => ({ preset: "24h", custom: null, zoom: null, ...o });
 const YESTERDAY = { from: at("2026-03-17T00:00:00Z"), to: at("2026-03-18T00:00:00Z") };
 
-async function timeBar(selection: TimeSelection = select()) {
+async function timeBar(selection: TimeSelection = select(), unknownFrom?: boolean) {
   const onPreset = vi.fn();
   const onCustom = vi.fn();
-  const host = await mount(<TimeBar selection={selection} interval={intervalOf(selection, NOW, null)} now={NOW} onPreset={onPreset} onCustom={onCustom} />);
+  const host = await mount(
+    <TimeBar selection={selection} interval={intervalOf(selection, NOW, null)} now={NOW} unknownFrom={unknownFrom} onPreset={onPreset} onCustom={onCustom} />,
+  );
   const range = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
   const panel = (): HTMLElement | null => host.querySelector<HTMLElement>('[role="group"][aria-label="自訂時段"]');
   const fields = (): HTMLInputElement[] => [...panel()!.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]')];
@@ -349,6 +363,58 @@ describe("TimeBar 的自訂", () => {
   });
 });
 
+describe("TimeBar 的起點還不知道", () => {
+  const all = select({ preset: "all" });
+
+  it("起訖鈕的起點是占位塊，箭頭與「現在」照寫，讀屏器唸「讀取中」", async () => {
+    const { range } = await timeBar(all, true);
+    const skel = range().querySelector<HTMLElement>(".skel")!;
+    expect(skel.style.width).toBe("70px");
+    expect(skel.style.height).toBe("1em");
+    expect(range().textContent!.trim()).toBe("現在");
+    expect(skel.compareDocumentPosition(range().querySelector('[role="img"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(range().getAttribute("aria-label")).toBe("自訂時段，現在是 讀取中 到 現在");
+  });
+
+  it("打開自訂：開始欄是空的，廠主填了才能套用", async () => {
+    const { range, fields, toNow, apply, error, onCustom } = await timeBar(all, true);
+    await click(range());
+    expect(fields().map((f) => f.value)).toEqual(["", "2026-03-18T12:34"]);
+    expect(toNow().checked).toBe(true);
+    expect(apply().disabled).toBe(true);
+    expect(error()).toBe("日期時間沒填完");
+    await type(fields()[0]!, "2026-03-18T09:00");
+    expect(apply().disabled).toBe(false);
+    await click(apply());
+    expect(onCustom.mock.calls).toEqual([[{ from: at("2026-03-18T09:00:00Z"), to: null }]]);
+  });
+
+  it("快速填入照樣填得出開始", async () => {
+    const { range, panel, fields } = await timeBar(all, true);
+    await click(range());
+    await click(button(panel()!, "今天"));
+    expect(fields()[0]!.value).toBe("2026-03-18T00:00");
+  });
+
+  it("沒帶就跟現在一樣，沒有占位塊", async () => {
+    const { range } = await timeBar(all);
+    expect(range().querySelector(".skel")).toBeNull();
+    expect(range().getAttribute("aria-label")).not.toContain("讀取中");
+  });
+});
+
+describe("PagerSkel", () => {
+  it("換頁外框裡一整塊占位塊，沒有按鈕也沒有字", async () => {
+    const host = await mount(<PagerSkel />);
+    const skels = host.querySelectorAll<HTMLElement>(".skel");
+    expect(skels).toHaveLength(1);
+    expect(skels[0]!.style.width).toBe("100%");
+    expect(skels[0]!.style.height).toBe("100%");
+    expect(buttons(host)).toHaveLength(0);
+    expect(host.textContent).toBe("");
+  });
+});
+
 // 樣式：讀檔案比對。jsdom 不套 @media，所以直接翻規則。
 const read = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
 const sheetOf = (css: string): CSSStyleSheet => {
@@ -406,6 +472,19 @@ describe("lists.module.css", () => {
     expect(declared(".when .panel", "position", false)).toBe("absolute");
     expect(declared(".when .panel", "position", true)).toBe("static");
     expect(declared(".when .panel", "width", true)).toBe("100%");
+  });
+
+  it("換頁的占位塊：電腦 408×36，手機占滿寬、高 44", () => {
+    expect(declared(".pager .block", "width", false)).toBe("408px");
+    expect(declared(".pager .block", "height", false)).toBe("36px");
+    expect(declared(".pager .block", "display", false)).toBe("flex");
+    expect(declared(".pager .block", "width", true)).toBe("100%");
+    expect(declared(".pager .block", "height", true)).toBe("44px");
+  });
+
+  it("先留白：位置留著，畫面沒有東西", () => {
+    expect(declared(".blank", "visibility", false)).toBe("hidden");
+    expect(declared(".blank", "display", false)).toBe("");
   });
 
   it("手機：換頁三樣在同一列", () => {

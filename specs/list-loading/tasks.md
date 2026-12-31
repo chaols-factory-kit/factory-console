@@ -17,9 +17,9 @@
   - _Requirements: 2.5, 5.2, 5.6_
   - _Boundary: PreviewStates_
 
-- [ ] 2. SharedLists
+- [x] 2. SharedLists
   - _Depends: none_
-- [ ] 2.1 共用的條件列與占位零件
+- [x] 2.1 共用的條件列與占位零件
   - `useLate`、`FilterBar` 的數量可以是 `null`、`TimeBar` 的 `unknownFrom`、`PagerSkel`、先留白的 class，照 `design.md` 6.2
   - 可觀察完成狀態：測試看得到——`useLate` 在 299 毫秒回假、300 回真，變假馬上回假；`count` 是 `null` 的下拉列出選項而沒有數字；`unknownFrom` 時起訖鈕的起點是占位塊、自訂的開始欄是空的；現有兩頁的測試照舊通過
   - _Requirements: 1.3, 1.14, 2.1, 2.2, 2.3_
