@@ -28,6 +28,8 @@ beforeAll(() => {
 beforeEach(() => {
   window.history.replaceState(null, "", "#/update-log");
   resetViewState();
+  // 打開是「7 天」。這一支驗的是等級圖，資料跨兩週，先把時段擺在「全部」。
+  viewState.time = { preset: "all", custom: null, zoom: null };
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 
