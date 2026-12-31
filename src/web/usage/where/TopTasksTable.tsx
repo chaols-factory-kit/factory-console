@@ -16,7 +16,7 @@ export function TopTasksTable({
 }): ReactNode {
   return (
     <Card withBorder padding="md" aria-label="最重的 10 筆任務" className="where-card">
-      <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+      <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
         最重的 10 筆任務
       </Text>
       {rows.length === 0 ? (

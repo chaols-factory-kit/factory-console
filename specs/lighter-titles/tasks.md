@@ -42,14 +42,15 @@
   - _Requirements: 1.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 6.2, 6.3, 6.4, 7.3, 7.5, 8.1, 8.2, 8.3, 8.4_
   - _Boundary: B1 預設與產線頁_
 
-- [ ] 2. 已完成與用量
+- [x] 2. 已完成與用量
   - _Depends: 1_
-- [ ] 2.1 已完成頁改細
+- [x] 2.1 已完成頁改細
   - `DonePage.module.css`：`.count`、`.day`、`.title` 改 400；`.count` 裡的 `b` 仍是粗的；`.tag` 不動
   - 可觀察完成狀態：`titleWeight.usage.test.ts` 看得到三個選擇器是 400、數字的 `b` 寫明粗體
   - _Requirements: 1.1, 1.2, 1.6, 4.1, 4.2, 4.3, 4.4_
   - _Boundary: B2 已完成與用量_
-- [ ] 2.2 用量頁改細
+- [x] 2.2 用量頁改細
+  - _偏離原計畫：規格寫 `.wk-concl` 改 400，code 用同一個 class 寫整行紅的「讀取失敗」，改成加 `.wk-concl.wk-red` 700 讓失敗提示照舊粗。清單另外漏了「比較哪一次改動」這個欄位名（Mantine 欄位標籤預設 600），照同一個原則改 400_
   - `styles.css`：`.wk-qlbl`、`.wk-concl`、`.wk-num`、`.where-table th` 改 400；`.wk-j` 不動
   - `PageOpens.module.css`：`.pageConcl`、`.table th` 改 400；`.table td` 的數字不動
   - 用量底下各 `.tsx`（設計第 5 節的 B2 清單）：當標題或欄位名的 `fw={600}`、`fw={500}` 改 400
