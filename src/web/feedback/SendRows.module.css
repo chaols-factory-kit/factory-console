@@ -20,6 +20,11 @@
   background: var(--bell-rbg, #ffe3e3);
 }
 
+/* 完成提示的標題不用粗體。「送出失敗」照舊粗。 */
+.ok b {
+  font-weight: 400;
+}
+
 .body {
   flex: 1;
   min-width: 0;

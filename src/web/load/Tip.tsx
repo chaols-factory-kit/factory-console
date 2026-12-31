@@ -116,9 +116,7 @@ export function Tip(props: { clock?: TipClock; rng?: () => number }): ReactNode 
       >
         <Icon of={held ? Resume : Pause} size={14} />
       </UnstyledButton>
-      <div className="w">
-        <b>{e.term}</b>
-      </div>
+      <div className="w">{e.term}</div>
       <div className="d">
         <InlineText text={e.definition} />
       </div>

@@ -93,9 +93,11 @@
   - _Requirements: 1.1, 1.3, 5.4, 5.5, 8.1, 8.2, 8.3, 8.4_
   - _Boundary: B3 任務頁與外迴圈_
 
-- [ ] 4. 沒畫到的地方
+- [x] 4. 沒畫到的地方
   - _Depends: 1_
-- [ ] 4.1 抽屜、通知、設定、選單改細
+- [x] 4.1 抽屜、通知、設定、選單改細
+  - _偏離原計畫：`.m-sheet-head` 改 400 之後，裡面的「關閉」鈕（`font: inherit`）會跟著變細；改成在 `.m-sheet-close` 寫 700。通知的小標題 `b` 在樣式裡改，元件不動_
+  - _偏離原計畫：規格寫 `.settings-presets` 改 400；樣式改了，但模式鈕上的字由 Mantine 的 `label` 自己給 600，畫面上照舊粗。它們是按鈕（需求 1.4 按鈕照舊粗），退回的一輪又寫明只改名詞提示，所以沒有往裡面改_
   - `TaskLinkDrawer.module.css` 的 `.title` 改 400；`.closed` 不動
   - `styles.css`：`.sd-name`、`.bell-day`、`.settings-title`、`.settings-presets`、`.repo-popover-repo`、`.usage-title`、`.container-name`、`.loading-screen .tip .w` 改 400
   - `mobile.css`：`.m-avatar-repo`、`.m-sheet-head`、`.m-usage-title` 改 400
@@ -104,7 +106,9 @@
   - 可觀察完成狀態：`titleWeight.rest.test.ts` 看得到上面的選擇器是 400、`.bell-to` 與 `.bell-tab.is-on` 沒有改
   - _Requirements: 1.1, 1.3, 1.4, 1.6, 7.1, 7.3, 7.4_
   - _Boundary: B4 沒畫到的地方_
-- [ ] 4.2 腳手架差異、讀取畫面與其他標題
+- [x] 4.2 腳手架差異、讀取畫面與其他標題
+  - _偏離原計畫：規格寫 `ConfirmDialog.tsx` 當標題的 `b` 改 400；它唯一的 `b` 是確認升級視窗裡的項目名，吃的是改鬆那一列的 `.name`（`.released .name`），同一項寫那一列不動。照不動做，項目名仍是粗的_
+  - _偏離原計畫：驗證站證據寫情境「任務頁讀取失敗」的「讀取失敗」仍是粗的；那個情境只有一行原因與「重試」，沒有「讀取失敗」標題，原本就不粗。改用 `/?seed-fail=tasks#/done`，讀取畫面的標題「讀取失敗」是粗的_
   - `ScaffoldDiffPage.module.css`：`.title`、`.name`、`.emptyTitle` 改 400；展開與改鬆那一列的 `.name` 不動
   - `ScaffoldDiffPage.tsx` 的「查不到」與「不能直接升級」加一個粗體 class
   - `ScaffoldDoor.tsx`、`ConfirmDialog.tsx` 當標題的 `b` 改 400

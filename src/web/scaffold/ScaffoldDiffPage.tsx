@@ -115,7 +115,9 @@ function Checks({
   const skip = view.state !== "skipped";
   return (
     <section className={styles.card}>
-      <h2 className={styles.heading}>{untouched.ok && gates.ok && manual.ok ? "可以直接升級" : "不能直接升級"}</h2>
+      <h2 className={untouched.ok && gates.ok && manual.ok ? styles.heading : `${styles.heading} ${styles.alert}`}>
+        {untouched.ok && gates.ok && manual.ok ? "可以直接升級" : "不能直接升級"}
+      </h2>
       <List className={styles.checks} listStyleType="none">
         <Check ok={untouched.ok} pass="這座工廠沒有改過腳手架的檔案，不會蓋掉東西" fail="這座工廠改過腳手架的檔案，升級會蓋掉：" items={untouched.files} />
         <Check
@@ -208,7 +210,7 @@ export function ScaffoldDiffPage({ mobile = false }: { mobile?: boolean } = {}):
     if (!view.ok) {
       return (
         <>
-          <h1 className={styles.title}>查不到</h1>
+          <h1 className={`${styles.title} ${styles.alert}`}>查不到</h1>
           <p>{view.reason}</p>
           {view.checkedAt === null ? null : <p className={styles.sub}>{dayTime(view.checkedAt)} 查的。</p>}
         </>

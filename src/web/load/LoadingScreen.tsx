@@ -78,7 +78,7 @@ export function LoadingScreen(props: { state: LoadState; only?: LoadKey[]; compa
     <div className={`loading-screen${compact ? " compact" : ""}${state.failed ? " failed-state" : ""}`}>
       <div className="load-box">
         {compact ? null : <div className="brand">factory-console</div>}
-        <h1>{out ? "GitHub 額度用完" : state.failed ? "讀取失敗" : (title ?? "正在讀取工廠")}</h1>
+        <h1 className={state.failed ? "is-alert" : undefined}>{out ? "GitHub 額度用完" : state.failed ? "讀取失敗" : (title ?? "正在讀取工廠")}</h1>
         {compact ? null : <div className="repo">{state.repo ?? ""}</div>}
         <div className={`progress${state.failed ? " failed" : ""}`}>
           <i style={{ width: `${pct}%` }} />

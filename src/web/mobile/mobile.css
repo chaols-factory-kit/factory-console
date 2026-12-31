@@ -185,7 +185,7 @@
 }
 
 .m-avatar-repo {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-avatar-link,
@@ -1469,7 +1469,7 @@ button.m-status-card {
   align-items: center;
   justify-content: space-between;
   margin: 0 4px 8px;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-sheet-close {
@@ -1479,6 +1479,8 @@ button.m-status-card {
   background: none;
   color: var(--mantine-color-blue-filled);
   font: inherit;
+  /* 按鈕的字照舊粗，不跟著標題列繼承。 */
+  font-weight: 700;
 }
 
 .m-step-go {
@@ -1527,7 +1529,7 @@ button.m-status-card {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  font-weight: 600;
+  font-weight: 400;
   border-bottom: 1px solid #ced4da;
 }
 
