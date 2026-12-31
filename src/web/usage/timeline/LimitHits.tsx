@@ -65,7 +65,7 @@ export function LimitHits({ tl }: { tl: TimelineResponse }): ReactNode {
   }
   return (
     <section aria-label="Claude 的 5 小時上限" className="tl-card" id="timeline-limit">
-      <Text component="h3" fz={16} fw={600} m={0}>
+      <Text component="h3" fz={16} fw={400} m={0}>
         Claude 的 5 小時上限
       </Text>
       {body}

@@ -43,7 +43,7 @@ export function NextReportCard({ next }: { next: ReportNext }): ReactNode {
   }
   return (
     <Card withBorder padding="md" aria-label="下一份報告" className="reports-card">
-      <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+      <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
         下一份報告
       </Text>
       {body}

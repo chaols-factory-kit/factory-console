@@ -5190,14 +5190,18 @@ svg.tabler-icon {
 }
 .wk-qlbl {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
 .wk-concl {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.35;
   margin: 2px 0 8px;
+}
+/* 整行紅的結論只有「讀取失敗」，是警示，照舊粗 */
+.wk-concl.wk-red {
+  font-weight: 700;
 }
 .wk-steps {
   list-style: none;
@@ -5240,7 +5244,7 @@ svg.tabler-icon {
 .wk-num {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 400;
 }
 .wk-j {
   font-weight: 700;
@@ -5567,7 +5571,7 @@ svg.tabler-icon {
   padding: 4px 6px;
   border-bottom: 1px solid var(--mantine-color-default-border);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   text-align: left;
   color: var(--mantine-color-dimmed);
 }

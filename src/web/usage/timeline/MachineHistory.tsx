@@ -115,7 +115,7 @@ export function MachineHistory({ tl, domain }: { tl: TimelineResponse; domain: D
           <div className={styles.pick}>
             {groups.map((g) => (
               <div key={g.key} className={styles.group} role="group" aria-label={g.label}>
-                <b>{g.label}</b>
+                <span>{g.label}</span>
                 {METRICS.map((m) => (
                   <UnstyledButton
                     key={m.key}

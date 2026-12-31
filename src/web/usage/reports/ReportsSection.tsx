@@ -54,7 +54,7 @@ export function ReportsSection({
 
   return (
     <section aria-label="監控報告" className="reports-section">
-      <Text component="h2" fz={16} fw={600} m={0}>
+      <Text component="h2" fz={16} fw={400} m={0}>
         監控報告
       </Text>
       {reports !== null && stale ? (

@@ -39,7 +39,7 @@ export function WeeklySection({
 
   return (
     <section aria-labelledby="wk-title" className="wk-section">
-      <Text component="h2" id="wk-title" fz={16} fw={600} m={0}>
+      <Text component="h2" id="wk-title" fz={16} fw={400} m={0}>
         每週結論
       </Text>
       {weekly === null ? (

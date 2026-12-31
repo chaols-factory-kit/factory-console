@@ -8,7 +8,7 @@ export function StationShareCard({ stations, unknown }: { stations: WhereStation
   const max = Math.max(1, ...stations.map((s) => s.share_pct ?? 0));
   return (
     <Card withBorder padding="md" aria-label="各站占比" className="where-card">
-      <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+      <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
         各站占全部幾成（token），與一輪平常多重（中位數）
       </Text>
       {stations.length === 0 ? (
