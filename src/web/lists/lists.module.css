@@ -191,6 +191,13 @@
   min-height: 36px;
   font-size: 15px;
 }
+/* 「到現在」打勾時結束欄不能改，但顏色跟開始欄一樣（docs/design/done-time-range）。 */
+.fieldRow .field:disabled {
+  opacity: 1;
+  color: var(--input-color);
+  -webkit-text-fill-color: var(--input-color);
+  background-color: var(--input-bg);
+}
 .toNow {
   margin: 0 0 12px calc(3em + 8px);
 }
