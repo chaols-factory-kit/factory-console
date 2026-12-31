@@ -1,0 +1,137 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>抽屜加寬與內外一起看</title>
+<meta name="claude:search" content="控制台右側抽屜的可操作畫面稿。可以切換首頁、已完成、更新日誌、任務頁，以及四種視窗寬度，點任務編號或站開抽屜，看外面往左讓開或蓋住的樣子。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1b1e);--fg:light-dark(#1a1b1e,#e9ecef);--dim:light-dark(#667079,#9aa2ab);--line:light-dark(#dee2e6,#3a3d43);--soft:light-dark(#f8f9fb,#232428);--link:light-dark(#1971c2,#74c0fc);--ok:light-dark(#2f9e44,#40c057);--sel:light-dark(#e5dbff,#3b2f63);--me:light-dark(#6741d9,#b197fc);--desk:light-dark(#e9ecef,#0f1012)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--fg);font:15px/1.5 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:var(--link)}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 16px;font-size:14px}
+.ctl div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ctl button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;min-height:36px}
+.ctl [aria-pressed=true]{border-color:var(--link);color:var(--link);font-weight:600}
+#say{padding:0 16px 12px;font-size:14px;min-height:34px}
+#fit{margin:0 auto;overflow:hidden}
+#st{position:relative;height:900px;background:var(--bg);overflow:hidden;transform-origin:0 0;box-shadow:0 0 0 1px var(--line)}
+/* 頁首：不跟著移 */
+.top{position:absolute;inset:0 0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bg);z-index:3}
+.top>b{font-size:20px}
+.nav{display:flex;background:var(--soft);border-radius:99px;padding:4px}
+.nav button{padding:8px 16px;border-radius:99px;color:var(--dim)}
+.nav [aria-current]{background:var(--bg);color:var(--fg);font-weight:600}
+.act{border:1px solid var(--line);border-radius:99px;padding:5px 14px}
+/* 外面那一頁 */
+#pg{position:absolute;inset:64px 0 0;overflow:auto;padding:16px;transition:right .18s ease-out}
+.pair #pg{right:var(--dw)}
+.wrap{max-width:1240px;margin:auto}
+/* 抽屜：從頁首下面開始 */
+#dw{position:absolute;top:64px;right:0;bottom:0;width:var(--dw);background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:2;transform:translateX(105%);transition:transform .18s ease-out;visibility:hidden}
+.open #dw{transform:none;visibility:visible}
+.over #dw{box-shadow:-6px 0 20px #0003}
+.phone #dw{top:0;border:0;z-index:4}
+@media(prefers-reduced-motion:reduce){#dw,#pg{transition:none}}
+.dh{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);flex:none}
+.dh b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dh button:disabled{opacity:.4;cursor:default}
+.ib{width:36px;height:36px;display:grid;place-items:center;border-radius:8px;color:inherit;flex:none}
+.ib:hover{background:var(--soft)}
+.phone .ib{width:44px;height:44px}
+.ib svg,.d svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.db{overflow:auto;padding:12px;flex:1}
+/* 橫的步驟列 */
+.sp{display:flex;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 4px;margin:0 0 12px}
+.sp button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;position:relative;padding:4px 2px;border-radius:8px;font-size:14px;line-height:1.35}
+.sp button+button::before{content:"";position:absolute;top:16px;right:calc(50% + 14px);width:calc(100% - 28px);height:2px;background:var(--line)}
+.sp button.ok+button::before{background:var(--ok)}
+.sp [aria-current]{background:var(--sel);font-weight:700}
+.sp small{display:block;color:var(--dim);font-size:12px;font-weight:400}
+.d{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;margin:0 auto 4px;border:2px solid var(--line);color:var(--dim);background:var(--bg);position:relative}
+.d svg{width:14px;height:14px}
+.ok .d{background:var(--ok);border-color:var(--ok);color:#fff}
+.me .d{border-color:var(--me);color:var(--me)}
+.no{color:var(--dim)}
+.sp.sub{margin-top:-6px;padding:4px}
+.sp.sub .d{width:18px;height:18px}.sp.sub button+button::before{top:12px}
+.phone .sp button:not([aria-current]) small{display:none}
+.phone .sp button{font-size:13px;min-height:52px}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0 0 10px}.card p:last-child{margin:0}
+.dl{display:grid;grid-template-columns:72px 1fr;gap:6px 12px;font-size:14px}.dl span:nth-child(odd){color:var(--dim)}
+.dim{color:var(--dim);font-size:14px}
+.lk{color:var(--link)}.lk:hover,.t:hover{text-decoration:underline}
+/* 清單 */
+.list{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.list h4{margin:0;padding:8px 16px;background:var(--soft);color:var(--dim);font-size:14px}
+.r{display:grid;grid-template-columns:48px 56px 1fr 48px 84px 84px;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line)}
+.t{font-weight:600}
+.u{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.go{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px}
+.bar{border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--dim);margin-bottom:14px}
+.phone .r{display:block}.phone .r>:not(.t){display:none}.phone .t,.phone .go{min-height:44px;display:inline-flex;align-items:center}
+/* 首頁 */
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.phone .g{grid-template-columns:1fr}
+.bx{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)}
+.bx>button{display:flex;justify-content:space-between;width:100%;font-weight:700;min-height:32px}
+.mc{border:1px solid var(--line);border-left:4px solid var(--me);border-radius:6px;background:var(--bg);padding:6px 10px;margin-top:8px;font-size:14px}
+/* 任務頁三欄 */
+.c3{display:grid;grid-template-columns:220px 1fr 300px;gap:16px;align-items:start}
+.two .c3{grid-template-columns:220px 1fr}.two .rail{display:none}
+.phone .c3{display:block}
+.vs button{display:flex;gap:10px;align-items:center;width:100%;padding:8px;border-radius:6px}.vs .d{margin:0}
+.vs [aria-current]{background:var(--sel);font-weight:700}
+.inf{display:none;float:right}.two .inf{display:block}
+#toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:9}
+</style></head><body>
+<div class="ctl"><div id="cp"><span class="dim">頁面</span></div><div id="cw"><span class="dim">視窗寬</span></div></div>
+<div id="say" role="status"></div>
+<div id="fit"><div id="st"><header class="top"><b>Factory Console</b><div class="nav" id="nav"></div><span class="act">動作</span></header><div id="pg"></div><aside id="dw" role="dialog"></aside><div id="toast" hidden>這裡會開一個新分頁，抽屜留著</div></div></div>
+<script>{
+const $=i=>document.getElementById(i),ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const EXT=ic('<path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/>'),X=ic('<path d="M18 6L6 18"/><path d="M6 6l12 12"/>'),OK=ic('<path d="M5 12l5 5l10 -10"/>'),ME=ic('<circle cx="12" cy="8" r="4"/><path d="M5 20c1-5 13-5 14 0"/>'),NO=ic('<path d="M6 6l12 12"/>');
+// t 標題、k 類型、h 時間、w 說明、m 主任務（有子任務）、at 停在哪
+const T={3463:{t:"已完成與更新日誌：點標題與連結先開抽屜，手機不會按錯",k:"功能",h:"08:12",m:1,w:"在已完成頁與更新日誌點標題，右側滑出抽屜，不離開清單。"},3408:{t:"外迴圈的表加篩選：找問題、查原因、分層級、外迴圈紀錄",k:"功能",h:"22:02",m:1,w:"外迴圈的三張表可以照種類與結果篩選。"},3366:{t:"合併佇列裡的 PR，任務頁改寫合併中與時間",k:"修錯",h:"20:41",w:"排進合併佇列之後，不再顯示合併與退回的按鈕。"},3335:{t:"子任務在進行時，任務頁直接開「子任務」",k:"修錯",h:"18:30",w:"主任務的子任務在跑時，一進頁面就看到子任務。"},3338:{t:"主機的工人數改成總數，圖示說明",k:"功能",h:"16:05",m:1,w:"設定裡的工人數寫的是全部加起來幾個。"},3461:{t:"已完成與更新日誌的篩選統一，按週換頁",k:"功能",h:"14:20",m:1,w:"兩頁的搜尋、篩選、時段排成一樣。"},3467:{t:"更新日誌的等級圖",k:"功能",h:"",at:"verify",w:"更新日誌每一則標出影響多大。"},3515:{t:"更新日誌回到最新一週時捲回最上面",k:"修錯",h:"",at:"triage",w:"按回最新一週，畫面捲到最上面。"},3472:{t:"不同意思共用同一個圖示的換掉",k:"功能",h:"",at:"review",w:"每一個圖示只代表一個意思。"}};
+const ids=[3463,3408,3366,3335,3338,3461],BOX={"規格關卡":[3515],"審查關卡":[3472,3467,3515],"驗證關卡":[3467],"實作":[3472,3515],"待裁決":[3515],"進行中":[3472],"待派工":[3467,3472],"上線":[]};
+const PG={home:"產線",done:"已完成",log:"更新日誌",task:"任務頁"},HINT={home:"點任何一站的名稱。這一種是蓋住，點外面就關。",done:"點編號或標題。外面往左讓開，可以接著點下一筆。",log:"點「看規格」。外面往左讓開，可以一則一則點下去。",task:"點內文裡的 #編號。外面往左讓開，兩筆對照著讀。"};
+let pg="done",W=1440,stack=[],sel={};
+const phone=()=>W<640,pair=()=>pg!=="home"&&W>=1100,dw=()=>phone()?W:pg==="home"?480:Math.round(Math.min(720,Math.max(480,W*.45)));
+const steps=n=>{const x=T[n],a=x.m?["body","triage","spec","subs","ship"]:["body","triage","spec","impl","review","verify","ship"],N={body:"內文",triage:"分辨",spec:"規格",subs:"子任務",impl:"實作",review:"審查",verify:"驗證",ship:"上線"},cur=x.at||"ship",ci=a.indexOf(cur);
+return a.map((k,i)=>{const skip=k==="spec"&&!x.m;return{k,n:N[k],c:skip?"no":x.at?(i<ci?"ok":i===ci?"me":"no"):"ok",s:k==="body"?"":skip?"跳過":x.at?(i<ci?"完成":i===ci?"待決定":""):k==="subs"?"3／3":"完成"}})};
+const SUB=["需求","畫面","設計","拆任務"];
+const dot=c=>`<span class="d">${c==="ok"?OK:c==="me"?ME:c==="no"?"":NO}</span>`;
+const bar=n=>{const s=sel[n]||(T[n].at||"ship"),top=s.startsWith("s:")?"spec":s;let h=`<div class="sp" role="group" aria-label="步驟">${steps(n).map(q=>`<button class="${q.c}" data-s="${q.k}"${q.k===top?' aria-current="step"':""}>${dot(q.c)}${q.n}<small>${q.s||"&nbsp;"}</small></button>`).join("")}</div>`;
+if(top==="spec"&&T[n].m)h+=`<div class="sp sub" role="group" aria-label="規格的四步">${SUB.map((q,i)=>`<button class="ok" data-s="s:${i}"${s==="s:"+i||(s==="spec"&&!i)?' aria-current="step"':""}>${dot("ok")}${q}</button>`).join("")}</div>`;return h};
+const body=n=>{const s=sel[n]||T[n].at||"ship",nm=s.startsWith("s:")?SUB[+s[2]]:(steps(n).find(q=>q.k===s)||{}).n;return`<div class="card"><h3>${nm}</h3><p>${T[n].w}</p><p>相關的是 <button class="lk" data-t="${n===3461?3463:3461}">#${n===3461?3463:3461}</button>，誰先都可以。</p><p class="dim">這裡放產品現有的「${nm}」內容，不改。</p></div>`};
+const rail=n=>`<div class="card dl"><span>等級</span><span>留意</span><span>類型</span><span>${T[n].k}</span><span>誰處理</span><span>自動</span><span>決定模式</span><span>照預設</span><span>PR</span><span class="lk">#${n+7}</span></div>`;
+function page(){const p=$("pg");
+if(pg==="home")p.innerHTML=`<div class="g">${Object.entries(BOX).map(([b,a])=>`<div class="bx"><button data-b="${b}"><span>${b}</span><span class="dim">${a.length} 筆</span></button>${a.slice(0,2).map(n=>`<div class="mc">#${n}<br>${T[n].t}</div>`).join("")}</div>`).join("")}</div>`;
+if(pg==="done")p.innerHTML=`<div class="wrap"><div class="bar">搜尋標題、編號（含子任務）</div><div class="list"><h4>12 月 31 日（四）　6 筆</h4>${ids.map(n=>`<div class="r"><span class="dim">${T[n].h}</span><button class="lk" data-t="${n}">#${n}</button><button class="t" data-t="${n}">${T[n].t}</button><span class="dim">${T[n].k}</span><span class="dim">${T[n].m?"3 筆子任務":""}</span><button class="lk" data-l="${n}">更新日誌</button></div>`).join("")}</div></div>`;
+if(pg==="log")p.innerHTML=`<div class="wrap"><div class="bar">搜尋標題、說明、編號</div><div class="list"><h4>12 月 31 日（四）　6 則</h4>${ids.map(n=>`<div class="u"><span class="dim">${T[n].k==="修錯"?"修正":"新增"}</span><b>${T[n].t}</b><button class="go" data-l="${n}">看規格</button></div>`).join("")}</div></div>`;
+if(pg==="task")p.innerHTML=`<button class="go inf">資訊</button><div class="dim">產線 / #3515</div><h2 style="margin:2px 0 14px;font-size:19px">${T[3515].t}；自訂時段的「結束」看得清楚</h2><div class="c3"><div class="card vs">${steps(3515).map((q,i)=>`<button class="${q.c}"${i?"":' aria-current="step"'}>${dot(q.c)}${q.n}</button>`).join("")}</div><div class="card"><h3>需求理解</h3><p>更新日誌按週換頁之後，回到最新一週時停在原本捲到的位置，要自己捲回去。這是 <button class="lk" data-t="3461">#3461</button> 做的換頁帶來的。</p><p>自訂時段的「結束」字太淡，看不出能不能改。</p><h3>驗收</h3><p>1. 按「較新一週」回到最新一週，清單從最上面開始。</p><p>2. 已完成頁也一樣，它跟更新日誌用同一份元件，見 <button class="lk" data-t="3463">#3463</button>。</p><p>3. 「結束」的字跟「開始」一樣清楚，等級圖在的時候也是，見 <button class="lk" data-t="3467">#3467</button>。</p></div><div class="rail">${rail(3515)}</div></div>`}
+function draw(){const s=$("st"),o=stack.length>0,d=dw();s.style.width=W+"px";s.style.setProperty("--dw",d+"px");
+const inner=W-(o&&pair()?d:0);s.className=[o&&"open",o&&(pair()?"pair":"over"),phone()&&"phone",!phone()&&inner-32<900&&"two"].filter(Boolean).join(" ");
+const z=Math.min(1,(innerWidth-(innerWidth>700?32:0))/W);s.style.transform=`scale(${z})`;$("fit").style.width=W*z+"px";$("fit").style.height=900*z+"px";
+$("nav").innerHTML=phone()?"":["產線","已完成","更新日誌","外迴圈","用量"].map(n=>`<button${n===(pg==="task"?"產線":PG[pg])?' aria-current="page"':""}>${n}</button>`).join("");
+for(const b of document.querySelectorAll(".ctl button"))b.setAttribute("aria-pressed",b.dataset.p===pg||+b.dataset.w===W);
+$("say").textContent=!o?HINT[pg]:phone()?"手機：蓋滿畫面，跟現在一樣。":pair()?`內外一起看：抽屜 ${d}，外面剩 ${W-d}。點外面不會關，按關閉鈕或 Esc 關。`:pg==="home"?`蓋住：抽屜 ${d}。點外面就關。`:`視窗小於 1100，兩邊都會太窄：改成蓋住（抽屜 ${d}），點外面就關。`;
+if(!o){$("dw").innerHTML="";return}
+const c=stack[stack.length-1],bk=pg==="home"&&c.b,h=bk?`<b>${c.b}　<span class="dim">${BOX[c.b].length} 筆</span></b>`:`<button data-back class="dim"${stack.length>1?"":" disabled"}>上一筆</button>${c.l?'<span class="dim">更新日誌</span>':""}<span>#${c.n}</span><b title="${T[c.n].t}">${T[c.n].t}</b><button class="ib" data-ext aria-label="在新分頁開啟" title="在新分頁開啟">${EXT}</button>`;
+const f=document.activeElement&&$("dw").contains(document.activeElement);
+$("dw").setAttribute("aria-label",bk?c.b:(c.l?"更新日誌 #":"任務 #")+c.n);
+$("dw").innerHTML=`<div class="dh">${h}<button class="ib" data-x aria-label="關閉" title="關閉">${X}</button></div><div class="db">${bk?BOX[c.b].map(n=>`<div class="mc" style="margin:0 0 8px"><b>#${n}</b>　<span class="dim">已等 2 小時</span><br>${T[n].t}</div>`).join("")||'<p class="dim">現在沒有任務</p>':c.l?`<h2 style="margin:8px 0">${T[c.n].t}</h2><p>${T[c.n].w}</p><p class="dim">12 月 31 日（四）上線　<button class="lk" data-t="${c.n}">任務 #${c.n}</button></p><div class="card dim">這裡放產品現有的證據與規格文件，不改。</div>`:bar(c.n)+body(c.n)+rail(c.n)}</div>`;
+if(f)$("dw").querySelector("[data-x]").focus()}
+const push=x=>{const t=stack[stack.length-1];if(!t||t.n!==x.n||t.l!==x.l||t.b!==x.b)stack=x.b?[x]:[...stack,x];draw()},shut=()=>{stack=[];draw()};
+$("st").addEventListener("click",e=>{const q=s=>e.target.closest(s),inD=$("dw").contains(e.target);let b;
+if(q("[data-x]"))return shut();if(q("[data-back]")){stack.pop();return draw()}
+if(q("[data-ext]")){$("toast").hidden=false;clearTimeout(window.tt);window.tt=setTimeout(()=>$("toast").hidden=true,2200);return}
+if(b=q("[data-s]")){sel[stack[stack.length-1].n]=b.dataset.s;return draw()}
+if(stack.length&&!inD&&!pair()&&!q("[data-b]"))return shut();
+if(b=q("[data-t]"))return push({n:+b.dataset.t});if(b=q("[data-l]"))return push({n:+b.dataset.l,l:1});
+if(b=q("[data-b]"))return stack.length&&stack[0].b===b.dataset.b?shut():push({b:b.dataset.b})});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&stack.length)shut()});
+const mk=(box,a)=>a.forEach(([l,k,v])=>{const b=document.createElement("button");b.textContent=l;b.dataset[k]=v;b.onclick=()=>{if(k==="p"){pg=v;stack=[];sel={};page()}else W=v;draw()};$(box).append(b)});
+mk("cp",Object.entries(PG).map(([v,l])=>[l,"p",v]));mk("cw",[["1920","w",1920],["1440","w",1440],["1280","w",1280],["1000","w",1000],["手機 390","w",390]]);
+addEventListener("resize",draw);page();draw();
+}</script></body></html>
