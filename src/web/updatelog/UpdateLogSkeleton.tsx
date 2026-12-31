@@ -46,9 +46,19 @@ function Row({ width, mobile }: { width: string; mobile: boolean }): ReactNode {
       </div>
     </div>
   );
-  const action = SHOWCASE ? null : (
+  // 手機的按鈕在第一行靠右，寬不影響別的東西。電腦版見 .action 的註解。
+  const action = SHOWCASE ? null : mobile ? (
+    <span className={css.fixed}>
+      <Skel w={84} h={44} />
+    </span>
+  ) : (
     <span className={css.action}>
-      <Skel w={84} h={mobile ? 44 : 36} />
+      <span className={`ul-go ${css.sizer}`} aria-hidden="true">
+        看規格
+      </span>
+      <span className={css.over}>
+        <Skel w={84} h={36} />
+      </span>
     </span>
   );
   if (mobile) {
@@ -75,7 +85,7 @@ function Row({ width, mobile }: { width: string; mobile: boolean }): ReactNode {
 
 export function UpdateLogSkeleton({ late, phrase, pager, mobile }: Props): ReactNode {
   return (
-    <div data-loading="update-log">
+    <div className={css.root} data-loading="update-log">
       <VisuallyHidden role="status">讀取中</VisuallyHidden>
       <div className={late ? undefined : listClasses.blank}>
         <section className={chart.chart} data-mobile={mobile ? "true" : undefined} data-chart="true">

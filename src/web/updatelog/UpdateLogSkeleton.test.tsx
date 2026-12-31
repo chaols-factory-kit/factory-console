@@ -262,6 +262,23 @@ describe("占位塊畫什麼", () => {
     ]);
   });
 
+  it("電腦版右邊那一欄的寬跟讀完後的按鈕一樣，縮圖才不會左右跳", async () => {
+    stubPending();
+    const host = await mount(<UpdateLog now={NOW} />);
+    // 同一顆鈕的樣式與字撐寬，看不到、讀屏器也不唸；84 寬的占位塊疊在上面，不佔欄寬
+    const sizer = rows(host)[0]!.lastElementChild!.querySelector(".ul-go")!;
+    expect(sizer.textContent).toBe("看規格");
+    expect(sizer.getAttribute("aria-hidden")).toBe("true");
+    const css = readFileSync("src/web/updatelog/UpdateLogSkeleton.module.css", "utf8");
+    expect(css).toMatch(/\.sizer\s*\{[^}]*visibility:\s*hidden/);
+    expect(css).toMatch(/\.over\s*\{[^}]*position:\s*absolute/);
+  });
+
+  it("占位塊跟同一行的字上下置中", () => {
+    const css = readFileSync("src/web/updatelog/UpdateLogSkeleton.module.css", "utf8");
+    expect(css).toMatch(/\.root :global\(\.skel\)\s*\{[^}]*vertical-align:\s*middle/);
+  });
+
   it("手機版一筆：類型與右上按鈕、標題、三個縮圖", async () => {
     stubPending();
     const host = await mount(<UpdateLog mobile now={NOW} />);

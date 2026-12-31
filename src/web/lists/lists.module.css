@@ -155,6 +155,10 @@
 .rangeButton {
   font-variant-numeric: tabular-nums;
 }
+/* 起點的占位塊跟旁邊的字上下置中 */
+.rangeButton :global(.skel) {
+  vertical-align: middle;
+}
 .arrow {
   display: inline-block;
 }

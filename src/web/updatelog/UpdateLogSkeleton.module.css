@@ -1,6 +1,10 @@
 /* 更新日誌的占位塊。版面照 docs/design/list-loading/mock.html；外框、格線用讀完之後的樣式。
    .skel 是行內元素，放進 flex 的格子裡，高度才不會跟著字的基線長。 */
 
+/* 跟同一行的字上下置中 */
+.root :global(.skel) {
+  vertical-align: middle;
+}
 /* 不能按，滑過不變色 */
 .row {
   pointer-events: none;
@@ -23,9 +27,21 @@
 :global(.ul-m) .title {
   min-height: 44px;
 }
+/* 電腦版右邊那一欄：寬跟讀完後的按鈕一樣（看不到的同一顆鈕撐寬），占位塊靠右疊在上面，
+   往左超出的部分落在縮圖欄的空白處。欄寬一樣，縮圖讀完時才不會左右跳。 */
 .action {
+  position: relative;
   display: flex;
-  justify-content: flex-end;
+}
+.sizer {
+  visibility: hidden;
+}
+.over {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  transform: translateY(-50%);
 }
 /* 日期列：高度跟一行字一樣 */
 .day {
