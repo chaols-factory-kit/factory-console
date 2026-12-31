@@ -404,8 +404,11 @@
   min-height: 44px;
 }
 
+/* 關卡名小而灰，任務標題當主角（lighter-titles）。「異常：…」也是這一個。 */
 .m-card-kind {
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 
 .m-card-wait {

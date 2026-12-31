@@ -114,12 +114,14 @@ describe("帶副標", () => {
       expect(kids).toHaveLength(2);
     }
   });
-  it("CSS：.band-sub 比 .band-name 小、比較淡、不換行；.band-head 不換行", () => {
+  it("CSS：.band-sub 比 .band-name 小、同一個灰、不換行；.band-head 不換行", () => {
     const sub = Number(/font-size:\s*(\d+)px/.exec(block(".band-sub"))?.[1]);
     const name = Number(/font-size:\s*(\d+)px/.exec(block(".band-name"))?.[1]);
     expect(sub).toBe(12);
     expect(sub).toBeLessThan(name);
-    expect(Number(/opacity:\s*([\d.]+)/.exec(block(".band-sub"))?.[1])).toBeLessThan(1);
+    // lighter-titles：筆數不再比分區名淡。
+    expect(block(".band-sub")).not.toMatch(/opacity/);
+    expect(block(".band-sub")).toMatch(/color:\s*var\(--mantine-color-dimmed\);/);
     expect(block(".band-sub")).toMatch(/white-space:\s*nowrap;/);
     expect(block(".band-head")).toMatch(/flex-wrap:\s*nowrap;/);
     expect(block(".band-head")).toMatch(/align-items:\s*baseline;/);

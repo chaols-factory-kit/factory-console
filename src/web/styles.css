@@ -6,6 +6,20 @@
 .mantine-ActionIcon-root:not(:disabled):not([data-disabled]):not([aria-disabled="true"]) {
   cursor: pointer;
 }
+/* 標題與欄位名預設是一般粗細（lighter-titles）。只用元素選擇器，任何 class 規則都蓋得過它。 */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+th {
+  font-weight: 400;
+}
+/* 文章裡的標題照舊粗。跟上一條一樣重，要寫在它後面；用 :where，才不會蓋掉 .text h5、.text-scroll th。 */
+:where(.text) :is(h1, h2, h3, h4, th) {
+  font-weight: bold;
+}
 .shell {
   display: flex;
   flex-direction: column;
@@ -1273,6 +1287,13 @@ html {
 :root {
   /* 任務頁的決定模式視窗跟設定選單一樣寬，兩邊讀同一個值。 */
   --settings-popover-width: 400px;
+  /* Mantine 的 Title 吃這六個變數。Providers 不在執行時插 CSS 變數，theme.headings 到不了畫面，要在這裡蓋掉 700。 */
+  --mantine-h1-font-weight: 400;
+  --mantine-h2-font-weight: 400;
+  --mantine-h3-font-weight: 400;
+  --mantine-h4-font-weight: 400;
+  --mantine-h5-font-weight: 400;
+  --mantine-h6-font-weight: 400;
   --line-visited: #267a35;
   --line-current: #1971c2;
   --line-unvisited: #e9ecef;
@@ -3307,15 +3328,35 @@ button.status-pos {
   gap: 6px;
   font-size: 12px;
 }
+/* 待決定列表安靜一點（lighter-titles）：標題、問號、筆數同一行，小字灰色。只限這一欄，別處的 Heading 不變。 */
+.waiting-col .heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.waiting-col .heading-title {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+/* opacity 蓋回 1：.heading-sub 原本的透明度會讓筆數比標題淡。 */
+.waiting-col .heading-sub {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+  opacity: 1;
+}
+.waiting-card .age-badge {
+  font-weight: 400;
+}
 .waiting-box {
-  font-weight: 700;
+  font-weight: 400;
 }
 .waiting-title,
 .waiting-what {
   margin: 4px 0 0;
 }
 .waiting-title {
-  font-weight: 600;
+  font-weight: 400;
 }
 /* 標題在左、標籤在右。標題先被截，標籤不被擠掉。 */
 .title-row {
@@ -3438,12 +3479,13 @@ div.waiting-card-sent {
 }
 .band-name {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 .band-sub {
   font-size: 12px;
-  opacity: 0.75;
+  color: var(--mantine-color-dimmed);
   white-space: nowrap;
 }
 .map-grid {
@@ -3600,7 +3642,7 @@ div.waiting-card-sent {
 }
 .box-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 400;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -3608,6 +3650,7 @@ div.waiting-card-sent {
   margin-left: auto;
   min-width: 0;
   font-size: 12px;
+  color: var(--mantine-color-dimmed);
   overflow-wrap: anywhere;
 }
 .more {
@@ -3729,7 +3772,8 @@ div.waiting-card-sent {
 /* 編號是 Mantine 的 Code。灰底與左右留白由元件的 bg 與 px prop 去掉（inline），好讓 of #N 在 1440px 放得下。 */
 .mc-no {
   flex: none;
-  font-weight: 700;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 /* 子任務的「of #N」：小字、灰、細，沒有底色。可以縮，但不截斷：放不下由下面的容器查詢整個藏起。 */
 .of-parent {
@@ -3766,7 +3810,7 @@ div.waiting-card-sent {
   flex: none;
   margin-left: auto;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--age-text);
 }
 /* 在等的卡片：外層是 div（擋住者編號是連結，連結不能套連結），主體仍是整塊連結。虛線框與圖示、文字一起標示，不只靠顏色。 */
@@ -3844,7 +3888,7 @@ div.waiting-card-sent {
 .mc-merging {
   flex: none;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--mantine-color-blue-6);
   white-space: nowrap;
 }
@@ -3902,12 +3946,12 @@ div.waiting-card-sent {
 }
 .mc-source {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .mc-stage {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .mc-waiting-line {
@@ -4319,6 +4363,7 @@ svg.tabler-icon {
 .gate-alert-title {
   margin: 0;
   font-size: 1.05em;
+  font-weight: 700;
 }
 .gate-alert-sub {
   margin: 2px 0 8px;
