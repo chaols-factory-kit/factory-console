@@ -54,6 +54,10 @@ describe("抽屜、通知、設定、選單改細", () => {
     },
   );
 
+  it("容器警示框裡逐行的失敗提示跟容器名稱共用樣式，要自己寫粗", () => {
+    expect(weight(styles, ".gate-alert-row .container-name")).toBe("700");
+  });
+
   it.each([".m-avatar-repo", ".m-sheet-head", ".m-usage-title"])("手機 %s 細", (selector) => {
     expect(weight(mobile, selector)).toBe("400");
   });

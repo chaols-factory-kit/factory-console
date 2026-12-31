@@ -4375,6 +4375,10 @@ svg.tabler-icon {
 .gate-alert-row {
   margin-bottom: 8px;
 }
+/* 「容器失敗」「讀不到 Docker」「第 N 輪失敗」跟容器名稱共用樣式，是警示，照舊粗。 */
+.gate-alert-row .container-name {
+  font-weight: 700;
+}
 .log-view {
   margin-top: 8px;
   padding: 8px 10px;
