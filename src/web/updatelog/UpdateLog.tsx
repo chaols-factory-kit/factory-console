@@ -91,7 +91,7 @@ function Row({
   onOpen: (index: number, from: HTMLElement) => void;
   mobile: boolean;
 }): ReactNode {
-  // 兩個連結一般左鍵點開右側抽屜；href 是整頁，開新分頁與抽屜的「開整頁」去那裡。
+  // 兩個連結一般左鍵點開右側抽屜；href 是整頁，開新分頁與抽屜的新分頁圖示去那裡。
   const drawerLinks = useDrawerLinks();
   const specHref = item.spec === null ? null : mobile ? mobileSpecHref(item.spec) : deskHref(item.issue, filter);
   const action = SHOWCASE ? null : specHref !== null ? (

@@ -192,7 +192,7 @@ function SentStationCard({ facts }: { facts: CardFacts }): ReactNode {
   );
 }
 
-// 固定在右側、全高的視窗，沒有遮罩。沒開的時候 Home 不渲染它。
+// 固定在右側、頁首下面（手機版蓋滿）的視窗，沒有遮罩。沒開的時候 Home 不渲染它。
 // 換站時 Home 傳新的 name，清單區用 key 重掛，捲動位置回到頂端（或照 initialScroll）。
 // tasks 是全部任務：自己取這一站，順序照產線圖的框。
 export function StationDrawer({
@@ -218,6 +218,11 @@ export function StationDrawer({
   const autos = useAutoNumbers(tasks, known);
   const held = useHeld(tasks);
   const inBox = orderInBox(tasksInBox(tasks, name), kinds);
+  // 開著的記號：樣式照它把頁首升到抽屜上面。任務抽屜另一個記號，兩邊互不清掉。
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-station-drawer", "");
+    return () => document.documentElement.removeAttribute("data-station-drawer");
+  }, []);
   // 滑入：掛上之後下一個影格才加 open。減少動態時直接就是 open（CSS 也會關掉 transition）。
   const [open, setOpen] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {

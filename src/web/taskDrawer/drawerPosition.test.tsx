@@ -147,6 +147,7 @@ const stepper = (): Element | null => document.querySelector('[role="dialog"] na
 const byText = (text: string): HTMLAnchorElement => [...document.querySelectorAll<HTMLAnchorElement>("main a")].find((a) => (a.textContent ?? "").trim() === text)!;
 const plain = (kind: string): HTMLAnchorElement => document.querySelector<HTMLAnchorElement>(`a[data-plain="${kind}"]`)!;
 const btn = (label: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => (b.textContent ?? "").trim() === label || b.getAttribute("aria-label") === label)!;
+const newTab = (): HTMLAnchorElement => document.querySelector<HTMLAnchorElement>('[role="dialog"] a[aria-label="在新分頁開啟"]')!;
 
 async function click(el: Element, init: MouseEventInit = {}): Promise<MouseEvent> {
   const ev = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
@@ -221,16 +222,18 @@ describe("有位置的抽屜", () => {
     expect(dialog()!.getAttribute("aria-label")).toBe("任務 #2");
     expect(btn("上一筆").disabled).toBe(true);
     expect(dialog()!.textContent).toContain("任務2");
-    expect(btn("開整頁")).toBeDefined();
+    expect(newTab()).not.toBeNull();
     expect(btn("關閉")).toBeDefined();
   });
 
-  it("「開整頁」的網址帶位置", async () => {
+  it("新分頁圖示的網址帶位置；按了原本那一頁與抽屜不動", async () => {
     await mount();
     await click(byText("內文二"));
-    await click(btn("開整頁"));
-    expect(window.location.hash).toBe(href(2, A2));
-    expect(dialog()).toBeNull();
+    expect(newTab().getAttribute("href")).toBe(href(2, A2));
+    await click(newTab());
+    expect(window.location.hash).toBe("#/done");
+    expect(out.drawer?.stack).toEqual([2]);
+    expect(out.drawer?.currentAt).toEqual(A2);
   });
 
   it("換位置、回到沒有位置的那一筆，都從最上面開始", async () => {
@@ -358,11 +361,9 @@ describe("手機版", () => {
     expect(window.location.hash).toBe("#/done");
   });
 
-  it("「開整頁」用手機版的帶位置網址", async () => {
+  it("新分頁圖示用手機版的帶位置網址", async () => {
     await mount();
     await click(byText("內文二"));
-    await click(btn("開整頁"));
-    expect(window.location.hash).toBe(positionHref(2, A2, true));
-    expect(dialog()).toBeNull();
+    expect(newTab().getAttribute("href")).toBe(positionHref(2, A2, true));
   });
 });

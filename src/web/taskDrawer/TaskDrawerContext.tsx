@@ -7,7 +7,7 @@ import { positionLinkOfHref } from "./taskLink.ts";
 
 // 抽屜裡的更新日誌內頁。
 export interface LogView {
-  href: string; // 點的那個連結的 href。「開整頁」去這裡
+  href: string; // 點的那個連結的 href。抽屜的新分頁圖示去這裡
   title: string; // 更新日誌那一則的標題
 }
 

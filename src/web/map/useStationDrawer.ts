@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Box } from "../../shared/model.ts";
 import { useBackCloses } from "../overlayHistory.ts";
+import { useTaskDrawer } from "../taskDrawer/TaskDrawerContext.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
 import { type DrawerMemo, readDrawer, writeDrawer } from "./drawerHistory.ts";
 
@@ -20,7 +21,7 @@ export interface StationDrawerState {
 }
 
 // 抽屜開在哪一框。再點同一框收起來。初始值從這一筆瀏覽紀錄讀（上一頁回來還開著）。
-// 首頁與手機產線頁共用。
+// 首頁與手機產線頁共用。跟任務抽屜一次只開一個。
 export function useStationDrawer(): StationDrawerState {
   const mobile = useIsMobile();
   const restore = useRef<DrawerMemo | null>(null);
@@ -28,8 +29,17 @@ export function useStationDrawer(): StationDrawerState {
     restore.current = readDrawer();
     return restore.current?.name ?? null;
   });
-  const toggle = (what: Box): void => setShown((cur) => (cur === what ? null : what));
+  const taskDrawer = useTaskDrawer();
+  const taskOpen = (taskDrawer?.current ?? null) !== null;
+  const toggle = (what: Box): void => {
+    if (taskOpen) taskDrawer?.close();
+    setShown((cur) => (cur === what ? null : what));
+  };
   const close = (): void => setShown(null);
+  // 任務抽屜一打開，站抽屜收起。
+  useEffect(() => {
+    if (taskOpen) setShown(null);
+  }, [taskOpen]);
   const scrollTop = useRef(0);
   const flush = useRef<() => void>(() => {});
   const scrollHook = useRef<((top: number) => void) | undefined>(undefined);
