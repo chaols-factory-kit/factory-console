@@ -424,6 +424,21 @@ describe("lists.module.css", () => {
     expect(hit("套用")).toBe(false);
   });
 
+  // 照 docs/design/done-time-range：不能改的結束欄跟開始欄同一個顏色，蓋掉 Mantine 停用時的淡色。
+  it("不能改的結束欄照一般顏色，看得清楚", () => {
+    document.head.innerHTML = "";
+    for (const path of ["node_modules/@mantine/core/styles/Input.css", CSS_PATH]) sheetOf(read(path));
+    document.body.innerHTML = `<div class="when"><div class="fieldRow"><input class="m_8fb7ebe7 field" disabled data-disabled="true"></div></div>`;
+    const style = getComputedStyle(document.querySelector("input")!);
+    expect(style.opacity).toBe("1");
+    expect(style.cursor).toBe("not-allowed");
+    // jsdom 算不出顏色變數，顏色比對宣告的值。
+    for (const property of ["color", "-webkit-text-fill-color"]) {
+      expect(declared(".fieldRow .field:disabled", property, false)).toBe("var(--input-color)");
+    }
+    expect(declared(".fieldRow .field:disabled", "background-color", false)).toBe("var(--input-bg)");
+  });
+
   it("按鈕的樣式蓋得過更新日誌與手機外殼的通用規則", () => {
     for (const path of ["src/web/mobile/mobile.css", "src/web/updatelog/updatelog.css", CSS_PATH]) sheetOf(read(path));
     document.body.innerHTML = `<div class="m-shell"><div class="update-log"><div class="when"><button class="control">全部</button></div></div></div>`;

@@ -274,6 +274,9 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
       onViewLeft(() => {
         setTimeState(viewState.time);
         setWeekState(viewState.week);
+        // 手機掛著的窗格自己留著捲動位置。桌面捲的是視窗，下次打開時才捲。
+        const pane = scrollPane();
+        if (pane !== null) pane.scrollTop = viewState.scrollY;
       }),
     [],
   );
@@ -287,7 +290,8 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   useEffect(() => {
     const pane = scrollPane();
     const onScroll = (): void => {
-      viewState.scrollY = pane !== null ? pane.scrollTop : window.scrollY;
+      // 瀏覽器把視窗夾進比較短的頁面也會發捲動：換頁時清單還掛著，或清單還沒讀到、只有讀取畫面。
+      if (restored.current && watchingList()) viewState.scrollY = pane !== null ? pane.scrollTop : window.scrollY;
     };
     const target: HTMLElement | Window = pane ?? window;
     target.addEventListener("scroll", onScroll, { passive: true });
@@ -296,7 +300,7 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   useEffect(() => {
     if (feed.items === null || restored.current) return;
     restored.current = true;
-    if (viewState.scrollY <= 0) return;
+    // 0 也要捲：桌面的視窗還停在別頁捲到的深度。
     const pane = scrollPane();
     if (pane !== null) pane.scrollTop = viewState.scrollY;
     else window.scrollTo(0, viewState.scrollY);
