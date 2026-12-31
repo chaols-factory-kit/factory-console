@@ -27,14 +27,22 @@ function sameItems(a: TocItem[], b: TocItem[]): boolean {
   return a.length === b.length && a.every((x, i) => x.id === b[i]!.id && x.text === b[i]!.text && x.depth === b[i]!.depth);
 }
 
-function readItems(scope: HTMLElement): TocItem[] {
+// 有些標題的 id 是照字算的：兩篇各有一個同字的標題時，用 id 找到的是前面那一個。
+function takenByOther(h: HTMLElement): boolean {
+  const found = document.getElementById(h.id);
+  return found !== null && found !== h;
+}
+
+// articlesOnly：只要文章（data-article-root）裡的標題，介面的字與註腳區自動產生的標題不要。
+function readItems(scope: HTMLElement, articlesOnly: boolean): TocItem[] {
   const used = new Set<string>();
   const items: TocItem[] = [];
   scope.querySelectorAll<HTMLElement>(HEADINGS).forEach((h, i) => {
     const text = (h.textContent ?? "").trim();
     if (text === "") return;
     if (h.closest("details:not([open])") !== null) return;
-    if (h.id === "") h.id = freshId(used, i);
+    if (articlesOnly && (h.closest("[data-article-root]") === null || h.closest("[data-footnotes]") !== null)) return;
+    if (h.id === "" || takenByOther(h)) h.id = freshId(used, i);
     items.push({ id: h.id, text, depth: Number(h.tagName[1]) as TocItem["depth"] });
   });
   return items;
@@ -42,7 +50,8 @@ function readItems(scope: HTMLElement): TocItem[] {
 
 // 從中間欄畫出來的標題算目錄。只讀 DOM，不發請求。
 // key 是現在選中的步驟；內容變動（換步驟、晚到、重畫）時，一個畫面最多重算一次。
-export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string): ReadingToc {
+export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string, options?: { articlesOnly?: boolean }): ReadingToc {
+  const articlesOnly = options?.articlesOnly === true;
   const [items, setItems] = useState<TocItem[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -52,7 +61,7 @@ export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string)
     let frame: number | null = null;
     const recompute = (): void => {
       frame = null;
-      const next = readItems(el);
+      const next = readItems(el, articlesOnly);
       setItems((prev) => (sameItems(prev, next) ? prev : next));
     };
     const schedule = (): void => {
@@ -66,7 +75,7 @@ export function useReadingToc(scope: RefObject<HTMLElement | null>, key: string)
       if (frame !== null) window.cancelAnimationFrame(frame);
       setPicked(null);
     };
-  }, [scope, key]);
+  }, [scope, key, articlesOnly]);
 
   // 現在讀到哪：標題進出視窗上段時重算，取最後一個已經越過上緣的標題。還沒捲時是第一個。
   const [seen, setSeen] = useState<string | null>(null);
