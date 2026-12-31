@@ -27,7 +27,7 @@ export function RelatedColumnView({ state, repo }: { state: RelatedState; tasks:
   return (
     <section className="related-column" aria-label="關聯的任務">
       <header className="related-header">
-        <MText fw={700}>關聯的任務</MText>
+        <MText fw={400}>關聯的任務</MText>
         <MText size="sm" c="dimmed">{subtitle(state)}</MText>
       </header>
       <Content state={state} repo={repo} />

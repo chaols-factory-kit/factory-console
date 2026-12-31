@@ -134,7 +134,7 @@ function WholeCard({ view, repo, remember }: Props): ReactNode {
   return (
     <article className={styles.card} data-choice="all">
       <CardTop of={approved.map((x) => ({ k: x.k, station: stationOf(view, x.k) }))} />
-      <h2 className={styles.heading}>{heading}</h2>
+      <h2 className={`${styles.heading} ${styles.alertTitle}`}>{heading}</h2>
       {lead === null ? null : <p className={styles.lead}>{lead}</p>}
       <div className={styles.compare} data-compare="" data-tone="different">
         <span>你核准的</span>

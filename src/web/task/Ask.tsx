@@ -10,7 +10,7 @@ export function Ask({ task, children }: { task: Task; children?: ReactNode }): R
   const items = task.line?.waiting_items ?? [];
   return (
     <section data-block="ask" aria-label="問你什麼" className="ask">
-      <MText component="h3" fw={700} size="md">問你什麼</MText>
+      <MText component="h3" fw={400} size="md">問你什麼</MText>
       <GateContainerAlert task={task} />
       {box === null ? null : <MText size="sm" className="ask-box">{`停在：${box}`}</MText>}
       {items.length === 0 ? (

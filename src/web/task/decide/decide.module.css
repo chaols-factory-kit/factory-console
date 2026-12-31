@@ -11,12 +11,14 @@
   padding-left: 12px;
   border-left: 4px solid var(--wait-accent);
   font-size: 1.4rem;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
+/* 停下來的紅標題是異常，照舊粗。 */
 .titleRed {
   border-left-color: var(--mantine-color-red-7);
+  font-weight: 700;
 }
 
 .output {
@@ -37,7 +39,7 @@
 .todoTitle {
   margin: 0 0 6px;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .todoList {
