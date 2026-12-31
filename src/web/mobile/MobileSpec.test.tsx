@@ -189,23 +189,66 @@ describe("手機規格關卡", () => {
     expect(host.querySelector("[data-doc='requirements'] [data-criteria-row='split']")).not.toBeNull();
   });
 
-  it("拆單是全文，「目錄」列得出 1、1.1", async () => {
-    const tasks = "# 大標題\n\n前面的話\n\n- [ ] 1. 甲\n- [ ] 1.1 乙\n  - 細項\n\n## 後面的節\n";
-    const f = feature(
-      { files: { "tasks.md": { content: tasks, sha: "T1" } } },
-      { requirements: { generated: true, approved: true }, design: { generated: true, approved: true }, tasks: { generated: true, approved: false } },
-    );
+  // 兩個頂層項目加 _Depends:，全文上面才畫得出分批圖（它的「先後順序」不該進目錄）。
+  const TASKS =
+    "# 大標題\n\n前面的話\n\n- [ ] 1. 甲\n  - _Depends: none_\n- [ ] 1.1 乙\n  - 細項\n- [ ] 2. 丙\n  - _Depends: 1_\n\n## 後面的節\n";
+  const tasksGate = { requirements: { generated: true, approved: true }, design: { generated: true, approved: true }, tasks: { generated: true, approved: false } };
+  const tocButton = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-toc-button]");
+  const settle = (): Promise<void> => act(async () => new Promise((r) => setTimeout(r, 40)));
+  const tocItems = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".reading-toc-item")];
+  const openToc = async (): Promise<string[]> => {
+    await settle();
+    await click(tocButton()!);
+    return tocItems().map((b) => b.textContent ?? "");
+  };
+
+  it("拆單是全文，目錄按鈕的選單依序列出項目與後面的節，不列「先後順序」", async () => {
+    const f = feature({ files: { "tasks.md": { content: TASKS, sha: "T1" } } }, tasksGate);
     stubFetch(f, () => json({ ok: true }));
-    const host = await mount();
+    const host = await mount({ ...relOk, parent: null, children: [] });
     const doc = host.querySelector("[role='tabpanel'][data-doc='tasks']")!;
     expect(doc.querySelector("details, input, [data-task-row]")).toBeNull();
     expect(doc.querySelector("h3")?.textContent).toBe("1.1 乙");
     expect(doc.textContent).toContain("前面的話");
     expect(doc.textContent).toContain("細項");
     expect(doc.querySelector(".annotate-host")).not.toBeNull();
-    const toc = [...host.querySelectorAll<HTMLElement>(".spec-toc [data-toc-id]")];
-    expect(toc.map((b) => b.textContent)).toEqual(["1. 甲", "1.1 乙", "後面的節"]);
-    expect(toc.map((b) => document.getElementById(b.dataset.tocId!)?.textContent)).toEqual(["1. 甲", "1.1 乙", "後面的節"]);
+    expect(doc.textContent).toContain("先後順序");
+    // 文章上面沒有收合的「目錄」
+    expect(host.querySelector(".spec-toc")).toBeNull();
+    const titles = ["1. 甲", "1.1 乙", "2. 丙", "後面的節"];
+    expect(await openToc()).toEqual(titles);
+    expect(tocItems().map((b) => document.getElementById(b.dataset.tocId!)?.textContent)).toEqual(titles);
+  });
+
+  it("換分頁後選單換成那一份的標題；標題不到 3 個的那一份沒有按鈕", async () => {
+    const f = feature(
+      {
+        files: {
+          "requirements.md": { content: "## 需求甲\n\n字\n\n## 需求乙\n\n字\n\n## 需求丙\n\n字\n", sha: "R1" },
+          "design.md": { content: "## 只有一節\n\n字\n", sha: "D1" },
+          "tasks.md": { content: TASKS, sha: "T1" },
+        },
+      },
+      tasksGate,
+    );
+    stubFetch(f, () => json({ ok: true }));
+    const host = await mount({ ...relOk, parent: null, children: [] });
+    const tab = (name: string): HTMLElement => [...host.querySelectorAll<HTMLElement>("[role='tab']")].find((t) => t.textContent!.startsWith(name))!;
+
+    await click(tab("需求"));
+    expect(host.querySelector(".spec-toc")).toBeNull();
+    expect(await openToc()).toEqual(["需求甲", "需求乙", "需求丙"]);
+
+    await click(tab("設計"));
+    await settle();
+    expect(host.querySelector(".spec-toc")).toBeNull();
+    expect(tocButton()).toBeNull();
+
+    await click(tab("拆單"));
+    await settle();
+    expect(tocButton()).not.toBeNull();
+    if (tocItems().length === 0) await click(tocButton()!);
+    expect(tocItems().map((b) => b.textContent)).toEqual(["1. 甲", "1.1 乙", "2. 丙", "後面的節"]);
   });
 
   it("核准列在手機固定在底部（分頁列上方）", () => {

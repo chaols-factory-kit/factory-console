@@ -36,6 +36,20 @@
   padding-right: 44px;
 }
 
+/* 決定頁的目錄範圍同一套。好幾個 PR 時各段原本靠外層的 gap 隔開，包了一層之後自己留。 */
+.m-toc-scope > .reading-toc-float ~ * {
+  padding-right: 44px;
+}
+/* 驗證與審查頁把按鈕墊到 48px：目錄照任務頁的 44px。 */
+.m-toc-scope .reading-toc-button,
+.m-toc-scope .reading-toc-item {
+  min-height: 44px;
+}
+.m-toc-scope > .m-verify-pull + .m-verify-pull,
+.m-toc-scope > .m-review-pull + .m-review-pull {
+  margin-top: 12px;
+}
+
 /* 手機頂端：一行約 48px，左 repo 名，右鈴鐺。不橫向捲動。 */
 .m-header {
   position: sticky;

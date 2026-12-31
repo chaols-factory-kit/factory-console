@@ -23,6 +23,7 @@ import { MobileDiffReader } from "./MobileDiffReader.tsx";
 import { MobileGateHead } from "./MobileGateHead.tsx";
 import { useDiffReads, type PullReads } from "./useDiffReads.ts";
 import { MobileStepBack } from "./MobileStepBack.tsx";
+import { MobileTocScope } from "./MobileTocScope.tsx";
 
 const sameSet = (a: string[], b: string[]): boolean => a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n");
 
@@ -263,9 +264,11 @@ export function MobileReview({
           )
         ) : null}
       </NextBar>
-      {pulls.map((p) => (
-        <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} accountUnknown={task.account_unknown === true} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
-      ))}
+      <MobileTocScope tocKey="review">
+        {pulls.map((p) => (
+          <PullSection key={p.number} pull={p} taskNumber={task.number} stale={anyStale} accountUnknown={task.account_unknown === true} group={group} repo={repo} reads={off ? (diff.pulls[p.number] ?? null) : null} />
+        ))}
+      </MobileTocScope>
       {/* 排在合併佇列裡：「退回」原本的位置寫「合併中」 */}
       {SHOWCASE ? null : <MergingLines task={task} />}
       <MobileStepBack task={task} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />

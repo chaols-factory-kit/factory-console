@@ -24,6 +24,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import { OfParent, useSubtask } from "../relations/SubtaskContext.tsx";
 import { formatTime } from "../time.ts";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
+import { MobileTocScope } from "./MobileTocScope.tsx";
 
 // 手機回答畫面。送出走電腦版同一條 /answer 與 /status，不新增路由。
 // 任務內文與提問是別人寫的，一律當文字節點放。
@@ -214,47 +215,21 @@ function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): Reac
           <AnswerHeading task={task} />
           <HelpButton block="手機答覆" />
         </div>
-        <h3>廠主原本寫的話</h3>
-        <div className="m-text">
-          <Text taskLinks>{task.body}</Text>
-        </div>
-        {deciding ? (
-          <>
-            <h3>工人問的題目</h3>
-            {shown === null ? (
-              <p>找不到題目</p>
-            ) : (
-              <div className="m-text">
-                {inline ? (
-                  <ArticleQuestion
-                    markdown={shown}
-                    questions={asked}
-                    picks={picks}
-                    owns={owns}
-                    onPicks={setPicks}
-                    onOwns={setOwns}
-                    annotate={annotate}
-                  />
-                ) : (
-                  <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile />
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <h3>
-              <StationName box="分辨">站的提問</StationName>
-            </h3>
-            {question === null ? (
-              <p>讀不到提問</p>
-            ) : (
-              <>
-                <p className="m-ask-at">{formatTime(question.at)}</p>
+        <MobileTocScope tocKey="answer">
+          <h3>廠主原本寫的話</h3>
+          <div className="m-text">
+            <Text taskLinks>{task.body}</Text>
+          </div>
+          {deciding ? (
+            <>
+              <h3>工人問的題目</h3>
+              {shown === null ? (
+                <p>找不到題目</p>
+              ) : (
                 <div className="m-text">
                   {inline ? (
                     <ArticleQuestion
-                      markdown={question.body}
+                      markdown={shown}
                       questions={asked}
                       picks={picks}
                       owns={owns}
@@ -263,13 +238,41 @@ function AnswerPage({ task, failure, number, banners }: MobileAnswerProps): Reac
                       annotate={annotate}
                     />
                   ) : (
-                    <AnnotatableText doc="triage" markdown={question.body} scope={scope} mobile />
+                    <AnnotatableText doc="triage" markdown={shown} scope={scope} mobile />
                   )}
                 </div>
-              </>
-            )}
-          </>
-        )}
+              )}
+            </>
+          ) : (
+            <>
+              <h3>
+                <StationName box="分辨">站的提問</StationName>
+              </h3>
+              {question === null ? (
+                <p>讀不到提問</p>
+              ) : (
+                <>
+                  <p className="m-ask-at">{formatTime(question.at)}</p>
+                  <div className="m-text">
+                    {inline ? (
+                      <ArticleQuestion
+                        markdown={question.body}
+                        questions={asked}
+                        picks={picks}
+                        owns={owns}
+                        onPicks={setPicks}
+                        onOwns={setOwns}
+                        annotate={annotate}
+                      />
+                    ) : (
+                      <AnnotatableText doc="triage" markdown={question.body} scope={scope} mobile />
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </MobileTocScope>
         {parked ? <p>先放著：這筆還沒開始，先不用回答。</p> : null}
         <NextBar task={task} flow={flowAtPress}>
           {deciding ? (

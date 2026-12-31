@@ -7,7 +7,6 @@ import { Providers } from "../Providers.tsx";
 import { TOC_STEPS } from "../task/ReadingToc.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TasksDoc } from "./TasksDoc.tsx";
-import { tocOfTasks } from "./titles.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -167,20 +166,6 @@ describe.each([
     expect(h.querySelector("input")).toBeNull();
   });
 
-  it("目錄列得出項目與前後的節，id 對得到畫面上的標題", async () => {
-    const h = await doc();
-    const toc = tocOfTasks(md);
-    expect(toc.map((t) => [t.depth, t.text])).toEqual([
-      [2, "1. 預覽內容"],
-      [3, "1.1 清單的 seed 資料"],
-      [3, "1.2 補初始資料"],
-      [2, "2. 清單"],
-      [2, "跟別的規格重疊"],
-    ]);
-    expect(toc.map((t) => t.id)).toEqual([...h.querySelectorAll("h2, h3")].map((e) => e.id));
-    expect(new Set(toc.map((t) => t.id)).size).toBe(toc.length);
-  });
-
   it("要核准時有標註的殼，沒有來源任務的規格沒有", async () => {
     expect((await doc()).querySelector(".annotate-host")).not.toBeNull();
     const none = await mount(<TasksDoc feature={feature(md, null)} annotate mobile={false} />);
@@ -213,13 +198,8 @@ describe("拆單的標註位置", () => {
   });
 });
 
-describe("tocOfTasks", () => {
+describe("拆單的目錄", () => {
   it("任務頁的拆單掛浮動目錄", () => {
     expect(TOC_STEPS.has("spec-tasks")).toBe(true);
-  });
-
-  it("程式碼區塊裡的不算", () => {
-    const md = "- [ ] 1. 甲\n  ```\n  - [ ] 9. 假的\n  ## 也是假的\n  ```\n";
-    expect(tocOfTasks(md).map((t) => t.text)).toEqual(["1. 甲"]);
   });
 });

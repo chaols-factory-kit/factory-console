@@ -9,7 +9,7 @@ import { Text } from "../Text.tsx";
 import { useIsMobile } from "../useIsMobile.ts";
 import { ReqHits } from "./ReqHits.tsx";
 import type { ReqJumpState } from "./reqJump.ts";
-import { tocOf, type TocEntry } from "./titles.ts";
+import { tocOf } from "./titles.ts";
 
 // 共用文件區：需求、畫面、設計、拆單四個分頁，加右側目錄。
 export type DocTab = "requirements" | "screen" | "design" | "tasks";
@@ -42,7 +42,6 @@ export function SpecDocs({
   tab: controlledTab,
   onTab,
   tasksView,
-  tasksToc,
   toc: showToc = true,
   tabs: showTabs = true,
   annotate = false,
@@ -54,7 +53,7 @@ export function SpecDocs({
   annotate?: boolean;
   // 畫不畫分頁。任務頁左欄已經選好哪一份，傳 false；其他呼叫端不傳。
   tabs?: boolean;
-  // 畫不畫自己的目錄。任務頁的目錄在右欄，傳 false。
+  // 畫不畫自己的目錄。任務頁與手機規格核准頁用右上角的目錄按鈕，傳 false。
   toc?: boolean;
   feature: SpecFeature;
   // 讀取失敗的文件與原因（鍵是分頁）。
@@ -69,8 +68,6 @@ export function SpecDocs({
   onTab?: (t: DocTab) => void;
   // 拆單分頁的內容。不傳就是 tasks.md 全文。
   tasksView?: ReactNode;
-  // 拆單分頁的目錄怎麼算。拆單全文的項目也是標題，傳 tocOfTasks。不傳就只列標題行。
-  tasksToc?: (markdown: string) => TocEntry[];
 }): ReactNode {
   const mobile = useIsMobile();
   const isNarrow = narrow ?? mobile;
@@ -84,7 +81,7 @@ export function SpecDocs({
   const file = tab === "screen" ? null : feature.files[FILE[tab]];
   // 只有需求那一份畫成左右對照。
   const criteria = tab === "requirements";
-  const toc = !file || !showToc ? [] : tab === "tasks" && tasksToc ? tasksToc(file.content) : tocOf(file.content, true, criteria);
+  const toc = !file || !showToc ? [] : tocOf(file.content, true, criteria);
 
   let body: ReactNode;
   if (tab === "screen") {
