@@ -23,16 +23,18 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.5, 3.2, 3.3, 4.2, 4.3_
   - _Boundary: B1 目錄與任務頁驗證站_
 
-- [ ] 2. 手機四個決定頁
+- [x] 2. 手機四個決定頁
   - _Depends: 1_
-- [ ] 2.1 驗證關卡、審查關卡、回答頁掛上目錄
+- [x] 2.1 驗證關卡、審查關卡、回答頁掛上目錄
   - 新增 `src/web/mobile/MobileTocScope.tsx`，照 `design.md` B2 的介面與「包哪一段」的表
   - `MobileVerify.tsx`、`MobileReview.tsx`、`MobileAnswer.tsx` 包上它
   - `mobile.css` 加 `.m-toc-scope > .reading-toc-float ~ *` 的右邊讓開 44px
   - 可觀察完成狀態：`MobileTocScope.test.tsx` 看得到：三頁的文章標題 3 個以上時有目錄按鈕，不到 3 個沒有；選單裡沒有「PR #」「工人問的題目」「廠主原本寫的話」；回答頁列任務內文與提問的標題；驗證關卡頁收合的「程式檢查結果」裡的標題不列，打開後列出；回答頁讀取完成後按鈕照樣出現
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6, 3.1, 3.2, 3.3, 3.4, 4.1, 4.3_
   - _Boundary: B2 手機四個決定頁_
-- [ ] 2.2 手機的規格核准頁掛上目錄，拿掉收合的「目錄」
+  - _偏離原計畫：design.md 寫「預覽的情境都是現成的，不用新增初始資料」，實際上 `seed/issues/9140.json` 的提問少了派工的站名註記，手機回答頁寫「找不到題目」、沒有標題可列。在那一則留言補上第一行 `<!-- fac-station: dispatch -->`，情境與驗收照原樣_
+  - _偏離原計畫：`mobile.css` 多兩條。驗證與審查頁原本把按鈕墊到 48px，目錄按鈕與選單項目固定成跟任務頁一樣的 44px；好幾個 PR 時各段之間補回 12px 的間距（多包一層之後外層的 gap 隔不到它們）_
+- [x] 2.2 手機的規格核准頁掛上目錄，拿掉收合的「目錄」
   - `MobileSpec.tsx` 用 `MobileTocScope` 包住 `article.m-doc` 裡的 `SpecDocs`，`tocKey` 是現在的分頁
   - `SpecDocs` 傳 `toc={false}`，不再傳 `tasksToc`
   - 拿掉沒有人用的 `tasksToc`（`SpecDocs.tsx`）與 `tocOfTasks`（`titles.ts`）

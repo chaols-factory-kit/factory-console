@@ -27,6 +27,7 @@ import { MobileDiffReader } from "./MobileDiffReader.tsx";
 import { MobileGateHead } from "./MobileGateHead.tsx";
 import { useDiffReads } from "./useDiffReads.ts";
 import { MobileStepBack } from "./MobileStepBack.tsx";
+import { MobileTocScope } from "./MobileTocScope.tsx";
 
 const CONFIRM_TEXT = "合併會直接上線，上線站不回滾，壞了要你自己回滾";
 
@@ -122,6 +123,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
       </a>
       <MobileGateHead task={task} pull={pulls[0] ?? null} repo={repo} />
       <QueueCheckMoving task={task} />
+      <MobileTocScope tocKey="verify">
       {pulls.length === 0 ? <p>沒有開著的 PR</p> : null}
       {pulls.map((pull) => {
         const result = done[pull.number];
@@ -209,6 +211,7 @@ export function MobileVerify({ task, repo }: { task: Task; repo: string }): Reac
           </article>
         );
       })}
+      </MobileTocScope>
       {task.queue_check !== undefined && !SHOWCASE ? <QueueCheckNote check={task.queue_check} /> : null}
       <MobileStepBack task={task} disabled={anyLocked || checking} group={group} onSend={() => setFrom("back")} showBar={from === "back"} />
     </section>

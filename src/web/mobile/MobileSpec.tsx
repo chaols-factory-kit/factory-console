@@ -5,6 +5,7 @@ import type { PollStamp } from "../poll/stamps.ts";
 import type { Stale } from "../poll/usePoll.ts";
 import { MobileBanners, type MobileBannersProps } from "./MobileBanners.tsx";
 import { MobilePageSkel } from "./MobilePageSkel.tsx";
+import { MobileTocScope } from "./MobileTocScope.tsx";
 import { Skel } from "../skeleton/Skel.tsx";
 import type { LoadKey, Relations, SpecFeature, Task } from "../../shared/model.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
@@ -13,7 +14,6 @@ import { usePageLoad } from "../load/usePageLoad.ts";
 import { ReqJumpContext, useReqJumpState } from "../docs/reqJump.ts";
 import { SpecDocs, type DocTab } from "../docs/SpecDocs.tsx";
 import { TasksDoc } from "../docs/TasksDoc.tsx";
-import { tocOfTasks } from "../docs/titles.ts";
 import { useIsMobile } from "../useIsMobile.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SpecBar } from "../task/stations/SpecBar.tsx";
@@ -303,16 +303,18 @@ export function MobileSpec({
       {stale ? <p role="alert">文件在你打開之後被改過，已重新載入，請重讀</p> : null}
       <article className="m-doc" aria-label={`${tab}.md 全文`}>
         <ReqJumpContext.Provider value={reqJump}>
-          <SpecDocs
-            feature={feature}
-            narrow
-            annotate
-            tab={tab}
-            onTab={pick}
-            reqJump={reqJump}
-            tasksView={<TasksDoc feature={feature} annotate mobile={mobile} linked {...(tasks === null ? {} : { graph: { tasks, relations: closedRel.state } })} />}
-            tasksToc={tocOfTasks}
-          />
+          <MobileTocScope tocKey={tab}>
+            <SpecDocs
+              feature={feature}
+              narrow
+              annotate
+              toc={false}
+              tab={tab}
+              onTab={pick}
+              reqJump={reqJump}
+              tasksView={<TasksDoc feature={feature} annotate mobile={mobile} linked {...(tasks === null ? {} : { graph: { tasks, relations: closedRel.state } })} />}
+            />
+          </MobileTocScope>
         </ReqJumpContext.Provider>
       </article>
       {/* 走到這裡就是有一道要核准：同一筆馬上又有下一道時，核准列換成它自己的按鈕。 */}
