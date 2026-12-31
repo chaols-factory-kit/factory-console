@@ -1130,6 +1130,100 @@ describe("返回位置", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  const scrollTo320 = async (): Promise<void> => {
+    Object.defineProperty(window, "scrollY", { value: 320, configurable: true });
+    await act(async () => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+  };
+  const paneList = (
+    <div className="m-pane">
+      <UpdateLog mobile />
+    </div>
+  );
+  const paneOf = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".m-pane")!;
+  const scrollPaneTo = async (pane: HTMLElement, top: number): Promise<void> => {
+    pane.scrollTop = top;
+    await act(async () => {
+      pane.dispatchEvent(new Event("scroll"));
+    });
+  };
+
+  it.each([
+    ["到別頁", "#/done", [0, 0]],
+    ["到規格頁", "#/update-log/1", [0, 320]],
+  ])("捲下去之後%s，回來停的位置（電腦版）", async (_name, away, expected) => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    await scrollTo320();
+    await go(away);
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    await go("#/update-log");
+    scrollTo.mockClear();
+    await mountHost(<UpdateLog />);
+    expect(scrollTo.mock.calls).toEqual([expected]);
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  // 換頁時別頁比較短，瀏覽器把位置夾回去，清單還掛著就收到一次捲動。
+  it("離開之後清單還掛著時收到的捲動不記", async () => {
+    stubApi(list);
+    const first = await mount(<UpdateLog />);
+    await go("#/done");
+    await scrollTo320();
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    await go("#/update-log");
+    scrollTo.mockClear();
+    await mountHost(<UpdateLog />);
+    expect(scrollTo.mock.calls).toEqual([[0, 0]]);
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  // 清單讀到之前是很短的讀取畫面，瀏覽器把視窗夾到它的高度，也會發捲動。
+  it("讀到清單之前收到的捲動不記：回來仍在最上面", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await held;
+        return json({ items: list, built_at: at(12, 16, 9), refreshing: false, refresh_error: null });
+      }),
+    );
+    const host = await mountHost(<UpdateLog />);
+    await scrollTo320();
+    await act(async () => release());
+    expect(issues(host).length).toBeGreaterThan(0);
+    expect(scrollTo.mock.calls).toEqual([[0, 0]]);
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
+  it("手機掛著沒卸載的清單：到別頁窗格回到最上面，到規格頁不動", async () => {
+    await go("#/m/specs");
+    stubApi(list);
+    const host = await mountHost(paneList);
+    await scrollPaneTo(paneOf(host), 480);
+    await go("#/m/specs/alpha");
+    expect(paneOf(host).scrollTop).toBe(480);
+    await go("#/m/done");
+    expect(paneOf(host).scrollTop).toBe(0);
+  });
+
+  it("手機：到別頁之後重新掛起來的清單在最上面", async () => {
+    await go("#/m/specs");
+    stubApi(list);
+    const first = await mount(paneList);
+    await scrollPaneTo(paneOf(first.host), 480);
+    await go("#/m/more");
+    await act(async () => first.root.unmount());
+    first.host.remove();
+    await go("#/m/specs");
+    const host = await mountHost(paneList);
+    expect(paneOf(host).scrollTop).toBe(0);
+  });
+
   it("程式碼沒有寫入 localStorage 或 sessionStorage", () => {
     const dir = `${process.cwd()}/src/web/updatelog/`;
     for (const f of readdirSync(dir).filter((n) => /\.(ts|tsx)$/.test(n) && !/\.test\./.test(n))) {
