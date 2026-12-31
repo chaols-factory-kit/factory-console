@@ -9,7 +9,7 @@ import type { UpdateLogItem } from "../../shared/update-log.ts";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { TestShell } from "../testing.tsx";
 import { UpdateLog } from "./UpdateLog.tsx";
-import { resetViewState } from "./viewState.ts";
+import { resetViewState, viewState } from "./viewState.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -121,7 +121,7 @@ describe("等級圖", () => {
     for (const l of ["important", "notice", "normal"]) expect(cells(host, l)).toHaveLength(n);
   });
 
-  it("有則數的格寫數字、帶日期與等級的 aria-label、掛現有的 sev 類別；空格沒有字、不能停；收起的小事也算", async () => {
+  it("有則數的格寫數字、帶日期與等級的 aria-label、掛現有的 sev 類別；空格沒有字、不能停也不能點；收起的小事也算", async () => {
     stubApi(ITEMS);
     const host = await mountHost(<UpdateLog mobile />);
     expect(filled(host, "major")).toEqual([["12/15，重大 1 則", "1"]]);
@@ -135,8 +135,12 @@ describe("等級圖", () => {
       expect(empty.hasAttribute("aria-label")).toBe(false);
       expect(empty.classList.contains("sev")).toBe(false);
       expect(empty.hasAttribute("tabindex")).toBe(false);
+      expect(empty.tagName).toBe("SPAN");
     }
-    expect(chart(host)!.querySelector("button, a, [tabindex]")).toBeNull();
+    // 能停的只有有則數的那幾格
+    const stops = [...chart(host)!.querySelectorAll("button, a, [tabindex]")];
+    expect(stops).toHaveLength(3);
+    expect(stops.every((s) => s.textContent !== "" && s.hasAttribute("data-level"))).toBe(true);
   });
 
   it("時間軸隔幾格寫一個：一天以上寫日期，不到一天寫時刻", async () => {
@@ -241,6 +245,262 @@ describe("等級圖", () => {
   });
 });
 
+const tooltip = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="tooltip"]');
+const tooltipLines = (): (string | null)[] => [...tooltip()!.querySelectorAll("[data-tip]")].map((e) => e.textContent);
+const stop = (host: HTMLElement, level: string, nth = 0): HTMLElement => cells(host, level).filter((c) => c.textContent !== "")[nth]!;
+// floating-ui 收起焦點開的說明要等一個 0 毫秒的計時器
+const tick = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 5));
+  });
+};
+const fire = async (el: Element, type: "mouseenter" | "mouseleave"): Promise<void> => {
+  await act(async () => {
+    el.dispatchEvent(new MouseEvent(type));
+    // React 的 onMouseLeave 聽的是 mouseout
+    if (type === "mouseleave") el.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
+  });
+  await tick();
+};
+const focus = async (el: HTMLElement, on: boolean): Promise<void> => {
+  await act(async () => {
+    if (on) el.focus();
+    else el.blur();
+  });
+  await tick();
+};
+
+// 12/15 下午一點多的六則重大（新到舊：16 … 11），怎麼分格都落在同一格。「全部」這時兩小時一格
+const SIX = [16, 15, 14, 13, 12, 11].map((n) => item(n, { severity: "major", shipped_at: new Date(2026, 11, 15, 13, n).toISOString() }));
+
+describe("格子的說明", () => {
+  it("滑過去寫日期、等級、則數，列最新 4 則標題，其他寫「還有 N 則」；移開就消失", async () => {
+    stubApi(SIX);
+    const host = await mountHost(<UpdateLog />);
+    expect(tooltip()).toBeNull();
+    await fire(stop(host, "major"), "mouseenter");
+    expect(tooltipLines()).toEqual(["12/15 12:00 – 14:00　重大 6 則", "標題16", "標題15", "標題14", "標題13", "還有 2 則"]);
+    await fire(stop(host, "major"), "mouseleave");
+    expect(tooltip()).toBeNull();
+  });
+
+  it("4 則以內不寫「還有 N 則」", async () => {
+    stubApi(SIX.slice(0, 4));
+    const host = await mountHost(<UpdateLog />);
+    await fire(stop(host, "major"), "mouseenter");
+    expect(tooltipLines()).toEqual(["12/15 12:00 – 14:00　重大 4 則", "標題16", "標題15", "標題14", "標題13"]);
+  });
+
+  it("鍵盤停在格子上顯示一樣的說明，焦點移開就消失", async () => {
+    stubApi(SIX);
+    const host = await mountHost(<UpdateLog />);
+    await focus(stop(host, "major"), true);
+    expect(tooltipLines()[0]).toBe("12/15 12:00 – 14:00　重大 6 則");
+    expect(tooltipLines().at(-1)).toBe("還有 2 則");
+    await focus(stop(host, "major"), false);
+    expect(tooltip()).toBeNull();
+  });
+
+  it("有數字的格是原生按鈕，Enter 等於點它；空格停上去沒有說明", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    const full = stop(host, "major");
+    expect(full.tagName).toBe("BUTTON");
+    expect(full.getAttribute("type")).toBe("button");
+    await fire(cells(host, "notice")[0]!, "mouseenter");
+    expect(tooltip()).toBeNull();
+  });
+
+  it("手機版沒有說明", async () => {
+    stubApi(SIX);
+    const host = await mountHost(<UpdateLog mobile />);
+    await fire(stop(host, "major"), "mouseenter");
+    expect(tooltip()).toBeNull();
+    await focus(stop(host, "major"), true);
+    expect(tooltip()).toBeNull();
+  });
+});
+
+const backButton = (host: HTMLElement): HTMLElement | undefined => byText(chart(host)!, "button", "回到");
+const pressed = (host: HTMLElement): (string | null)[] => [...host.querySelectorAll('[aria-label="時段"] [aria-pressed="true"]')].map((e) => e.textContent);
+const rangeButton = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>('button[aria-label^="自訂時段"]')!;
+const range = (host: HTMLElement): string => rangeButton(host).getAttribute("aria-label")!.replace("自訂時段，現在是 ", "");
+const menu = (host: HTMLElement, name: string): string => byText(host, "button[aria-haspopup]", name)!.textContent!;
+const listed = (host: HTMLElement): (string | null)[] => [...host.querySelectorAll(".ul-row")].map((e) => e.getAttribute("data-issue"));
+const preset = async (host: HTMLElement, name: string): Promise<void> => click(byText(host, '[aria-label="時段"] button', name));
+async function pickOption(host: HTMLElement, menuName: string, option: string): Promise<void> {
+  await click(byText(host, "button[aria-haspopup]", menuName));
+  const label = byText(host, `[role="group"][aria-label="${menuName}"] label`, option)!;
+  await click(document.getElementById(label.getAttribute("for")!));
+  await click(byText(host, "button[aria-haspopup]", menuName));
+}
+async function custom(host: HTMLElement, which: "今天" | "昨天"): Promise<void> {
+  await click(rangeButton(host));
+  await click(byText(host, '[aria-label="自訂時段"] button', which));
+  await click(byText(host, '[aria-label="自訂時段"] button', "套用"));
+}
+
+describe("點格子縮小範圍", () => {
+  it("時段變成那一格、按鈕都不亮、「等級」只剩那一級，清單則數等於格子上的數字", async () => {
+    stubApi([...SIX, item(2, { severity: "normal", shipped_at: at(15, 13) }), item(1, { severity: "major", shipped_at: at(8, 12) })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(backButton(host)).toBeUndefined();
+    const cell = stop(host, "major", 1);
+    expect(cell.textContent).toBe("6");
+    await click(cell);
+    expect(pressed(host)).toEqual([]);
+    expect(rangeButton(host).getAttribute("data-on")).toBe("true");
+    // 有 12/8 那一則，「全部」這時半天一格
+    expect(range(host)).toBe("12/15 12:00 到 12/16 0:00");
+    expect(menu(host, "等級")).toBe("等級重大");
+    expect(listed(host)).toEqual(["16", "15", "14", "13", "12", "11"]);
+    expect(window.location.hash).toBe("#/update-log?sev=major");
+  });
+
+  it("搜尋字、「類型」、「證據」維持原樣", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    await search(host, "標題");
+    await pickOption(host, "類型", "改進");
+    await pickOption(host, "證據", "沒有證據");
+    await click(stop(host, "major"));
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe("標題");
+    expect(menu(host, "類型")).toBe("類型改進");
+    expect(menu(host, "證據")).toBe("證據沒有證據");
+    expect(listed(host)).toEqual(["4"]);
+  });
+
+  it("時段到現在、點最後一格：訖還是現在", async () => {
+    stubApi([item(9, { shipped_at: at(16, 8) }), ...ITEMS]);
+    const host = await mountHost(<UpdateLog />);
+    const all = cells(host, "normal").filter((c) => c.textContent !== "");
+    await click(all.at(-1));
+    expect(range(host)).toBe("12/16 0:00 到 現在");
+    expect(listed(host)).toEqual(["9"]);
+  });
+
+  it("「回到…」寫原本選的：全部時間、最近 24 小時、自訂的時段", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    await click(stop(host, "major"));
+    expect(backButton(host)!.textContent).toBe("回到全部時間");
+    await preset(host, "24 小時");
+    await click(stop(host, "major"));
+    expect(backButton(host)!.textContent).toBe("回到最近 24 小時");
+    await custom(host, "昨天");
+    await click(stop(host, "major"));
+    expect(backButton(host)!.textContent).toBe("回到自訂的時段");
+    await click(backButton(host));
+    expect(range(host)).toBe("12/15 0:00 到 12/16 0:00");
+    expect(backButton(host)).toBeUndefined();
+  });
+
+  it("按「回到…」回到原本的時段與原本勾的等級", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    await preset(host, "48 小時");
+    await pickOption(host, "等級", "重大");
+    await pickOption(host, "等級", "一般");
+    await click(stop(host, "major"));
+    expect(menu(host, "等級")).toBe("等級重大");
+    await click(backButton(host));
+    expect(pressed(host)).toEqual(["48 小時"]);
+    expect(menu(host, "等級")).toBe("等級重大、一般");
+    expect(backButton(host)).toBeUndefined();
+  });
+
+  it("縮小之後再點一格，「回到…」仍回到點第一格之前", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    await click(stop(host, "major"));
+    const first = range(host);
+    await click(stop(host, "major"));
+    expect(range(host)).not.toBe(first);
+    await click(backButton(host));
+    expect(pressed(host)).toEqual(["全部"]);
+    expect(menu(host, "等級")).toBe("等級");
+  });
+
+  it("只有一格：只勾那一級，不換時段、沒有「回到…」、說明收起", async () => {
+    stubApi(ITEMS);
+    viewState.time = { preset: "all", custom: { from: new Date(2026, 11, 15, 14).getTime(), to: new Date(2026, 11, 15, 14, 5).getTime() }, zoom: null };
+    const host = await mountHost(<UpdateLog />);
+    expect(cells(host, "major")).toHaveLength(1);
+    const before = range(host);
+    await fire(stop(host, "major"), "mouseenter");
+    expect(tooltip()).not.toBeNull();
+    await click(stop(host, "major"));
+    expect(tooltip()).toBeNull();
+    expect(range(host)).toBe(before);
+    expect(menu(host, "等級")).toBe("等級重大");
+    expect(backButton(host)).toBeUndefined();
+  });
+
+  it("縮小之後按時段按鈕、套用自訂、按「看全部」，「回到…」消失，原本勾的也不再記著", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    await click(stop(host, "major"));
+    await preset(host, "全部");
+    expect(backButton(host)).toBeUndefined();
+    expect(viewState.beforeZoom).toBeNull();
+    // 這時勾著重大；再點一格，回到的是勾著重大
+    await click(stop(host, "major"));
+    await click(backButton(host));
+    expect(menu(host, "等級")).toBe("等級重大");
+
+    await click(stop(host, "major"));
+    await custom(host, "今天");
+    expect(backButton(host)).toBeUndefined();
+    expect(viewState.beforeZoom).toBeNull();
+
+    // 縮到 12/15 之後改勾重要（12/8 那一則），清單是空的，出現「看全部」
+    await preset(host, "全部");
+    await click(stop(host, "major"));
+    await pickOption(host, "等級", "重要");
+    await pickOption(host, "等級", "重大");
+    await click(byText(host, "button", "全部時間有"));
+    expect(backButton(host)).toBeUndefined();
+    expect(viewState.beforeZoom).toBeNull();
+  });
+
+  it("看規格再返回仍有「回到…」，按了回得去", async () => {
+    stubApi(ITEMS);
+    const { host, root } = await mount(<UpdateLog />);
+    await click(stop(host, "major"));
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+    const again = await mountHost(<UpdateLog />);
+    expect(backButton(again)!.textContent).toBe("回到全部時間");
+    await click(backButton(again));
+    expect(pressed(again)).toEqual(["全部"]);
+    expect(menu(again, "等級")).toBe("等級");
+  });
+
+  it("離開更新日誌，記著的等級一起清掉", async () => {
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog />);
+    await click(stop(host, "major"));
+    expect(viewState.beforeZoom).toEqual([]);
+    await act(async () => {
+      window.history.replaceState(null, "", "#/home");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(viewState.beforeZoom).toBeNull();
+  });
+
+  it("手機版點了直接縮小範圍", async () => {
+    window.history.replaceState(null, "", "#/m/specs");
+    stubApi(ITEMS);
+    const host = await mountHost(<UpdateLog mobile />);
+    await click(stop(host, "major"));
+    expect(listed(host)).toEqual(["4"]);
+    await click(backButton(host));
+    expect(listed(host)).toContain("2");
+  });
+});
+
 describe("等級圖的樣式宣告", () => {
   const css = (): string => readFileSync(resolve("src/web/updatelog/LevelChart.module.css"), "utf8");
 
@@ -253,5 +513,9 @@ describe("等級圖的樣式宣告", () => {
     expect(css()).toMatch(/\[data-mobile\][^{]*\.cell[^{]*\{[^}]*height:\s*44px/);
     expect(css()).toMatch(/\[data-mobile\]\s+\.grid\s*\{[^}]*grid-template-columns:\s*52px/);
     expect(css()).toMatch(/\[data-mobile\][^{]*small\s*\{[^}]*display:\s*block/);
+  });
+
+  it("手機版的「回到…」高 44px", () => {
+    expect(css()).toMatch(/\[data-mobile\]\s+\.head\s+\.back\s*\{[^}]*height:\s*44px/);
   });
 });
