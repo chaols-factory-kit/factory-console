@@ -14,7 +14,7 @@ import { UpdateLog } from "./UpdateLog.tsx";
 import { UpdateLogDetail } from "./UpdateLogDetail.tsx";
 import { clampZoom, pinchZoom } from "./Lightbox.tsx";
 import { POLL_MAX } from "./useUpdateLogFeed.ts";
-import { resetViewState } from "./viewState.ts";
+import { resetViewState, viewState } from "./viewState.ts";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -45,6 +45,11 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+// 打開是「7 天」。驗換頁與跨週的那幾組，先把時段擺在「全部」。直接寫記憶體，不經過按鈕：按鈕會順便把週清掉。
+const chooseAll = (): void => {
+  viewState.time = { preset: "all", custom: null, zoom: null };
+};
 
 // 2026-12-16 是週三，12-14 是那一週的週一。用本機時間造，跟畫面分日同一個時區。
 const at = (m: number, d: number, h: number): string => new Date(2026, m - 1, d, h).toISOString();
@@ -193,7 +198,44 @@ describe("一列", () => {
   });
 });
 
+describe("打開時的時段是「7 天」", () => {
+  // 「現在」是 12/16 9:00。12/8 那一則在 7 天以外。
+  const list = [item(2, { shipped_at: at(12, 16, 8), severity: "normal" }), item(1, { shipped_at: at(12, 8, 8), severity: "major" })];
+
+  it.each([
+    ["電腦版", false, "#/update-log"],
+    ["手機版", true, "#/m/specs"],
+  ])("選著「7 天」，清單與等級圖只算最近 7 天；按「全部」看得到更早的（%s）", async (_name, mobile, hash) => {
+    await go(hash);
+    stubApi(list);
+    const host = await mountHost(<UpdateLog mobile={mobile} />);
+    const head = (): string => host.querySelector('section[aria-label="每段時間上線的等級"] [data-head]')!.textContent ?? "";
+    expect(pressed(host)).toEqual(["7 天"]);
+    expect(range(host)).toBe("12/9 9:00 到 現在");
+    expect(issues(host)).toEqual(["2"]);
+    expect(pagers(host)).toHaveLength(0);
+    expect(head()).toContain("最近 7 天");
+    expect(head()).toContain("上線 1 則");
+    await click(preset(host, "全部"));
+    expect(pressed(host)).toEqual(["全部"]);
+    expect(head()).toContain("上線 2 則");
+    await click(turn(host, "較舊一週 ›"));
+    expect(issues(host)).toEqual(["1"]);
+  });
+
+  it("最近 7 天一則都沒有：寫「這段時間沒有符合的更新」，時段照樣可以改", async () => {
+    stubApi([item(1, { shipped_at: at(11, 30, 10) })]);
+    const host = await mountHost(<UpdateLog />);
+    expect(pressed(host)).toEqual(["7 天"]);
+    expect(host.textContent).toContain("這段時間沒有符合的更新");
+    expect(byText(host, "button", "全部時間有 1 則，看全部")).toBeTruthy();
+    await click(preset(host, "30 天"));
+    expect(issues(host)).toEqual(["1"]);
+  });
+});
+
 describe("分週", () => {
+  beforeEach(chooseAll);
   const items = [
     item(3, { shipped_at: at(12, 16, 8) }),
     item(2, { shipped_at: at(12, 14, 10) }),
@@ -201,7 +243,7 @@ describe("分週", () => {
     item(1, { shipped_at: at(11, 30, 10) }),
   ];
 
-  it("打開是「全部」與最新一週；上下各一組換頁，單位是「則」，跳過沒有資料的週", async () => {
+  it("選著「全部」：最新一週；上下各一組換頁，單位是「則」，跳過沒有資料的週", async () => {
     stubApi(items);
     const host = await mountHost(<UpdateLog />);
     expect(pressed(host)).toEqual(["全部"]);
@@ -422,6 +464,7 @@ describe("標籤、順序、等級標示", () => {
 });
 
 describe("篩選與搜尋", () => {
+  beforeEach(chooseAll);
   const list = [
     item(1, { kind: "feature", shipped_at: at(12, 16, 10), evidence: [ev("a.png")] }),
     item(2, { kind: "bug", shipped_at: at(12, 16, 9), evidence: [ev("a.webm", "video")] }),
@@ -974,6 +1017,7 @@ describe("讀完標記（#1717）", () => {
 });
 
 describe("返回位置", () => {
+  beforeEach(chooseAll);
   const list = [item(2, { shipped_at: at(12, 16, 10) }), item(1, { shipped_at: at(11, 30, 10), title: "舊週的一則" })];
 
   it("離開再回來：頁、展開都還原（記憶體，不靠網址）", async () => {
@@ -1016,13 +1060,13 @@ describe("返回位置", () => {
     expect(issues(host)).toEqual(["2"]);
   });
 
-  it("到別頁再回來：「全部」與最新一週", async () => {
+  it("到別頁再回來：「7 天」", async () => {
     stubApi(list);
     const first = await mount(<UpdateLog />);
-    await click(preset(first.host, "30 天"));
+    await click(preset(first.host, "全部"));
     await click(turn(first.host, "較舊一週 ›"));
     const host = await leaveAndReturn(first, "#/done");
-    expect(pressed(host)).toEqual(["全部"]);
+    expect(pressed(host)).toEqual(["7 天"]);
     expect(issues(host)).toEqual(["2"]);
   });
 
@@ -1042,12 +1086,14 @@ describe("返回位置", () => {
     first.host.remove();
     stubNextWeek();
     await go(home);
+    chooseAll();
     const host = await mountHost(<UpdateLog mobile={mobile} />);
     expect(issues(host)).toEqual(["3"]);
   });
 
   it("手機在別的分頁時先掛起來的清單不記週：之後多出一週，打開最新一週", async () => {
     await go("#/m/done");
+    chooseAll();
     stubApi(list);
     const first = await mount(<UpdateLog mobile />);
     await act(async () => first.root.unmount());
@@ -1060,6 +1106,7 @@ describe("返回位置", () => {
 
   it("手機掛著的清單切回來看著、沒翻頁就去規格頁：回來仍是看著的那一週", async () => {
     await go("#/m/done");
+    chooseAll();
     stubApi(list);
     const first = await mount(<UpdateLog mobile />);
     await go("#/m/specs");
@@ -1072,7 +1119,7 @@ describe("返回位置", () => {
     expect(issues(host)).toEqual(["2"]);
   });
 
-  it("手機掛著沒卸載的清單：到別頁也回到「全部」與最新一週，到規格頁不動", async () => {
+  it("手機掛著沒卸載的清單：到別頁也回到「7 天」，到規格頁不動", async () => {
     await go("#/m/specs");
     stubApi(list);
     const host = await mountHost(<UpdateLog mobile />);
@@ -1082,7 +1129,7 @@ describe("返回位置", () => {
     expect(pressed(host)).toEqual(["30 天"]);
     expect(issues(host)).toEqual(["1"]);
     await go("#/m/done");
-    expect(pressed(host)).toEqual(["全部"]);
+    expect(pressed(host)).toEqual(["7 天"]);
     expect(issues(host)).toEqual(["2"]);
   });
 
