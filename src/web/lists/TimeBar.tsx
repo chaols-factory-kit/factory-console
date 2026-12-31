@@ -2,6 +2,7 @@ import { Checkbox, TextInput, UnstyledButton } from "@mantine/core";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Calendar, GoTo } from "../icons/index.ts";
+import { Skel } from "../skeleton/Skel.tsx";
 import classes from "./lists.module.css";
 import { dayAt, rangeText, type Interval, type Preset, type Span, type TimeSelection } from "./time.ts";
 
@@ -18,12 +19,23 @@ const PRESETS: [Preset, string][] = [
   ["all", "全部"],
 ];
 
-// 起訖的字，中間是箭頭。已完成頁圖上方的「…完成」也用它。
-export function RangeText({ interval }: { interval: Interval }): ReactNode {
+// 起點還不知道。"blank"：讀取中還沒滿 0.3 秒，占位塊的位置留著但看不到；true：畫占位塊。
+type UnknownFrom = boolean | "blank";
+
+// 起訖的字，中間是箭頭。已完成頁圖上方的「…完成」也用它。起點還不知道時那一端是占位塊。
+export function RangeText({ interval, unknownFrom }: { interval: Interval; unknownFrom?: UnknownFrom }): ReactNode {
   const { from, to } = rangeText(interval);
   return (
     <>
-      {from} <span className={classes.arrow}><Icon of={GoTo} size={14} label="到" /></span> {to}
+      {unknownFrom ? (
+        // 兩種樣子是同一個元素，只差看不看得到，換過去時後面的字不會動
+        <span className={unknownFrom === "blank" ? classes.blank : undefined}>
+          <Skel w={70} h="1em" />
+        </span>
+      ) : (
+        from
+      )}{" "}
+      <span className={classes.arrow}><Icon of={GoTo} size={14} label="到" /></span> {to}
     </>
   );
 }
@@ -47,13 +59,15 @@ interface Props {
   selection: TimeSelection;
   interval: Interval;
   now: number;
+  // 「全部」的起點要讀完才知道。占位塊要等滿 0.3 秒，之前給 "blank"
+  unknownFrom?: UnknownFrom;
   // 各頁清掉 custom 與 zoom
   onPreset: (preset: Preset) => void;
   // 各頁清掉 zoom
   onCustom: (span: Span) => void;
 }
 
-export function TimeBar({ selection, interval, now, onPreset, onCustom }: Props): ReactNode {
+export function TimeBar({ selection, interval, now, unknownFrom, onPreset, onCustom }: Props): ReactNode {
   const [draft, setDraft] = useState<Draft | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLInputElement>(null);
@@ -69,8 +83,9 @@ export function TimeBar({ selection, interval, now, onPreset, onCustom }: Props)
     setDraft(null);
     toggle.current?.focus();
   };
-  const fill = (start: number, end: number, toNow: boolean): void => {
-    setDraft({ from: local(start), to: local(end), toNow, left: toggle.current?.offsetLeft ?? 0 });
+  // start 是 null：開始欄留空
+  const fill = (start: number | null, end: number, toNow: boolean): void => {
+    setDraft({ from: start === null ? "" : local(start), to: local(end), toNow, left: toggle.current?.offsetLeft ?? 0 });
   };
 
   const start = draft === null ? Number.NaN : Date.parse(draft.from);
@@ -102,12 +117,16 @@ export function TimeBar({ selection, interval, now, onPreset, onCustom }: Props)
         className={`${classes.control} ${classes.rangeButton}`}
         data-on={picked ? true : undefined}
         aria-expanded={open}
-        aria-label={`自訂時段，現在是 ${from} 到 ${to}`}
-        onClick={() => (open ? setDraft(null) : fill(interval.from, interval.to, interval.live))}
+        aria-label={`自訂時段，現在是 ${unknownFrom ? "讀取中" : from} 到 ${to}`}
+        onClick={() => {
+          if (open) setDraft(null);
+          // 起點還不知道就不填，不寫一個假的
+          else fill(unknownFrom ? null : interval.from, interval.to, interval.live);
+        }}
       >
         <Icon of={Calendar} />
         <span>
-          <RangeText interval={interval} />
+          <RangeText interval={interval} unknownFrom={unknownFrom} />
         </span>
       </UnstyledButton>
       {draft !== null ? (

@@ -17,13 +17,14 @@
   - _Requirements: 2.5, 5.2, 5.6_
   - _Boundary: PreviewStates_
 
-- [ ] 2. SharedLists
+- [x] 2. SharedLists
   - _Depends: none_
-- [ ] 2.1 共用的條件列與占位零件
+- [x] 2.1 共用的條件列與占位零件
   - `useLate`、`FilterBar` 的數量可以是 `null`、`TimeBar` 的 `unknownFrom`、`PagerSkel`、先留白的 class，照 `design.md` 6.2
   - 可觀察完成狀態：測試看得到——`useLate` 在 299 毫秒回假、300 回真，變假馬上回假；`count` 是 `null` 的下拉列出選項而沒有數字；`unknownFrom` 時起訖鈕的起點是占位塊、自訂的開始欄是空的；現有兩頁的測試照舊通過
   - _Requirements: 1.3, 1.14, 2.1, 2.2, 2.3_
   - _Boundary: SharedLists_
+  - _偏離原計畫：`design.md` 6.2 的 `unknownFrom?: boolean` 讓起點只有「寫出日期」與「馬上畫占位塊」兩種。更新日誌預設選「全部」，讀得再快也會閃一下，不符 `requirements.md` 2.1。改成 `boolean | "blank"`：`"blank"` 是先留白，占位塊在原位但看不到。接頁面時（#3530、#3531）要把 0.3 秒的判斷（`useLate`）也傳給時段列：起點還不知道時，未滿 0.3 秒給 `"blank"`，滿了給 `true`_
 
 - [ ] 3. DoneReuse
   - _Depends: 1_
