@@ -1,0 +1,718 @@
+<!doctype html><html data-mantine-color-scheme="dark"><meta charset=utf-8><style>/* 更新日誌（桌面）。照 docs/design/update-log-redesign/shared.css 的形狀。 */
+.update-log {
+  --ul-fg: #1a1b1e;
+  --ul-dim: #667079;
+  --ul-line: #e3e6ea;
+  --ul-soft: #f5f6f8;
+  --ul-hover: #f8f9fa;
+  --ul-bg: #fff;
+  --ul-p: #7048e8;
+  --ul-pbg: #efe9ff;
+  --ul-feature: #1971c2;
+  --ul-bug: #c92a2a;
+  --ul-copy: #237b3a;
+  --ul-added: #237b3a;
+  --ul-improved: #1971c2;
+  --ul-fixed: #6b7280;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 20px 48px;
+  color: var(--ul-fg);
+}
+:root[data-mantine-color-scheme="dark"] .update-log {
+  --ul-fg: #e9ecef;
+  --ul-dim: #9aa2ab;
+  --ul-line: #34363c;
+  --ul-soft: #25262b;
+  --ul-hover: #212226;
+  --ul-bg: #1a1b1e;
+  --ul-p: #b197fc;
+  --ul-pbg: #3a2f5e;
+  --ul-feature: #74c0fc;
+  --ul-bug: #ffa8a8;
+  --ul-copy: #8ce99a;
+  --ul-added: #8ce99a;
+  --ul-improved: #74c0fc;
+  --ul-fixed: #adb5bd;
+}
+.update-log [hidden] {
+  display: none !important;
+}
+.update-log button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.update-log button.ul-thumb {
+  border: 1px solid var(--ul-line, #3a3c42);
+}
+.update-log button.ul-thumb:hover {
+  border-color: var(--ul-p);
+}
+.update-log :focus-visible,
+.ul-lb :focus-visible {
+  outline: 2px solid var(--ul-p, #b197fc);
+  outline-offset: 2px;
+}
+.ul-status {
+  margin: 0 0 8px;
+  color: var(--ul-dim);
+  font-size: 13px;
+}
+/* 條件列與換頁是共用元件，樣式在 ../lists/lists.module.css。 */
+.ul-card {
+  border: 1px solid var(--ul-line);
+  border-radius: 12px;
+}
+.ul-day h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ul-dim);
+  padding: 8px 16px;
+  background: var(--ul-soft);
+  border-top: 1px solid var(--ul-line);
+}
+.ul-day:first-child h2 {
+  border-top: 0;
+  border-radius: 11px 11px 0 0;
+}
+.ul-row {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 312px auto;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--ul-line);
+  min-height: 60px;
+}
+.ul-row:hover {
+  background: var(--ul-hover);
+}
+.ul-row.minor {
+  min-height: 48px;
+}
+/* 兩個 class：蓋得過 .update-log button 的 font: inherit。「還有 N 則」那一列同理 */
+.update-log .ul-t {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  width: 100%;
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+}
+.ul-t span {
+  min-width: 0;
+}
+.ul-t::before,
+.ul-rest::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border: solid var(--ul-dim);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.12s;
+}
+.ul-t[aria-expanded="true"]::before,
+.ul-rest[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+div.ul-t::before {
+  visibility: hidden;
+}
+button.ul-t:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ul-row.minor .ul-t {
+  min-height: 28px;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--ul-dim);
+}
+.ul-body {
+  grid-column: 2 / -1;
+  padding: 0 0 12px 23px;
+}
+.ul-body p {
+  margin: 0;
+  max-width: 40em;
+  font-size: 16px;
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+.ul-go {
+  color: var(--ul-fg);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 5px 10px;
+  border: 1px solid var(--ul-line);
+  border-radius: 8px;
+}
+.ul-go:hover {
+  background: var(--ul-pbg);
+}
+.ul-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--ul-line);
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  justify-self: start;
+}
+.ul-kind::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 9px;
+  background: var(--c);
+}
+.ul-kind-feature {
+  --c: var(--ul-feature);
+}
+.ul-kind-bug {
+  --c: var(--ul-bug);
+}
+.ul-kind-copy {
+  --c: var(--ul-copy);
+}
+.ul-kind-added {
+  --c: var(--ul-added);
+}
+.ul-kind-improved {
+  --c: var(--ul-improved);
+}
+.ul-kind-fixed {
+  --c: var(--ul-fixed);
+}
+.ul-t .sev {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+/* 92px 是一則的左內距、類型欄、間隔加起來：箭頭與字才對得齊各則的 */
+.update-log .ul-rest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 0 16px 0 92px;
+  border-top: 1px solid var(--ul-line);
+  color: var(--ul-dim);
+  font-size: 14px;
+}
+.ul-rest:hover {
+  background: var(--ul-hover);
+  color: var(--ul-fg);
+}
+/* 清單下面那一組換頁。 */
+.ul-below {
+  padding-top: 12px;
+}
+.ul-empty {
+  padding: 48px;
+  text-align: center;
+  color: var(--ul-dim);
+}
+.update-log .ul-all {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--ul-line);
+  border-radius: 8px;
+  color: var(--ul-fg);
+}
+.update-log .ul-all:hover {
+  background: var(--ul-hover);
+}
+/* 縮圖 */
+.ul-ms {
+  min-width: 0;
+}
+.ul-thumbs {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.ul-thumb {
+  display: block;
+  position: relative;
+  width: 72px;
+  height: 45px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--ul-line, #3a3c42);
+  background: var(--ul-soft, #25262b);
+  flex: none;
+}
+button.ul-thumb:hover {
+  border-color: var(--ul-p);
+}
+.ul-thumb img,
+.ul-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+  pointer-events: none;
+}
+.ul-thumb.play::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.65);
+}
+/* 白色三角形：疊在圓底上，大小跟圓底成比例，小事那一列的小格沿用 */
+.ul-thumb.play::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  clip-path: polygon(38% 29%, 38% 71%, 70% 50%);
+  z-index: 1;
+}
+.ul-thumb.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  color: var(--ul-dim);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ul-row.minor .ul-thumb {
+  width: 52px;
+  height: 32px;
+}
+.ul-row.minor .ul-thumb.more {
+  width: 40px;
+}
+@media (max-width: 1200px) {
+  .ul-row {
+    grid-template-columns: 60px minmax(0, 1fr) 234px auto;
+  }
+}
+@media (max-width: 980px) {
+  .ul-row {
+    grid-template-columns: 60px minmax(0, 1fr) 156px auto;
+  }
+}
+/* 手機：一列類型在上、看規格在右上，標題獨立一行，縮圖在下。三處都不橫向捲動。 */
+.ul-m,
+.ul-m * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ul-m {
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+.ul-m.update-log {
+  padding-left: 0;
+  padding-right: 0;
+}
+.ul-m .ul-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 12px;
+}
+.ul-m .ul-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ul-m .ul-body {
+  grid-column: 1;
+  padding: 0;
+}
+.ul-m .ul-rest {
+  padding-left: 12px;
+}
+.ul-m .ul-thumbs {
+  overflow: hidden;
+}
+/* 手機點得到的高度（specs/list-open-drawer/design.md 6.4）。三個 class：蓋得過小事那一列的 28px。 */
+.update-log.ul-m .ul-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.update-log.ul-m .ul-t,
+.update-log.ul-m .ul-rest,
+.update-log.ul-m .ul-all {
+  min-height: 44px;
+}
+/* 抽屜裡的內頁：內距由抽屜給。 */
+.ul-m.update-log.ul-drawer {
+  padding: 0;
+}
+.update-log-detail.ul-m img,
+.update-log-detail.ul-m video,
+.update-log-detail.ul-m table,
+.update-log-detail.ul-m pre,
+.update-log-detail.ul-m svg {
+  max-width: 100%;
+}
+.update-log-detail.ul-m pre,
+.update-log-detail.ul-m table {
+  overflow-x: auto;
+  display: block;
+}
+/* 燈箱 */
+.ul-lb {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  background: #101113;
+  color: #e9ecef;
+}
+.ul-lh {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid #2c2e33;
+}
+.ul-lh b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ul-lh span {
+  color: #9aa2ab;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ul-lb button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.ul-st {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 56px minmax(0, 1fr) 56px;
+  min-width: 0;
+  min-height: 0;
+}
+/* 只有一項（hideSingle）：不畫切換鈕，格線也不留它們的位置 */
+.ul-st.one {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.ul-view {
+  /* 手機版點影片的圖示（TapFlash）疊在這一格上 */
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: zoom-in;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  padding: 16px 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ul-view.z {
+  cursor: grab;
+}
+.ul-xf {
+  display: flex;
+  max-width: 100%;
+  max-height: 100%;
+  will-change: transform;
+}
+.ul-xf img,
+.ul-xf video {
+  user-select: none;
+  -webkit-user-drag: none;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 4px;
+}
+/* 流程圖：白底外框；圖寬度由 Lightbox 用 SVG 的寬度設成明確像素，放大靠 transform。 */
+.ul-xf.diagram {
+  background: #fff;
+  border-radius: 4px;
+}
+.ul-bad {
+  color: #ffa8a8;
+}
+.ul-foot {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+/* 手機版光箱（data-view 是 upright 或 wide）：箭頭的欄位拿掉。
+   看屬性不看 @media：手機橫拿時寬度超過 640。 */
+.ul-lb:is([data-view="upright"], [data-view="wide"]) .ul-st {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+/* 直向：圖與影片撐滿寬。橫向不撐：高度不夠，撐寬會把元素壓扁，紅框跟圖對不上。 */
+.ul-lb[data-view="upright"] .ul-xf {
+  width: 100%;
+}
+.ul-lb[data-view="upright"] .ul-xf :is(img, video) {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+}
+/* 自己轉橫（design 6.4）：手機直拿，只把光箱轉 90 度，標題那一邊在手機右側。版面照下面的橫向版面。
+   不認得 dvw、dvh 的瀏覽器用前一行。 */
+.ul-lb[data-turned] {
+  right: auto;
+  bottom: auto;
+  left: 100vw;
+  left: 100dvw;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  transform-origin: 0 0;
+  transform: rotate(90deg);
+}
+/* 橫向版面（specs/lightbox-phone-landscape/design.md 6.3）：圖撐滿高度，標題與底部那一列疊在上面，
+   標註列表在右邊，平常收著。 */
+.ul-lb[data-view="wide"] .ul-st {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+}
+/* 照圖那一格的寬高算：百分比的上限只夾高、不縮寬 */
+.ul-lb[data-view="wide"] .ul-view {
+  grid-area: 1 / 1;
+  container-type: size;
+  padding: 0;
+}
+/* 等比放到最大，元素的外框等於看到的圖，紅框才對得齊。--lb-r 是寬除以高，Lightbox 量到才給 */
+.ul-lb[data-view="wide"] .ul-xf :is(img, video) {
+  width: min(100cqw, calc(100cqh * var(--lb-r)));
+  height: min(100cqh, calc(100cqw / var(--lb-r)));
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+/* 標題列疊在圖上，只有按鈕吃手指 */
+.ul-lb[data-view="wide"] .ul-lh {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  background: linear-gradient(#101113d9, #10111300);
+  border: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.ul-lb[data-view="wide"] .ul-lh button {
+  pointer-events: auto;
+}
+.ul-lb[data-view="wide"] .ul-foot {
+  display: none;
+  grid-area: 1 / 2;
+}
+.ul-lb[data-view="wide"][data-list="open"] .ul-foot {
+  display: block;
+  width: 270px;
+  min-height: 0;
+  border-left: 1px solid #2c2e33;
+}
+.ul-lb[data-view="wide"][data-list="open"] .ul-lh {
+  right: 270px;
+}
+.ul-lb[data-view="wide"] .ul-vm {
+  height: 100%;
+  max-height: none;
+  padding: 0 8px 8px;
+  border-top: 0;
+}
+/* 淡出與拖框中：看不到也按不到 */
+.ul-lb[data-view="wide"][data-idle] .ul-lh,
+.ul-lb[data-view="wide"][data-idle] [data-lb="bar"] {
+  opacity: 0;
+}
+.ul-lb[data-view="wide"][data-idle] .ul-lh *,
+.ul-lb[data-view="wide"][data-idle] [data-lb="bar"] * {
+  pointer-events: none !important;
+}
+
+/* 證據標註：只作用在 annotate 開的燈箱（.ul-xf.an 與它的卡片）。 */
+.ul-xf.an {
+  position: relative;
+}
+.ul-xf.an img,
+.ul-xf.an video {
+  -webkit-touch-callout: none;
+}
+.ul-ml {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ul-mk {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #e03131;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ul-mk.on {
+  background: rgba(224, 49, 49, 0.18);
+}
+/* 可以點的範圍至少最小尺寸。框在會縮放的容器裡，所以除以倍率 */
+.ul-mk::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(calc(100% + 4px), calc(var(--ul-hit, 24px) / var(--ul-zoom, 1)));
+  height: max(calc(100% + 4px), calc(var(--ul-hit, 24px) / var(--ul-zoom, 1)));
+}
+/* 還沒加上的框：虛線。寫字中改實線 */
+.ul-mk.draft {
+  border-style: dashed;
+  background: rgba(224, 49, 49, 0.09);
+}
+.ul-mk.draft.w {
+  border-style: solid;
+  cursor: default;
+}
+.ul-mk-n {
+  position: static;
+  display: inline-block;
+  top: -2px;
+  left: -2px;
+  padding: 0 5px;
+  color: #fff;
+  background: #e03131;
+  font-size: 12px;
+}
+/* 角的抓取範圍往框外長。看得到的那一點在 ::after，有一半疊進框裡，整個抓得到 */
+.ul-mk-h {
+  position: absolute;
+  width: calc(22px / var(--ul-zoom, 1));
+  height: calc(22px / var(--ul-zoom, 1));
+  cursor: nwse-resize;
+}
+.ul-mk-h.nw {
+  right: calc(100% + 2px);
+  bottom: calc(100% + 2px);
+}
+.ul-mk-h.se {
+  left: calc(100% + 2px);
+  top: calc(100% + 2px);
+}
+.ul-mk-h::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(14px / var(--ul-zoom, 1));
+  height: calc(14px / var(--ul-zoom, 1));
+  background: #fff;
+  border: 2px solid #e03131;
+}
+/* 圓點的中心落在框線上 */
+.ul-mk-h.nw::after {
+  right: calc(-7px / var(--ul-zoom, 1) - 1px);
+  bottom: calc(-7px / var(--ul-zoom, 1) - 1px);
+}
+.ul-mk-h.se::after {
+  left: calc(-7px / var(--ul-zoom, 1) - 1px);
+  top: calc(-7px / var(--ul-zoom, 1) - 1px);
+}
+/* 虛線框的角照原稿：白色圓點 */
+.ul-mk.draft .ul-mk-h::after {
+  width: calc(16px / var(--ul-zoom, 1));
+  height: calc(16px / var(--ul-zoom, 1));
+  border-radius: 50%;
+}
+.ul-mk.draft .ul-mk-h.nw::after {
+  right: calc(-8px / var(--ul-zoom, 1) - 1px);
+  bottom: calc(-8px / var(--ul-zoom, 1) - 1px);
+}
+.ul-mk.draft .ul-mk-h.se::after {
+  left: calc(-8px / var(--ul-zoom, 1) - 1px);
+  top: calc(-8px / var(--ul-zoom, 1) - 1px);
+}
+
+/* 錄影的列表。手機在播放列下面，中間一條線 */
+.ul-vm {
+  padding: 0 16px 8px;
+  max-height: 40vh;
+  overflow: auto;
+  border-top: 1px solid #2c2e33;
+}
+.ul-mlist {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+/* 兩個 class：蓋得過 .ul-lb button 的 padding: 0 */
+.ul-lb .ul-mli-h {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  border-radius: 6px;
+}
+/* 亮起與打開都是整一項（打開的那一項底下有輸入框與按鈕） */
+.ul-mli {
+  border-radius: 8px;
+  padding: 2px;
+}
+.ul-mli.lit {
+  background: #3a2f5e;
+}
+.ul-mli[aria-current="true"] {
+  outline: 1px solid #e03131;
+  outline-offset: -1px;
+}
+.ul-mli-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ul-mk > .ul-mk-n {
+  position: absolute;
+}
+.vA .ul-kind::before{display:none}.vA .ul-kind-added{background:#e6f7ea;border-color:#9fdcae;color:#1e6b33}.vA .ul-kind-improved{background:#e7f5ff;border-color:#a5d8ff;color:#1864ab}.vA .ul-kind-fixed{background:#f1f3f5;border-color:#dee2e6;color:#495057}:root[data-mantine-color-scheme="dark"] .vA .ul-kind-added{background:#17301e;border-color:#2f7d43;color:#8ce99a}:root[data-mantine-color-scheme="dark"] .vA .ul-kind-improved{background:#1b2a3a;border-color:#1971c2;color:#a5d8ff}:root[data-mantine-color-scheme="dark"] .vA .ul-kind-fixed{background:#2c2e33;border-color:#495057;color:#ced4da}.vB .ul-kind::before{display:none}.vB .ul-kind-added{font-weight:600}.vB .ul-kind-added{background:#237b3a;border-color:#237b3a;color:#fff}.vB .ul-kind-improved{background:#e7f5ff;border-color:#a5d8ff;color:#1864ab}.vB .ul-kind-fixed{background:transparent;border-color:#adb5bd;color:#59636e}:root[data-mantine-color-scheme="dark"] .vB .ul-kind-added{background:#8ce99a;border-color:#8ce99a;color:#141517}:root[data-mantine-color-scheme="dark"] .vB .ul-kind-improved{background:#1b2a3a;border-color:#1971c2;color:#a5d8ff}:root[data-mantine-color-scheme="dark"] .vB .ul-kind-fixed{background:transparent;border-color:#5c5f66;color:#a5adb5}*{box-sizing:border-box}body{margin:0;padding:16px;font-family:sans-serif;font-size:14px;background:#1a1b1e;color:#eee}.g{display:grid;grid-template-columns:repeat(3,390px);gap:28px}.g>div{min-width:0}h3{font-size:16px}</style><div class=g><div class="v0"><h3>現在</h3><div class="update-log ul-m" style="padding:0;margin:0"><section class="ul-day"><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>更新日誌多一張圖，看得出哪一段時間上了哪個等級</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>更新日誌再打開時回到最上面；自訂時段的「結束」看得清楚了</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>讀取失敗時，日誌記得下是哪一種錯誤</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>已完成頁與更新日誌的篩選換成同一套，時段可以自己填</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>頁首看得出外迴圈的狀況，導覽的「外迴圈」先看紀錄</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>頁首固定在最上面，往下捲也按得到</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>意思不同卻長得一樣的圖示，換成各自的圖示</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>外迴圈放上主導覽，名稱改叫「外迴圈」</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>待決定還是橘黃色的幾個地方，改成紫色</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>「啟動外迴圈」隔幾秒按第二次，不會再多開一筆</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>子任務還在做的主任務，點進去直接看到子任務清單</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>任務的完整歷史不再每一筆都寫「上線讀不到」</span></div></div></section></div></div><div class="vA"><h3>A 三種都上淺底色（定案）</h3><div class="update-log ul-m" style="padding:0;margin:0"><section class="ul-day"><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>更新日誌多一張圖，看得出哪一段時間上了哪個等級</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>更新日誌再打開時回到最上面；自訂時段的「結束」看得清楚了</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>讀取失敗時，日誌記得下是哪一種錯誤</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>已完成頁與更新日誌的篩選換成同一套，時段可以自己填</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>頁首看得出外迴圈的狀況，導覽的「外迴圈」先看紀錄</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>頁首固定在最上面，往下捲也按得到</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>意思不同卻長得一樣的圖示，換成各自的圖示</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>外迴圈放上主導覽，名稱改叫「外迴圈」</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>待決定還是橘黃色的幾個地方，改成紫色</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>「啟動外迴圈」隔幾秒按第二次，不會再多開一筆</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>子任務還在做的主任務，點進去直接看到子任務清單</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>任務的完整歷史不再每一筆都寫「上線讀不到」</span></div></div></section></div></div><div class="vB"><h3>B（沒選）</h3><div class="update-log ul-m" style="padding:0;margin:0"><section class="ul-day"><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>更新日誌多一張圖，看得出哪一段時間上了哪個等級</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>更新日誌再打開時回到最上面；自訂時段的「結束」看得清楚了</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>讀取失敗時，日誌記得下是哪一種錯誤</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>已完成頁與更新日誌的篩選換成同一套，時段可以自己填</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-added">新增</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>頁首看得出外迴圈的狀況，導覽的「外迴圈」先看紀錄</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>頁首固定在最上面，往下捲也按得到</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>意思不同卻長得一樣的圖示，換成各自的圖示</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看規格</a></div><div class="ul-x ul-t"><span>外迴圈放上主導覽，名稱改叫「外迴圈」</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-improved">改進</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>待決定還是橘黃色的幾個地方，改成紫色</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>「啟動外迴圈」隔幾秒按第二次，不會再多開一筆</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>子任務還在做的主任務，點進去直接看到子任務清單</span></div></div><div class="ul-row" data-mobile="true"><div class="ul-head"><span class="ul-kind ul-kind-fixed">修正</span><a class="ul-go">看任務</a></div><div class="ul-x ul-t"><span>任務的完整歷史不再每一筆都寫「上線讀不到」</span></div></div></section></div></div></div></html>
