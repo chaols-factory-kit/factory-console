@@ -26,15 +26,18 @@
   - _Boundary: SharedLists_
   - _偏離原計畫：`design.md` 6.2 的 `unknownFrom?: boolean` 讓起點只有「寫出日期」與「馬上畫占位塊」兩種。更新日誌預設選「全部」，讀得再快也會閃一下，不符 `requirements.md` 2.1。改成 `boolean | "blank"`：`"blank"` 是先留白，占位塊在原位但看不到。接頁面時（#3530、#3531）要把 0.3 秒的判斷（`useLate`）也傳給時段列：起點還不知道時，未滿 0.3 秒給 `"blank"`，滿了給 `true`_
 
-- [ ] 3. DoneReuse
+- [x] 3. DoneReuse
   - _Depends: 1_
-- [ ] 3.1 已完成頁不重讀開站讀過的關聯
+- [x] 3.1 已完成頁不重讀開站讀過的關聯
   - `useClosedRelations()` 加 `reuseHeld` 與 `unheld()`，`App` 只在已完成頁傳真
   - `App` 的 `doneSettled` 照 `design.md` 6.3 那張表
   - 可觀察完成狀態：測試看得到——開站帶回全部已關關聯時，進已完成頁並經過幾輪輪詢，`/api/relations?numbers=` 是 0 次；缺兩筆時只讀那兩個編號一次；開站關聯還在讀時不發請求；手機離開再回來不重讀；任務頁照舊帶 `fresh=1`；補讀失敗時畫面寫出原因
   - 驗證站證據：用情境「已完成頁：讀取中與讀不到」，只帶 `seed-relations-slow=5000` 進頁直接是內容（電腦與手機）；`seed-closed-relations=fail` 寫出讀不到的原因
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
   - _Boundary: DoneReuse_
+  - _偏離原計畫：`design.md` 6.3 用 `base` 是不是 `loading` 判斷開站的關聯到了沒。實際上 `base` 是 `polledRelations`，輪詢或單筆讀取比開站先回來時，它已經是 `loaded`，裡面只有開著的任務，照表做會把全部已關的重讀一次，開站那一份之後也蓋不回來。改成：`useClosedRelations()` 多第六個參數 `openPending`（`App` 傳「開站的關聯還在讀」），`useRelationsFollowPoll()` 把開站的墊在輪詢那一份底下_
+  - _偏離原計畫：`design.md` 6.3 規則 2 照原本的寫法組回傳的關聯，別處（任務頁）讀到的「讀不到」會蓋掉手上 `ok` 的那一筆，而它又不在要讀的編號裡。改成：`reuseHeld` 為真時用手上 `ok` 的_
+  - _偏離原計畫：`design.md` 6.3 的 `doneSettled` 表，一筆已關任務都沒有而開站關聯讀失敗時是假，已完成頁會一直停在讀取中。改成：一筆已關任務都沒有就是真，跟原本一樣_
 
 - [ ] 4. DoneSkeleton
   - _Depends: 1, 2_
