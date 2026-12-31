@@ -140,6 +140,9 @@ export function loadUrl(search: string): string {
   if (decision === "last" || decision === "only-wont-do") parts.push(`seed-decision=${decision}`);
   // seed-credential 只放行 ok（specs/multi-machine 3.2）。
   if (params.get("seed-credential") === "ok") parts.push("seed-credential=ok");
+  // seed-closed-relations 只放行 missing、fail（specs/list-loading/design.md 6.1）。
+  const closed = params.get("seed-closed-relations");
+  if (closed === "missing" || closed === "fail") parts.push(`seed-closed-relations=${closed}`);
   // seed-load-slow、seed-queue-slow 只放行整數，上限由 server 收。
   for (const name of ["seed-load-slow", "seed-queue-slow"]) {
     const ms = params.get(name);

@@ -84,6 +84,15 @@ export function seedCacheNumber(source: Source | undefined, raw: string | undefi
   return source === "seed" && raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
+// 預覽情境 seed-update-log-slow=<毫秒>：更新日誌的讀取先等這麼久。整數，夾在 0 到上限；不是整數就當沒有。
+// 見 specs/list-loading/design.md 6.1。
+export const SEED_UPDATE_LOG_SLOW_MAX = 60_000;
+
+export function seedUpdateLogSlowMs(raw: string | undefined): number {
+  if (raw === undefined || !/^\d+$/.test(raw)) return 0;
+  return Math.min(Number(raw), SEED_UPDATE_LOG_SLOW_MAX);
+}
+
 // 預覽 ?seed-fail=account：預覽的帳號是固定值，造不出「問不到」。
 // 只有 seed 模式才讀那個參數，github 模式連看都不看。
 export function lineFor(line: LineContext, source: Source | undefined, raw: string | undefined): LineContext;
@@ -469,6 +478,8 @@ export function registerReadRoutes(
     // ?numbers=：只讀指定的幾筆，不讀清單。去重、安全正整數、最多 200 個。
     const rawNumbers = c.req.query("numbers");
     if (rawNumbers !== undefined) {
+      // 預覽情境 seed-closed-relations=fail：只讓帶編號的補讀失敗，輪詢那一條不改。只有 seed 模式才讀。
+      if (source === "seed" && c.req.query("seed-closed-relations") === "fail") return c.text(`讀取失敗：${SIM_FAIL}`, 502);
       const numbers = [
         ...new Set(rawNumbers.split(",").filter((s) => /^\d+$/.test(s)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0)),
       ].slice(0, MAX_NUMBERS);
@@ -585,6 +596,12 @@ export function registerReadRoutes(
   const seedRefreshing = createSeedRefreshing(() => Date.now());
   app.get("/api/update-log", async (c) => {
     if (!reader || !updateLogSnapshot) return c.text("找不到", 404);
+    // 預覽造「讀取中」與「讀不到」：只有 seed 模式讀。兩個一起帶時先慢再失敗。
+    if (source === "seed") {
+      const ms = seedUpdateLogSlowMs(c.req.query("seed-update-log-slow"));
+      if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+      if (c.req.query("seed-update-log") === "fail") return c.text(SIM_FAIL, 502);
+    }
     const sim = simulatedReader(reader, source ?? "github", seedDir, (n) => c.req.query(n));
     if (sim.fail) return c.text(SIM_FAIL, 502);
     try {

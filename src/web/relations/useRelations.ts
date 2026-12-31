@@ -71,13 +71,22 @@ export function relationsUrl(search: string = globalThis.location?.search ?? "")
   return values.includes("relations") ? "/api/relations?seed-fail=relations" : "/api/relations";
 }
 
+// 帶編號那一條的網址。預覽情境只放行 seed-closed-relations=fail 與整數的 seed-relations-slow（specs/list-loading/design.md 6.1）。
+function numbersUrl(numbers: number[], fresh: boolean, search: string = globalThis.location?.search ?? ""): string {
+  const params = new URLSearchParams(search);
+  let url = `/api/relations?numbers=${numbers.join(",")}`;
+  if (fresh && numbers.length === 1) url += "&fresh=1";
+  if (params.get("seed-closed-relations") === "fail") url += "&seed-closed-relations=fail";
+  const slow = params.get("seed-relations-slow");
+  if (slow !== null && /^\d+$/.test(slow)) url += `&seed-relations-slow=${slow}`;
+  return url;
+}
+
 // 帶編號時讀那幾筆（server 的 numbers 路徑，不讀清單）；不帶就是輪詢那一條。
 // fresh 只對一個編號：server 讀線上，失敗才退回快取。
 export async function loadRelations(doFetch: typeof fetch = fetch, numbers?: number[], fresh = false): Promise<RelationsState> {
   try {
-    const res = await doFetch(
-      numbers === undefined ? relationsUrl() : `/api/relations?numbers=${numbers.join(",")}${fresh && numbers.length === 1 ? "&fresh=1" : ""}`,
-    );
+    const res = await doFetch(numbers === undefined ? relationsUrl() : numbersUrl(numbers, fresh));
     const text = await res.text();
     if (!res.ok) return { phase: "failed", reason: `${res.status} ${text.slice(0, 500)}` };
     let parsed: unknown;
