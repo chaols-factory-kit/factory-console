@@ -1,3 +1,4 @@
+import type { SeverityLevel } from "../../shared/severity.ts";
 import type { TimeSelection } from "../lists/time.ts";
 import { EMPTY_FILTER, type Filter } from "./model.ts";
 
@@ -9,6 +10,8 @@ export interface ViewState {
   // 哪一週：週一 0:00 的毫秒。null 是最新一週
   week: number | null;
   filter: Filter;
+  // 點等級圖的第一格之前勾的等級，「回到…」用。null 是沒有要還原的
+  beforeZoom: SeverityLevel[] | null;
   // 展開說明的則
   expanded: Set<number>;
   // 展開小事的日子
@@ -19,7 +22,7 @@ export interface ViewState {
 const ALL_TIME: TimeSelection = { preset: "all", custom: null, zoom: null };
 
 function fresh(): ViewState {
-  return { time: ALL_TIME, week: null, filter: EMPTY_FILTER, expanded: new Set(), minorOpen: new Set(), scrollY: 0 };
+  return { time: ALL_TIME, week: null, filter: EMPTY_FILTER, beforeZoom: null, expanded: new Set(), minorOpen: new Set(), scrollY: 0 };
 }
 
 export const viewState: ViewState = fresh();
@@ -54,6 +57,7 @@ if (typeof window !== "undefined") {
     if (/^#\/(?:update-log|m\/specs)/.test(window.location.hash)) return;
     viewState.time = ALL_TIME;
     viewState.week = null;
+    viewState.beforeZoom = null;
     viewState.scrollY = 0;
     for (const listener of listeners) listener();
   });
