@@ -17,7 +17,7 @@ import { SHOWCASE } from "../showcase/flag.ts";
 import { getSnapshotTime } from "../showcase/snapshotTime.ts";
 import { useDrawerLinks } from "../taskDrawer/drawerLink.ts";
 import { LevelChart } from "./LevelChart.tsx";
-import { buildLevelChart } from "./levelChart.ts";
+import { buildLevelChart, type LevelCell } from "./levelChart.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
@@ -256,6 +256,8 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   const setTime = (t: TimeSelection): void => {
     setTimeState(t);
     viewState.time = t;
+    // 沒有縮小的範圍了，「回到…」跟著沒有
+    if (t.zoom === null) viewState.beforeZoom = null;
     setWeek(null);
   };
   const setFilter = useCallback(
@@ -380,6 +382,18 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
     else if (menu === "severity") setFilter({ ...filter, levels: [] });
     else setFilter({ ...filter, evidence: [] });
   };
+  // 點等級圖的一格：「等級」只勾那一級，時段縮到那一格。圖上只有一格就不換時段。
+  const pick = (level: SeverityLevel, cell: LevelCell, last: boolean): void => {
+    const zoomable = levels.cells.length > 1;
+    if (zoomable && time.zoom === null) viewState.beforeZoom = filter.levels;
+    setFilter({ ...filter, levels: [level] });
+    if (zoomable) setTime({ ...time, zoom: { from: cell.from, to: interval.live && last ? null : cell.to } });
+  };
+  const back = time.zoom === null ? null : `回到${time.custom === null ? presetPhrase(time.preset) : "自訂的時段"}`;
+  const goBack = (): void => {
+    setFilter({ ...filter, levels: viewState.beforeZoom ?? filter.levels });
+    setTime({ ...time, zoom: null });
+  };
   // 下面那一組換頁另外捲回清單開頭。
   const turnFromBottom = (w: number): void => {
     setWeek(w);
@@ -406,7 +420,14 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
         onCustom={(custom) => setTime({ ...time, custom, zoom: null })}
       />
       {all.length === 0 ? null : (
-        <LevelChart data={levels} phrase={(time.zoom ?? time.custom) === null ? presetPhrase(time.preset) : <RangeText interval={interval} />} mobile={mobile} />
+        <LevelChart
+          data={levels}
+          phrase={(time.zoom ?? time.custom) === null ? presetPhrase(time.preset) : <RangeText interval={interval} />}
+          mobile={mobile}
+          onPick={pick}
+          back={back}
+          onBack={goBack}
+        />
       )}
       <div ref={listStart}>
         {page.pager === null ? null : <WeekPager pager={page.pager} unit="則" onPick={setWeek} />}
