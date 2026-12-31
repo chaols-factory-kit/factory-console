@@ -1576,7 +1576,7 @@ html {
   min-width: 0;
   white-space: nowrap;
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.4;
 }
 .crumb-parent {
@@ -2368,7 +2368,7 @@ html {
 .info-title {
   margin: 0 0 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
 .info-rail {
@@ -3180,7 +3180,7 @@ html {
 [data-station-panel="implement"] [data-part="pull-body"],
 [data-station-panel="implement"] [data-part="pull-files"] { margin-top: 8px; }
 .rounds { display: grid; gap: 6px; }
-.round > summary { cursor: pointer; font-weight: 600; }
+.round > summary { cursor: pointer; font-weight: 400; }
 .handling-kind { font-weight: 700; }
 .waiting-card-parked,
 .waiting-card-auto {
@@ -6567,7 +6567,7 @@ svg.tabler-icon {
   background: none;
   font: inherit;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 400;
   text-align: left;
   color: var(--mantine-color-text);
   cursor: pointer;

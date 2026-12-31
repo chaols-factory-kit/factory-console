@@ -62,9 +62,10 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 4.5, 4.6, 4.7, 4.8, 7.3, 7.4, 8.1, 8.2, 8.3, 8.4_
   - _Boundary: B2 已完成與用量_
 
-- [ ] 3. 任務頁與外迴圈
+- [x] 3. 任務頁與外迴圈
   - _Depends: 1_
-- [ ] 3.1 任務頁與手機任務頁改細
+- [x] 3.1 任務頁與手機任務頁改細
+  - _偏離原計畫：清單漏了拆單裡分批圖的「先後順序」。它放在文章區塊底下，吃到文章例外仍是粗的；`WaveGraph.module.css` 的 `.title` 寫明 400_
   - `styles.css`：`.stepper-title`、`.info-title`、`.round > summary`、`.crumb-text` 改 400；`.step-tab.line-tab-selected .line-tab-label` 與 `.info-bold` 不動
   - `decide.module.css`：`.title`、`.todoTitle` 改 400；`.titleRed` 寫 700
   - `gateMode.module.css` 的 `.childrenTitle` 改 400；`.loosen-title` 不動
@@ -75,7 +76,9 @@
   - 可觀察完成狀態：`titleWeight.task.test.ts` 看得到上面的選擇器是 400、`.titleRed` 是 700、目前那一站仍是粗的
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 1.6, 5.1, 5.2, 5.3, 6.5, 6.6, 7.3, 7.4_
   - _Boundary: B3 任務頁與外迴圈_
-- [ ] 3.2 外迴圈與外迴圈紀錄改細
+- [x] 3.2 外迴圈與外迴圈紀錄改細
+  - _偏離原計畫：任務 #3545 的留言補了一件：`ChoiceCard.tsx` 整次一張卡的四種大標題維持粗體、寫明 700（需求 7 第 2 條）。預覽開 `/?seed-outer=different#/outer-loop` 與 `#/m/outer-loop` 看得到其中一種_
+  - _偏離原計畫：規格寫 `.title` 改 400；工人改得不一樣、工人停下來、失敗三種時，這個頁面大標題寫的是異常，照需求 7 第 2 條維持 700，其他時候是 400_
   - `OuterLoopPage.module.css`：`.title` 改 400；窄畫面表格第一格的 600 改 400；選中的列、目前那一站、徽章不動
   - `FactoryLogPage.module.css`：`.title`、`.name` 改 400；展開那一列的 `.name` 不動
   - `CardParts.tsx` 當小標題的 `b` 改 400

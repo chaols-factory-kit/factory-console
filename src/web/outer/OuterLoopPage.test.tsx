@@ -481,6 +481,46 @@ describe("各站內容", () => {
   });
 });
 
+// specs/lighter-titles 第 3 項：大標題寫的是失敗或異常就維持粗體。
+describe("異常的大標題是粗的", () => {
+  const bold = (el: Element | null): boolean => el!.className.includes("alertTitle");
+
+  it.each([
+    ["different", true],
+    ["failed", true],
+    ["blocked", true],
+    ["decide", false],
+    ["applying", false],
+    ["done", false],
+    ["nothing", false],
+    ["closed", false],
+  ])("%s：頁面標題是粗的 = %s", async (kind, expected) => {
+    const host = await open(seedView(kind));
+    expect(bold(host.querySelector("h1"))).toBe(expected);
+  });
+
+  it.each([
+    ["工人多改了一個檔案", ["a.ts"], false],
+    ["工人多改了 2 個檔案", ["a.ts", "b.ts"], false],
+    ["工人沒有記帳", [], true],
+    ["工人改的跟建議不一樣", [], false],
+  ] as const)("整次一張卡：「%s」是粗的", async (heading, extra, noLedger) => {
+    const view = seedView("different");
+    const host = await open({ ...view, apply: { ...view.apply!, extra: [...extra], no_ledger: noLedger } });
+    const h2 = panel(host)!.querySelector("h2");
+    expect(h2!.textContent).toBe(heading);
+    expect(bold(h2)).toBe(true);
+  });
+
+  it("一個建議一張卡：標題是建議的名字，不粗", async () => {
+    const view = seedView("different");
+    const host = await open({ ...view, different: [1] });
+    const h2 = panel(host)!.querySelector("[data-choice='1'] h2");
+    expect(h2).not.toBeNull();
+    expect(bold(h2)).toBe(false);
+  });
+});
+
 // specs/outer-loop-filters 子任務 3。`filters` 那一種：18 個問題，要查的 12 個、有原因的 10 個。
 describe("三張表的篩選", () => {
   const groups = (host: HTMLElement): (string | null)[] => [...panel(host)!.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"));

@@ -1083,7 +1083,7 @@ button.m-status-card {
 }
 
 .m-task-facts dt {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-task-facts dd {
@@ -1346,7 +1346,7 @@ button.m-status-card {
 }
 
 .m-task-comment-head {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 /* 直的步驟列：圓點與連接線沿用 .step-tab / .step-dot（styles.css）。li 是 .step-tab，所以連接線一路畫過展開的內容。 */
@@ -1507,7 +1507,7 @@ button.m-status-card {
 .m-task-rel h3 {
   margin: 8px 0 0;
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-task-rel [role="listitem"] {

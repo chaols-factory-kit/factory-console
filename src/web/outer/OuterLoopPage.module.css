@@ -16,7 +16,7 @@
 .title {
   margin: 2px 0 4px;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .sub {
   margin: 0 0 14px;
@@ -189,6 +189,10 @@
   font-size: 20px;
   line-height: 1.45;
 }
+/* 寫失敗或異常的大標題照舊粗。跟 .title、.heading 一起用，要寫在它們後面。 */
+.alertTitle {
+  font-weight: 700;
+}
 .lead {
   max-width: 44em;
   margin: 0 0 14px;
@@ -198,6 +202,7 @@
 }
 .emptyTitle {
   font-size: 18px;
+  font-weight: 400;
 }
 .empty p {
   margin: 4px 0 0;
@@ -227,6 +232,7 @@
 }
 .top b {
   color: var(--mantine-color-text);
+  font-weight: 400;
 }
 .tag {
   padding: 0 8px;
@@ -563,7 +569,7 @@
     display: none;
   }
   .table [role="cell"]:first-child {
-    font-weight: 600;
+    font-weight: 400;
   }
   .table [role="cell"] + [role="cell"]::before {
     margin-right: 1em;
