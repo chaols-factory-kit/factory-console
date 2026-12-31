@@ -297,6 +297,7 @@ token 時間要拆成新算的、寫快取、讀快取三個數字，加一個�
 | 2026-12-28 | 54 筆（`closed_at` 在 12-27 起，其中 7 筆上一列數過）。有來源：伺服器錯誤 0 筆、例外 0 筆（12-27 00:28Z 到 12-28 00:28Z，上一輪 2 筆）；流量最多的路徑是 `/api/specs/:feature`（27243）、`/api/version`（10526）、`/api/notify-watch`（7909） | 沒有來源（事件約 120KB，不手算） | 約 5.42 億 token／201 輪，span 時間合計約 67 時 12 分（12-27 00:00 起）。成本約 $274.7。離群 153 輪，失敗 0 筆 | 沒有來源（同上）。證據的標籤事件 104 筆（貼與撕合計） | 沒有來源（這一輪沒數） |
 | 2026-12-29 | 35 筆（`closed_at` 在 12-28 起，含 12-29 的）。有來源：伺服器錯誤 21 筆、例外 0 筆（12-28 00:40Z 到 12-29 00:40Z，上一輪 0 筆）。21 筆全是 502：`/api/notifications` 20 筆、`/api/tasks` 1 筆。來源沒給時間，對不上 `docs/known-errors.md` 第 1 條的「集中」，已開 #3189；流量最多的路徑是 `/api/specs/:feature`（26737）、`/api/version`（10819）、`/api/notify-watch`（7852） | 沒有來源（事件約 118KB，不手算） | 約 5.81 億 token／232 輪，span 時間合計約 58 時 58 分（12-28 00:00 起）。成本約 $312.2。離群 186 輪，失敗 0 筆 | 沒有來源（同上）。證據的標籤事件 74 筆（貼與撕合計） | 沒有來源（這一輪沒數） |
 | 2026-12-30 | 52 筆（12-29 00:00 起；另關掉的其他任務 14 筆不算）。有來源：伺服器錯誤 0 筆、例外 0 筆（12-29 00:00Z 到 12-30 00:00Z，上一輪 21 筆）；流量最多的路徑是 `/api/specs/:feature`（27092）、`/api/version`（12194）、`/api/notify-watch`（7985） | 合計約 1852 分。`spec` 11 筆、中位數 23.5 分；`review` 13 筆、中位數 4.5 分（只算得到停下來、廠主貼了 `fac-gate-reviewed` 的）；`evidence` 47 筆、中位數 11.8 分。派工或設定代過、不在裡面的：`spec` 36 次（算不到這段期間以前寫出來的道）、`evidence` 18 次。還在等的：`evidence` 3 筆 | 約 7.64 億 token／371 輪，span 時間合計約 55 時 59 分（12-29 00:00 起）。成本約 $446.8。離群 63 輪，失敗 0 筆 | 10/54（#3090、#3166 兩次、#3174、#3175、#3177、#3261、#3264、#3324、#3335） | 沒有來源（這一輪沒數） |
+| 2026-12-31 | 54 筆（12-30 00:00 起；另關掉的其他任務 22 筆不算）。有來源：伺服器錯誤 3 筆、例外 0 筆（12-30 00:00Z 到 12-31 00:00Z，上一輪 0 筆）。3 筆全是 502：`/api/notifications` 2 筆、`/api/specs` 1 筆。分散在四個多小時，拿不準是不是 `docs/known-errors.md` 第 1 條的「集中」，當成對不上，已開 #3509；流量最多的路徑是 `/api/specs/:feature`（30076）、`/api/machines`（11876）、`/api/version`（11795） | 合計約 1372 分。`spec` 4 筆、中位數 5.5 分；`review` 4 筆、中位數 3.3 分（只算得到停下來、廠主貼了 `fac-gate-reviewed` 的）；`evidence` 36 筆、中位數 14.6 分。派工或設定代過、不在裡面的：`spec` 49 次（算不到這段期間以前寫出來的道）、`evidence` 24 次。還在等的：`evidence` 0 筆 | 約 6.74 億 token（新算 10k／寫快取 3050 萬／讀快取 6.39 億，命中 95.4%）／315 輪，span 時間合計約 54 時 12 分（12-30 00:00 起）。成本約 $409.2。離群 50 輪，失敗 0 筆 | 3/54（#3317、#3327 兩次） | 沒有來源（這一輪沒數） |
 
 2026-12-04 監控這一輪：
 
@@ -479,6 +480,85 @@ token 時間要拆成新算的、寫快取、讀快取三個數字，加一個�
 | `/api/design-dir` | 2689 | 2689 | 1 |
 | `/api/design-file` | 3727 | 3727 | 1 |
 | `/api/load` 用時（排隊加組裝） | 13380 | 54863 | 148 |
+
+2026-12-31 監控這一輪（12-30 00:00 起的 GitHub 事件與 span）：
+
+- 3.1：拿 `502`、`poll` 等關鍵字搜 `docs/known-errors.md`，只有第 1 條相關。兩條路徑都讀 GitHub，但 3 筆不算「集中」，當成對不上，開了 #3509。兩個產品來源都回報 `skipped_lines` 3（上一輪 3）。排程任務沒有來源。`.factory/deploy/status.json` 的 `result` 是 `ok`（12-31 00:01Z）。
+- 3.3：失敗沒有。單輪被擋 3 次以上的只有 #3357 實作站那一輪（5 次，取自 span）；`dispatch-outcome.json` 裡沒有 12-30 以後的。不該出現的指令只搜了幾類（`gh auth`、權杖與私鑰檔名、`sudo`、強制推送、`curl` 打 `https` 位址），只對到監控站自己的紀錄，不開任務。重試次數、輪數、讀了哪些檔案沒有逐筆抽看。失敗的動作裡，`npx vitest run` 套第 2 條、驗證站的 `gh pr checks` 套第 3 條，不列。
+- 3.4：派工退回的另有 #3326、#3335、#3350，不算判準落差。改標籤分不出結果的有 0 筆。
+- 3.4.2：最新一份報告是 12-25，距今 6 天，未到 7 天，這一輪不出報告。
+
+2026-12-31 回應時間（UTC 12-30 00:00 到 12-31 00:00）：
+
+| 路徑 | 中位毫秒 | 最慢毫秒 | 次數 |
+|---|---|---|---|
+| `/api/notifications` | 69 | 66063 | 7964 |
+| `/api/notify-watch` | 9 | 71049 | 7888 |
+| `/api/version` | 1 | 12912 | 11795 |
+| `/api/machines` | 1 | 31 | 11876 |
+| `/api/poll` | 3987 | 95025 | 4033 |
+| `/api/standing/runs` | 80 | 1007 | 3869 |
+| `/api/quota` | 0 | 11 | 3856 |
+| `/api/relations` | 2664 | 46329 | 4153 |
+| `/api/tasks` | 11742 | 26644 | 88 |
+| `/api/glossary` | 9 | 5505 | 206 |
+| `/api/specs` | 104 | 30469 | 136 |
+| `/api/update-log` | 85 | 4700 | 198 |
+| `/api/dispatch` | 1 | 6 | 115 |
+| `/api/usage` | 94 | 19425 | 465 |
+| `/api/usage/reports` | 3 | 12 | 95 |
+| `/api/usage/timeline` | 396 | 14886 | 95 |
+| `/api/usage/weekly` | 612 | 12487 | 92 |
+| `/api/usage/where` | 81 | 594 | 92 |
+| `/api/settings` | 5286 | 21071 | 124 |
+| `/api/specs/:feature` | 2 | 37550 | 30076 |
+| `/api/console` | 1 | 6 | 96 |
+| `/api/load` | 22440 | 64238 | 129 |
+| `/api/health` | 1 | 37 | 323 |
+| `(其他)` | 2 | 31306 | 1874 |
+| `/api/page-open#desktop/line` | 1 | 14 | 59 |
+| `/api/dispatch-halt` | 1 | 48 | 5653 |
+| `/api/tasks/:number/runs` | 150 | 774 | 47 |
+| `/api/page-open#desktop/task` | 1 | 13 | 36 |
+| `/api/tasks/:number/runs/:n/record` | 442 | 3986 | 196 |
+| `/api/tasks/:number/pull-detail` | 2502 | 22137 | 11 |
+| `/api/tasks/:number/history` | 5224 | 42349 | 93 |
+| `/api/page-open#desktop/update-log` | 1 | 6 | 36 |
+| `/api/page-open#desktop/done` | 1 | 4 | 31 |
+| `/api/tasks/:number/load` | 5136 | 11152 | 11 |
+| `/api/tasks/:number/queue` | 3830 | 9100 | 5 |
+| `/api/pulls/:number/evidence-index` | 23 | 122 | 17 |
+| `/api/machines/addresses` | 349 | 13056 | 30 |
+| `/api/settings/load` | 780 | 867 | 6 |
+| `/api/usage/page-opens` | 1761 | 3229 | 8 |
+| `/api/page-open#desktop/usage` | 2 | 2 | 2 |
+| `/api/usage/where/load` | 359 | 622 | 2 |
+| `/api/usage/weekly/load` | 741 | 752 | 2 |
+| `/api/page-open#mobile/waiting` | 3 | 6 | 3 |
+| `/api/scaffold-diff` | 453 | 41286 | 901 |
+| `/api/page-open#mobile/line` | 1 | 4 | 4 |
+| `/api/page-open#mobile/task` | 1 | 1 | 2 |
+| `/api/page-open#mobile/decide` | 2 | 2 | 1 |
+| `/api/pulls/:number/diff` | 365 | 365 | 1 |
+| `/api/pulls/:number/merge` | 4286 | 4286 | 1 |
+| `/api/specs/:feature/versions/:file` | 1730 | 7124 | 4 |
+| `/api/tasks/:number/gate-state` | 3391 | 3772 | 2 |
+| `/api/outer-loop` | 598 | 6019 | 161 |
+| `/api/page-open#desktop/outer-loop` | 2 | 16 | 18 |
+| `/api/factory-log` | 2 | 30 | 29 |
+| `/api/page-open#desktop/factory-log` | 1 | 2 | 6 |
+| `/api/outer-loop/start` | 1177 | 1298 | 2 |
+| `/api/outer-loop/sources` | 266 | 417 | 12 |
+| `/api/tasks/:number/rounds/:key` | 260 | 365 | 3 |
+| `/api/page-open#desktop/scaffold-diff` | 2 | 2 | 2 |
+| `/api/page-open#desktop/learn` | 1 | 1 | 1 |
+| `/api/page-open#mobile/update-log` | 1 | 4 | 5 |
+| `/api/design-dir` | 814 | 814 | 1 |
+| `/api/design-file` | 1493 | 1493 | 1 |
+| `/api/specs/:feature/approve` | 3309 | 3309 | 1 |
+| `/api/page-open#desktop/update-log-item` | 2 | 2 | 4 |
+| `/api/specs/:feature/load` | 7 | 1339 | 3 |
+| `/api/load` 用時（排隊加組裝） | 15253 | 50002 | 127 |
 
 ## 離群的動作紀錄
 
@@ -712,6 +792,24 @@ token 時間要拆成新算的、寫快取、讀快取三個數字，加一個�
 | 2026-12-30 | fac-implement | 17 筆 | 17 輪 | 失敗的動作：`playwright test` 35 次 |
 | 2026-12-30 | fac-verify | 17 筆 | 17 輪 | 失敗的動作：`playwright test` 23 次 |
 | 2026-12-30 | fac-implement | 14 筆 | 14 輪 | 失敗的動作：`grep` 19 次 |
+| 2026-12-31 | fac-ship | #3349 | 20261230-103944 | 時間 407 秒（中位數 65 秒，6.2 倍） |
+| 2026-12-31 | fac-spec | #3366 | 20261230-110433 | token 12209k（中位數 2042k，6.0 倍）；時間 828 秒（中位數 160 秒） |
+| 2026-12-31 | fac-ship | #3415 | 20261230-215459 | 時間 377 秒（中位數 65 秒，5.8 倍） |
+| 2026-12-31 | fac-ship | #3304 | 20261230-133333 | 時間 363 秒（中位數 65 秒，5.6 倍） |
+| 2026-12-31 | fac-ship | #3476 | 20261231-062547 | 時間 300 秒（中位數 65 秒，4.6 倍） |
+| 2026-12-31 | fac-spec | #3470 | 20261231-032948 | 時間 623 秒（中位數 160 秒，3.9 倍）；token 6189k（中位數 2042k） |
+| 2026-12-31 | fac-spec | #3463 | 20261231-035315 | token 7161k（中位數 2042k，3.5 倍）；時間 413 秒（中位數 160 秒） |
+| 2026-12-31 | fac-spec | #3467 | 20261231-073009 | token 7153k（中位數 2042k，3.5 倍）；時間 371 秒（中位數 160 秒） |
+| 2026-12-31 | fac-spec | #3465 | 20261231-033759 | token 7094k（中位數 2042k，3.5 倍）；時間 454 秒（中位數 160 秒） |
+| 2026-12-31 | fac-spec | #3338 | 20261230-131940 | token 7072k（中位數 2042k，3.5 倍） |
+| 2026-12-31 | 全部 | 50 輪 | 見 trace-stats | 12-30 起共 50 輪離群（315 輪中），上面列比值最高的 10 輪。token 離群占各站：規格站 14 輪、56%；驗證站 7 輪、25%；審查站 7 輪、21%；實作站 2 輪、8%。失敗：沒有。重跑用 `.factory/trace-stats.py --since 2026-12-30T00:00:00Z` |
+| 2026-12-31 | fac-monitor | #0 | 整站變重 | 時間 2.3 倍（前幾天中位數 155 秒，這段期間 358 秒）。這段期間只有 1 輪，不是離群 |
+| 2026-12-31 | fac-implement | #3357 | 20261230-085212 | 單輪被擋 5 次 |
+| 2026-12-31 | fac-verify | 25 筆 | 26 輪 | 失敗的動作：`playwright test` 38 次 |
+| 2026-12-31 | fac-implement | 17 筆 | 18 輪 | 失敗的動作：`playwright test` 35 次 |
+| 2026-12-31 | fac-verify | 17 筆 | 18 輪 | 失敗的動作：`gh pr comment` 18 次 |
+| 2026-12-31 | fac-verify | 13 筆 | 14 輪 | 失敗的動作：`grep` 27 次 |
+| 2026-12-31 | fac-implement | 14 筆 | 14 輪 | 失敗的動作：`grep` 19 次 |
 
 ## 帳
 
