@@ -32,8 +32,8 @@ export function createConditionalOctokit(inner: OctokitLike): OctokitLike {
       : params;
     try {
       const res = (await inner.request(route, sendParams)) as Response;
-      // 帶著回應標頭丟出去，上一層照樣記得到額度。
-      if (isIncomplete(res)) throw Object.assign(new Error("GitHub 的回應不完整"), { response: { headers: res.headers } });
+      // 帶著回應標頭丟出去，上一層照樣記得到額度。incomplete 給日誌分類用。
+      if (isIncomplete(res)) throw Object.assign(new Error("GitHub 的回應不完整"), { response: { headers: res.headers }, incomplete: true });
       const etag = res.headers?.etag;
       if (typeof etag === "string" && etag !== "") stored.set(key, { etag, response: res });
       return res;

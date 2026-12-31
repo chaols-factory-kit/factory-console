@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { CiCache } from "../history/cache.ts";
+import { markReadFailure } from "../monitor-log/read-failure.ts";
 import type { ReadSource } from "../source/types.ts";
 
 // 失敗的那幾行最多幾行。
@@ -39,7 +40,8 @@ export function registerCiLogRoutes(app: Hono, opts: CiLogRouteOptions): void {
     try {
       const lines = await opts.cache.failureFor(id, async () => failureLines(await reader.getJobLog!(id)));
       return c.json({ lines });
-    } catch {
+    } catch (e) {
+      markReadFailure(c, e);
       return c.text("讀不到這個 job 的 log", 502);
     }
   });

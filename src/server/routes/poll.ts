@@ -6,6 +6,7 @@ import { lightRead } from "../poll/light-read.ts";
 import { createMemo, type Memo } from "../poll/memo.ts";
 import { join } from "node:path";
 import { readTraceIndex } from "../local/traces.ts";
+import { markReadFailure } from "../monitor-log/read-failure.ts";
 import { applyChange, gatesToClose, mergeTraces, resolveSeedScript, runningToAdd, setSeedRevealed, setSeedSwitched, stationsToAdd, type Change } from "../poll/overlay.ts";
 import { closeSpecGates, failSeedQueue } from "../source/seed.ts";
 import type { ReadSource } from "../source/types.ts";
@@ -151,6 +152,7 @@ export function registerPollRoutes(
       // 額度用完才帶重置時間。只複製這一個值，不轉任何 GitHub 的標頭。
       const rate = reader.rateLimit?.();
       if (rate && rate.remaining <= 0) c.header("X-GitHub-Reset", rate.reset);
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });

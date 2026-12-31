@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from "hono";
+import type { ReadFailureKind } from "./read-failure.ts";
 import { OTHER_PATH, type RequestLogLine } from "./record.ts";
 import type { MonitorLogWriter } from "./writer.ts";
 
@@ -20,6 +21,8 @@ declare module "hono" {
   interface ContextVariableMap {
     // 路由指定這一行的路徑樣板。只能用固定的字組，不可以放請求裡的字。目前只有開頁紀錄設它。
     logPath?: string;
+    // 唯讀路由接住讀取失敗時留下的種類。只在回 502 時寫進 kind。
+    readFailure?: ReadFailureKind;
   }
 }
 
@@ -61,11 +64,18 @@ export function monitorLog(writer: MonitorLogWriter): MiddlewareHandler {
         // matchedRoutes 含沒被執行的路由（最後那條靜態檔 "*" 也在裡面），所以取第一條不含 * 的樣板（這版 Hono 的 RouterRoute 沒有 isMiddleware）。
         const hit = c.req.matchedRoutes.find((r) => !r.path.includes("*"));
         const err: unknown = escaped ? escaped.value : c.error;
-        const kind = err === undefined || err === null ? "" : err instanceof Error ? err.constructor.name : "NonError";
+        const status = escaped ? 500 : c.res.status;
+        // 沒被接住的例外寫類別名稱。路由自己接住的讀取失敗只在回 502 時寫它留下的種類。
+        const kind =
+          err === undefined || err === null
+            ? ((status === 502 ? c.get("readFailure") : undefined) ?? "")
+            : err instanceof Error
+              ? err.constructor.name
+              : "NonError";
         const line: RequestLogLine = {
           t: new Date().toISOString(),
           path: c.get("logPath") ?? (hit ? hit.path : OTHER_PATH),
-          status: escaped ? 500 : c.res.status,
+          status,
           kind,
         };
         // 可能在 close 的監聽函式裡跑，那裡丟出的例外會讓控制台停掉，所以一定包住。

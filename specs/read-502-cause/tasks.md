@@ -1,27 +1,28 @@
 # 實作任務 — read-502-cause
 
-- [ ] 1. 讀取失敗的種類
+- [x] 1. 讀取失敗的種類
   - _Depends: none_
-- [ ] 1.1 分類讀取失敗
+- [x] 1.1 分類讀取失敗
   - 新增 `src/server/monitor-log/read-failure.ts`，照 design 的清單與分類表
   - `conditional.ts` 與 `github.ts` 加 design 列的記號，錯誤原文不改
   - 用真的 `Octokit` 加假的 `fetch` 確認連不上時丟出來的形狀
   - 可觀察完成狀態：測試裡六種各有一個輸入分到它；假 `fetch` 丟錯分到「連不上或逾時」，回 503 分到「GitHub 伺服器出錯」；`conditional.ts` 與 `github.ts` 丟的不完整回應分到「GitHub 回應不完整」
   - _Requirements: 1.1, 1.2, 1.3, 1.5_
   - _Boundary: 讀取失敗的種類_
-- [ ] 1.2 記進日誌
+- [x] 1.2 記進日誌
   - `middleware.ts` 在 502 時把路由留下的種類寫進 `kind`
   - design 列的 17 處接住失敗時呼叫 `markReadFailure`
   - 可觀察完成狀態：測試逐一打 17 條路由、讀取來源丟錯，每一條回 502 且內文跟改之前一樣，日誌恰好一行、`kind` 是六種之一、欄位沒有多；錯誤原文裡放的網址、路徑與任務編號在那一行找不到；讀取來源不因分類多被叫
   - _Requirements: 1.1, 1.3, 1.4, 1.5_
   - _Boundary: 讀取失敗的種類_
-- [ ] 1.3 `errors` 指令列出讀取失敗
+  - _偏離原計畫：設計假設 17 條路由都依路徑列出，但 `/api/pulls/:number/evidence/*` 的樣板帶 `*`，中介層本來就記成 `(其他)`。種類照記，路徑照舊不改，免得動到 `by_route` 與流量統計_
+- [x] 1.3 `errors` 指令列出讀取失敗
   - `summarize.ts` 的 `errorsReport` 多 `read_failures`
   - `exceptions` 與 `by_kind` 不算這六種
   - 可觀察完成狀態：測試給一份混著讀取失敗、例外、舊的空白種類 502 的日誌，`read_failures` 依路徑與種類列出筆數，`exceptions` 只算例外，舊的 502 只進 `server_errors`；沒有任何讀取失敗時 `read_failures` 是 `{}`
   - _Requirements: 2.1, 2.2, 2.3_
   - _Boundary: 讀取失敗的種類_
-- [ ] 1.4 `/api/specs` 的恢復測試與文件
+- [x] 1.4 `/api/specs` 的恢復測試與文件
   - 測試經 `createCachedSource`，讀規格檔案第一次丟錯、第二次成功
   - `docs/tech-spec.md` 的 `src/server/monitor-log/` 那一列加上讀取失敗的種類
   - 可觀察完成狀態：測試裡 `/api/specs` 第一次回 502、第二次回 200；`docs/tech-spec.md` 那一列寫到讀取失敗的種類

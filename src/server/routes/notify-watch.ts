@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { Task } from "../../shared/model.ts";
 import type { NotifyWatchResponse, OuterOnlyResponse } from "../../shared/notify-watch.ts";
 import type { Source } from "../config.ts";
+import { markReadFailure } from "../monitor-log/read-failure.ts";
 import type { NotifyCache, NotifySnapshot } from "../notify/cache.ts";
 import type { StartedOuter } from "../outer/started.ts";
 import { createOuterStatus } from "../outer/status.ts";
@@ -98,6 +99,7 @@ export function registerNotifyWatchRoutes(
       c.header("Cache-Control", "no-store");
       return c.json(body);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${scrub(e instanceof Error ? e.message : String(e))}`, 502);
     }
   });

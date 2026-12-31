@@ -78,6 +78,35 @@ describe("summarize", () => {
     expect(r.by_kind).toEqual({ TypeError: 1 });
   });
 
+  it("讀取失敗依路徑與種類列進 read_failures；例外只算例外；舊的空白種類 502 只進 server_errors", () => {
+    const file = tmpFile([
+      j(row(IN, "/api/specs", 502, "GitHub 伺服器出錯")),
+      j(row(IN, "/api/specs", 502, "GitHub 伺服器出錯")),
+      j(row(IN, "/api/specs", 502, "其他")),
+      j(row(IN, "/api/notifications", 502, "連不上或逾時")),
+      j(row(IN, "/a", 500, "TypeError")),
+      j(row(IN, "/old", 502)),
+    ]);
+    const r = errorsReport(summarize(file, win), win);
+    expect(r.read_failures).toEqual({
+      "/api/specs": { "GitHub 伺服器出錯": 2, "其他": 1 },
+      "/api/notifications": { "連不上或逾時": 1 },
+    });
+    expect(r.exceptions).toBe(1);
+    expect(r.by_kind).toEqual({ TypeError: 1 });
+    expect(r.server_errors).toBe(6);
+    expect(r.by_route).toEqual({ "/api/specs": 3, "/api/notifications": 1, "/a": 1, "/old": 1 });
+    expect(r.by_status).toEqual({ "502": 5, "500": 1 });
+  });
+
+  it("read_failures 只收 5xx；沒有任何讀取失敗時是空物件", () => {
+    const none = errorsReport(summarize(tmpFile([j(row(IN, "/a", 502)), j(row(IN, "/a", 404, "其他"))]), win), win);
+    expect(none.read_failures).toEqual({});
+    expect(none.exceptions).toBe(0);
+    const missing = errorsReport(summarize(join(mkdtempSync(join(tmpdir(), "msum-")), "nope.jsonl"), win), win);
+    expect(missing.read_failures).toEqual({});
+  });
+
   it("by_route 與 by_status 只含 5xx，總和等於 server_errors", () => {
     const file = tmpFile([
       j(row(IN, "/a", 500)),
