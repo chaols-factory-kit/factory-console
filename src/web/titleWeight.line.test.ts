@@ -142,7 +142,7 @@ describe("產線圖", () => {
   });
 
   it.each(["waiting", "major", "running", "queued"] as CellKey[])("%s 卡：小標 400，大數字仍是 700", (key) => {
-    const card = { key, label: "小標", count: 7, items: [], failed: false, max: null, blocked: 0, blockedPending: false } as Card;
+    const card = { key, label: "小標", count: 7, items: [], failed: false, max: null, blocked: 0, blockedPending: false } as unknown as Card;
     const html = renderToStaticMarkup(createElement(Providers, null, createElement(StatusCard, { card })));
     const style = (text: string): string => new RegExp(`<(?:p|div)[^>]*style="([^"]*)"[^>]*>${text}<`).exec(html)?.[1] ?? "";
     expect(style("小標")).toContain("font-weight:400");

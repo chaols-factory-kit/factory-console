@@ -6,9 +6,10 @@
 
 「細」是 `font-weight: 400`，不用 500 或 600。「灰」是 `var(--mantine-color-dimmed)`，不加 `opacity`。
 
-- [ ] 1. 預設與產線頁
+- [x] 1. 預設與產線頁
   - _Depends: none_
-- [ ] 1.1 全站預設改細、例外、設計規範
+- [x] 1.1 全站預設改細、例外、設計規範
+  - _偏離原計畫：規格寫 Mantine 的 `Title` 由 `theme.ts` 的 `headings` 管；`Providers` 關掉了執行時的 CSS 變數，那一行到不了畫面。改成同時在 `styles.css` 的 `:root` 蓋掉六個 `--mantine-h*-font-weight`，`theme.ts` 那一行照留。彈窗與抽屜標題本來就是 400，沒有改_
   - `styles.css` 加元素規則 `h1` 到 `h6` 與 `th` 是 400；之後寫文章例外 `:where(.text) :is(h1, h2, h3, h4, th)` 是 `bold`
   - `updatelog.css` 加更新日誌例外；`theme.ts` 加 `headings: { fontWeight: "400" }`
   - 讀 `node_modules/@mantine/core` 的樣式，確認彈窗與抽屜標題的粗細；大於 400 就在 `theme.ts` 一起改
@@ -18,7 +19,7 @@
   - 可觀察完成狀態：`titleWeight.line.test.ts` 看得到元素規則、文章例外寫在它後面、更新日誌例外、`theme.headings.fontWeight` 是 `"400"`、`.top-bar .wordmark` 仍是 600、`.gate-alert-title` 是 700；設計規範寫著標題用 400、粗體只留給那五種
   - _Requirements: 1.1, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 7.2, 7.4, 9.1, 9.2_
   - _Boundary: B1 預設與產線頁_
-- [ ] 1.2 產線圖與四張卡
+- [x] 1.2 產線圖與四張卡
   - `styles.css`：`.band-name` 細、灰、13px；`.band-sub` 灰、拿掉 `opacity`；`.box-name` 細；`.box-count` 灰；`.mc-no` 細、灰；`.mc-age`、`.mc-stage`、`.mc-merging`、`.mc-source` 細、顏色不變
   - `StatusCard.tsx` 四張卡的小標 `fw={500}` 改 400，大數字不動
   - `bandSub.test.tsx` 要求透明度的舊斷言跟著改
@@ -26,7 +27,8 @@
   - 可觀察完成狀態：測試看得到上面每一個選擇器的粗細與顏色、`.band-sub` 沒有 `opacity`、四張卡小標是 400 而大數字仍是 700
   - _Requirements: 1.2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 6.1_
   - _Boundary: B1 預設與產線頁_
-- [ ] 1.3 待決定列表與手機待決定
+- [x] 1.3 待決定列表與手機待決定
+  - _偏離原計畫：完成狀態寫 `.heading-sub` 那一條沒有 `opacity`；`.heading-sub` 的共用規則帶 0.75，待決定列表那一條不寫就拿不掉。改成在 `.waiting-col .heading-sub` 寫 `opacity: 1`，共用規則不動_
   - `.waiting-col .heading` 讓標題、問號、筆數排在同一行，只限待決定列表；`Heading` 元件不改
   - `.waiting-col .heading-title` 細、灰、13px；`.waiting-col .heading-sub` 灰、12px、拿掉 `opacity`
   - `.waiting-box`、`.waiting-title`、`.waiting-card .age-badge` 細；別處的 `.age-badge` 不動
