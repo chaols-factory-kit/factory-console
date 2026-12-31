@@ -8,12 +8,9 @@
   --ul-bg: #fff;
   --ul-p: #7048e8;
   --ul-pbg: #efe9ff;
-  --ul-feature: #1971c2;
-  --ul-bug: #c92a2a;
-  --ul-copy: #237b3a;
-  --ul-added: #237b3a;
-  --ul-improved: #1971c2;
-  --ul-fixed: #6b7280;
+  --ul-added-bg: #e6f7ea;
+  --ul-added-line: #9fdcae;
+  --ul-added-fg: #1e6b33;
   max-width: 1280px;
   margin: 0 auto;
   padding: 16px 20px 48px;
@@ -28,12 +25,9 @@
   --ul-bg: #1a1b1e;
   --ul-p: #b197fc;
   --ul-pbg: #3a2f5e;
-  --ul-feature: #74c0fc;
-  --ul-bug: #ffa8a8;
-  --ul-copy: #8ce99a;
-  --ul-added: #8ce99a;
-  --ul-improved: #74c0fc;
-  --ul-fixed: #adb5bd;
+  --ul-added-bg: #17301e;
+  --ul-added-line: #2f7d43;
+  --ul-added-fg: #8ce99a;
 }
 /* 更新日誌的標題照舊粗（#3431）。全站預設是一般粗細，這裡改回來。 */
 :where(.update-log) :is(h1, h2, h3, h4, th) {
@@ -169,38 +163,31 @@ button.ul-t:hover span {
 .ul-kind {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--ul-line);
+  border: 1px solid;
   border-radius: 99px;
   padding: 1px 9px;
   font-size: 12px;
   white-space: nowrap;
   justify-self: start;
 }
-.ul-kind::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 9px;
-  background: var(--c);
-}
-.ul-kind-feature {
-  --c: var(--ul-feature);
-}
-.ul-kind-bug {
-  --c: var(--ul-bug);
-}
-.ul-kind-copy {
-  --c: var(--ul-copy);
-}
+/* 照 docs/design/update-log-tier-colors。改進、修正借 styles.css 的 --chip-*。舊的功能、文案同改進，修錯同修正。 */
 .ul-kind-added {
-  --c: var(--ul-added);
+  background: var(--ul-added-bg);
+  border-color: var(--ul-added-line);
+  color: var(--ul-added-fg);
 }
-.ul-kind-improved {
-  --c: var(--ul-improved);
+.ul-kind-improved,
+.ul-kind-feature,
+.ul-kind-copy {
+  background: var(--chip-station-bg);
+  border-color: var(--chip-station-line);
+  color: var(--chip-station-fg);
 }
-.ul-kind-fixed {
-  --c: var(--ul-fixed);
+.ul-kind-fixed,
+.ul-kind-bug {
+  background: var(--chip-queue-bg);
+  border-color: var(--chip-queue-line);
+  color: var(--chip-queue-fg);
 }
 .ul-t .sev {
   margin-left: 8px;

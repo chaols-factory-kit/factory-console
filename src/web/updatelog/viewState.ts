@@ -19,10 +19,11 @@ export interface ViewState {
   scrollY: number;
 }
 
-const ALL_TIME: TimeSelection = { preset: "all", custom: null, zoom: null };
+// 打開時的時段。已完成頁另有自己的預設。
+const DEFAULT_TIME: TimeSelection = { preset: "7d", custom: null, zoom: null };
 
 function fresh(): ViewState {
-  return { time: ALL_TIME, week: null, filter: EMPTY_FILTER, beforeZoom: null, expanded: new Set(), minorOpen: new Set(), scrollY: 0 };
+  return { time: DEFAULT_TIME,week: null, filter: EMPTY_FILTER, beforeZoom: null, expanded: new Set(), minorOpen: new Set(), scrollY: 0 };
 }
 
 export const viewState: ViewState = fresh();
@@ -55,7 +56,7 @@ export function onViewLeft(listener: () => void): () => void {
 if (typeof window !== "undefined") {
   window.addEventListener("hashchange", () => {
     if (/^#\/(?:update-log|m\/specs)/.test(window.location.hash)) return;
-    viewState.time = ALL_TIME;
+    viewState.time = DEFAULT_TIME;
     viewState.week = null;
     viewState.beforeZoom = null;
     viewState.scrollY = 0;
