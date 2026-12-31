@@ -480,6 +480,11 @@ describe("lists.module.css", () => {
     expect(read(CSS_PATH)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
   });
 
+  it("起點的占位塊跟旁邊的字上下置中對齊", () => {
+    // :global() 測試環境的 CSSOM 解析不了，直接比對檔案
+    expect(read(CSS_PATH)).toMatch(/\.rangeButton :global\(\.skel\)\s*\{[^}]*vertical-align:\s*middle/);
+  });
+
   it("手機：下拉占滿一列、每一顆等分，選單占滿寬度、選項 44px，名稱截斷加刪節號", () => {
     expect(declared(".filters .group", "flex", true)).toBe("1 0 100%");
     // 「清除全部」自己一列，跟原稿一樣占滿

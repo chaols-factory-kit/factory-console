@@ -1,9 +1,6 @@
 import type { LoadKey } from "../../shared/model.ts";
 import type { Route } from "../route.ts";
 
-// 更新日誌自己讀 /api/update-log 時，讀取畫面列的那幾項：它背後讀的三份來源（任務、PR、規格檔案）。
-export const UPDATE_LOG_LOAD_KEYS: LoadKey[] = ["tasks", "pulls", "specs"];
-
 // 任務頁自己讀 /api/tasks/:number/load 時，讀取畫面列的那五項。
 export const TASK_LOAD_KEYS: LoadKey[] = ["tasks", "pulls", "specs", "timeline", "relations"];
 
