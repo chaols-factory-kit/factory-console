@@ -53,10 +53,11 @@
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 8px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .count b {
   font-size: 28px;
+  font-weight: bold;
 }
 .key {
   display: inline-block;
@@ -90,7 +91,7 @@
   border-top: 1px solid var(--mantine-color-default-border);
   background: var(--mantine-color-default-hover);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
 .day:first-child {
@@ -137,7 +138,7 @@
   color: var(--mantine-color-dimmed);
 }
 .title {
-  font-weight: 600;
+  font-weight: 400;
 }
 .row[data-kid] .title {
   font-weight: 400;

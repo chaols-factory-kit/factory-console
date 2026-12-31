@@ -103,7 +103,7 @@ export function TimelineSection({
   return (
     <section id="timeline-section" aria-label="怎麼變化" className="timeline-section">
       <div className="where-head">
-        <Text component="h2" fz={16} fw={600} m={0}>
+        <Text component="h2" fz={16} fw={400} m={0}>
           怎麼變化
         </Text>
         <div className="where-seg" role="group" aria-label="看哪一段時間">

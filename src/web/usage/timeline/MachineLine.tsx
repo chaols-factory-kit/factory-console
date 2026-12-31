@@ -46,7 +46,7 @@ export function MachineLine({ tl, domain }: { tl: TimelineResponse; domain: Doma
   }
   return (
     <section aria-label="機器有沒有比較擠" className="tl-card" id="timeline-machine">
-      <Text component="h3" fz={16} fw={600} m={0}>
+      <Text component="h3" fz={16} fw={400} m={0}>
         機器有沒有比較擠
       </Text>
       <Text fz={13} c="dimmed">

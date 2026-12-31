@@ -37,7 +37,7 @@ export function ReportContentCard({
   return (
     <Card withBorder padding="md" aria-label="報告內容" className="reports-card">
       <div className="reports-head">
-        <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+        <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
           報告內容
         </Text>
         {dates.length > 0 ? (

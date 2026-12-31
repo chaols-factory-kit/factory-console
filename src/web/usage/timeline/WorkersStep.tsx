@@ -88,7 +88,7 @@ export function WorkersStep({ tl, domain }: { tl: TimelineResponse; domain: Doma
   }
   return (
     <section aria-label="工廠什麼時候忙、什麼時候停" className="tl-card" id="timeline-workers">
-      <Text component="h3" fz={16} fw={600} m={0}>
+      <Text component="h3" fz={16} fw={400} m={0}>
         工廠什麼時候忙、什麼時候停
       </Text>
       <Text fz={13} c="dimmed">

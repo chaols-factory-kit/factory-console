@@ -102,6 +102,7 @@ export function CompareTable({
       <NativeSelect
         className="tl-pick"
         label="比較哪一次改動"
+        labelProps={{ fw: 400 }}
         value={String(selected ?? Date.parse(c.at))}
         data={c.options.map((o) => ({ value: String(Date.parse(o.at)), label: `${absTime(o.at)}　${o.label}` }))}
         onChange={(e) => {
@@ -131,7 +132,7 @@ export function CompareTable({
     body = (
       <>
         <Text fz={13} c="dimmed" className="tl-compare-sub">
-          <Text span fw={600} className="tl-trunc" title={c.full}>
+          <Text span fw={400} className="tl-trunc" title={c.full}>
             {c.full}
           </Text>
           　改之前 {absTime(c.before.from)} 到 {absTime(c.before.to)}；改之後 {absTime(c.after.from)} 到 {absTime(c.after.to)}。
@@ -175,7 +176,7 @@ export function CompareTable({
   return (
     <section aria-label="改了設定之後有沒有變" className="tl-card" id="timeline-compare">
       <div className="tl-card-head">
-        <Text component="h3" fz={16} fw={600} m={0}>
+        <Text component="h3" fz={16} fw={400} m={0}>
           改了設定之後有沒有變
         </Text>
         {head}

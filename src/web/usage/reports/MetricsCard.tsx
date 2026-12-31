@@ -6,7 +6,7 @@ import type { ReportMetric } from "../../../shared/model.ts";
 function Metric({ m }: { m: ReportMetric }): ReactNode {
   return (
     <div className="reports-metric">
-      <Text fz="xs" fw={500} c="dimmed">
+      <Text fz="xs" fw={400} c="dimmed">
         {m.name}
       </Text>
       {m.readable ? (
@@ -36,7 +36,7 @@ function Metric({ m }: { m: ReportMetric }): ReactNode {
 export function MetricsCard({ metrics, date }: { metrics: ReportMetric[] | null; date: string | null }): ReactNode {
   return (
     <Card withBorder padding="md" aria-label="四個量測指標" className="reports-card">
-      <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+      <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
         四個量測指標{date === null ? "" : `（取自最新一份：${date}）`}
       </Text>
       {metrics === null ? (
