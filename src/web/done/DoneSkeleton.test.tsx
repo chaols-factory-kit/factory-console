@@ -220,6 +220,22 @@ describe("已完成頁讀取中：圖卡與清單", () => {
     expect(rows(host)).toHaveLength(8);
     for (const row of rows(host)) expect(widths(row)).toEqual([null, "40px", "50px", "85%", "60px", null, null, null, null]);
   });
+
+  // 手機的左邊留白認 `data-sub`：占位的那幾筆要跟讀完的同一個記號，讀完時才不會左右跳。
+  it("讀取中切主任務與子任務：每一筆的 data-sub 跟讀完的那一種一樣", async () => {
+    phone = true;
+    const { host, render } = await mount();
+    await pass(300);
+    const marks = (): boolean[] => rows(host).map((r) => r.hasAttribute("data-sub"));
+    expect(marks()).toEqual(Array(8).fill(false));
+    await click(counter(host, "sub"));
+    expect(marks()).toEqual(Array(8).fill(true));
+    await click(counter(host, "main"));
+    expect(marks()).toEqual(Array(8).fill(false));
+    await click(counter(host, "sub"));
+    await render({ settled: true });
+    expect(host.querySelector('[data-part="row"]')!.hasAttribute("data-sub")).toBe(true);
+  });
 });
 
 describe("已完成頁讀取中：換頁與時段", () => {

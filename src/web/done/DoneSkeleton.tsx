@@ -25,10 +25,11 @@ interface Props {
 }
 
 // 一筆的格子與順序跟 DoneList 的一行一樣，沒有占位塊的格空著。
-function Row({ title, narrow }: { title: string; narrow: boolean }): ReactNode {
+// sub 跟 DoneList 一樣掛 data-sub：手機的子任務清單左邊留白比較小。
+function Row({ title, narrow, sub }: { title: string; narrow: boolean; sub: boolean }): ReactNode {
   const skel = (w: number): ReactNode => <Skel w={w} h="1em" />;
   return (
-    <div className={`${classes.row} ${classes.skelRow}`} data-part="skel-row">
+    <div className={`${classes.row} ${classes.skelRow}`} data-part="skel-row" {...(sub ? { "data-sub": "" } : {})}>
       <span className={classes.arrowCell} />
       <span className={classes.time}>{skel(narrow ? 40 : 38)}</span>
       <span className={classes.cell}>{skel(50)}</span>
@@ -82,7 +83,7 @@ export function DoneSkeleton({ late, lead, mode, onMode, pager, narrow }: Props)
             <Skel w={150} h="1em" />
           </h2>
           {TITLES.map((title) => (
-            <Row key={title} title={title} narrow={narrow} />
+            <Row key={title} title={title} narrow={narrow} sub={mode === "sub"} />
           ))}
         </section>
       </div>
