@@ -79,6 +79,14 @@ describe("展示版的更新日誌", () => {
     expect(menus[0]!.textContent).toBe("類型");
   });
 
+  it("有同一張等級圖", async () => {
+    stubApi();
+    const host = await mountHost(<UpdateLog />);
+    const chart = host.querySelector('section[aria-label="每段時間上線的等級"]')!;
+    expect(chart).not.toBeNull();
+    expect(chart.querySelectorAll("[data-row]")).toHaveLength(4);
+  });
+
   it("「現在」是快照的時間，不是傳進來的、也不是 built_at", async () => {
     setSnapshotTime(new Date(2026, 11, 20, 12, 0).toISOString());
     try {

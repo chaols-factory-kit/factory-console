@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { UpdateLogItem, UpdateLogTier } from "../../shared/update-log.ts";
 import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
 import { SearchBox } from "../lists/SearchBox.tsx";
-import { inInterval, intervalOf, toMinute, type TimeSelection } from "../lists/time.ts";
-import { TimeBar } from "../lists/TimeBar.tsx";
+import { inInterval, intervalOf, presetPhrase, toMinute, type TimeSelection } from "../lists/time.ts";
+import { RangeText, TimeBar } from "../lists/TimeBar.tsx";
 import { WeekPager } from "../lists/WeekPager.tsx";
 import { weekPages } from "../lists/weeks.ts";
 import { LoadingScreen } from "../load/LoadingScreen.tsx";
@@ -15,6 +15,8 @@ import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
 import { getSnapshotTime } from "../showcase/snapshotTime.ts";
 import { useDrawerLinks } from "../taskDrawer/drawerLink.ts";
+import { LevelChart } from "./LevelChart.tsx";
+import { buildLevelChart } from "./levelChart.ts";
 import { Lightbox } from "./Lightbox.tsx";
 import {
   EMPTY_FILTER,
@@ -309,6 +311,8 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   const inRange = useMemo(() => (interval === null ? [] : hits.filter((i) => inInterval(shippedAt(i), interval))), [hits, interval]);
   const page = useMemo(() => (interval === null ? { rows: [], pager: null } : weekPages(inRange, shippedAt, interval, week)), [inRange, interval, week]);
   const days = useMemo(() => dayGroups(page.rows, filtering), [page, filtering]);
+  // 等級圖吃換頁之前的那一批，跟清單同一批資料。手機最多 10 格。
+  const levels = useMemo(() => (interval === null ? null : buildLevelChart(inRange, interval, mobile ? 10 : 32)), [inRange, interval, mobile]);
 
   // 記週一，不記第幾頁。背景更新還沒完時不記：新的一週讀進來，打開的仍是最新一週。
   // 沒看著清單也不記：記了，下次打開會停在舊的那一週。
@@ -346,7 +350,7 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
       </div>
     );
   }
-  if (all === null || interval === null || nowMs === null) {
+  if (all === null || interval === null || levels === null || nowMs === null) {
     return (
       <div className={rootClass}>
         {heading}
@@ -391,6 +395,9 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
         onPreset={(preset) => setTime({ preset, custom: null, zoom: null })}
         onCustom={(custom) => setTime({ ...time, custom, zoom: null })}
       />
+      {all.length === 0 ? null : (
+        <LevelChart data={levels} phrase={(time.zoom ?? time.custom) === null ? presetPhrase(time.preset) : <RangeText interval={interval} />} mobile={mobile} />
+      )}
       <div ref={listStart}>
         {page.pager === null ? null : <WeekPager pager={page.pager} unit="則" onPick={setWeek} />}
         {all.length === 0 ? (
