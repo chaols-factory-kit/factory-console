@@ -185,7 +185,7 @@
 }
 
 .m-avatar-repo {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-avatar-link,
@@ -404,8 +404,11 @@
   min-height: 44px;
 }
 
+/* 關卡名小而灰，任務標題當主角（lighter-titles）。「異常：…」也是這一個。 */
 .m-card-kind {
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 
 .m-card-wait {
@@ -1080,7 +1083,7 @@ button.m-status-card {
 }
 
 .m-task-facts dt {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-task-facts dd {
@@ -1343,7 +1346,7 @@ button.m-status-card {
 }
 
 .m-task-comment-head {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 /* 直的步驟列：圓點與連接線沿用 .step-tab / .step-dot（styles.css）。li 是 .step-tab，所以連接線一路畫過展開的內容。 */
@@ -1466,7 +1469,7 @@ button.m-status-card {
   align-items: center;
   justify-content: space-between;
   margin: 0 4px 8px;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-sheet-close {
@@ -1476,6 +1479,8 @@ button.m-status-card {
   background: none;
   color: var(--mantine-color-blue-filled);
   font: inherit;
+  /* 按鈕的字照舊粗，不跟著標題列繼承。 */
+  font-weight: 700;
 }
 
 .m-step-go {
@@ -1504,7 +1509,7 @@ button.m-status-card {
 .m-task-rel h3 {
   margin: 8px 0 0;
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .m-task-rel [role="listitem"] {
@@ -1524,7 +1529,7 @@ button.m-status-card {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  font-weight: 600;
+  font-weight: 400;
   border-bottom: 1px solid #ced4da;
 }
 

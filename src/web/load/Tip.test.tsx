@@ -87,7 +87,7 @@ async function show(clock: TipClock): Promise<HTMLElement> {
   return host;
 }
 
-const term = (host: HTMLElement): string | undefined => host.querySelector(".tip b")?.textContent ?? undefined;
+const term = (host: HTMLElement): string | undefined => host.querySelector(".tip .w")?.textContent ?? undefined;
 const card = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".tip")!;
 const pz = (host: HTMLElement): HTMLButtonElement => host.querySelector<HTMLButtonElement>(".tip button")!;
 const act1 = (fn: () => void): Promise<void> => act(async () => fn());

@@ -37,10 +37,10 @@ describe("右欄外框與捲動", () => {
     expect(bodyOf(".three-col-body")).toMatch(/grid-template-columns:\s*220px minmax\(0, 1fr\) 300px/);
   });
 
-  it("區塊標題 12px、600、淡色", () => {
+  it("區塊標題 12px、400、淡色", () => {
     const body = bodyOf(".info-title");
     expect(body).toMatch(/font-size:\s*12px/);
-    expect(body).toMatch(/font-weight:\s*600/);
+    expect(body).toMatch(/font-weight:\s*400/);
     expect(body).toMatch(/color:\s*var\(--mantine-color-dimmed\)/);
   });
 

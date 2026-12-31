@@ -285,7 +285,7 @@ export function AnnotatePage({
         </Stack>
 
         <Stack gap="xs" w={340} style={{ flexShrink: 0 }}>
-          <Text fz="md" fw={600}>
+          <Text fz="md" fw={400}>
             標註（<span className="tabular-nums">{drafts.length}</span>）
           </Text>
           <AnnotationList

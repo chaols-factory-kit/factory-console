@@ -22,7 +22,7 @@
 
 .pageConcl {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.35;
 }
 
@@ -41,7 +41,7 @@
 .table th {
   padding: 4px 0;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
   text-align: right;
 }

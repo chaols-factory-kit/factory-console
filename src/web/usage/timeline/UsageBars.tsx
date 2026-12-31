@@ -73,7 +73,7 @@ export function UsageBars({ tl, domain }: { tl: TimelineResponse; domain: Domain
   return (
     <section aria-label="用量有沒有變多" className="tl-card" id="timeline-usage">
       <div className="tl-card-head">
-        <Text component="h3" fz={16} fw={600} m={0}>
+        <Text component="h3" fz={16} fw={400} m={0}>
           用量有沒有變多
         </Text>
         <div className="where-seg" role="group" aria-label="看哪一種量">

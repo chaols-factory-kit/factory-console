@@ -6,6 +6,20 @@
 .mantine-ActionIcon-root:not(:disabled):not([data-disabled]):not([aria-disabled="true"]) {
   cursor: pointer;
 }
+/* 標題與欄位名預設是一般粗細（lighter-titles）。只用元素選擇器，任何 class 規則都蓋得過它。 */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+th {
+  font-weight: 400;
+}
+/* 文章裡的標題照舊粗。跟上一條一樣重，要寫在它後面；用 :where，才不會蓋掉 .text h5、.text-scroll th。 */
+:where(.text) :is(h1, h2, h3, h4, th) {
+  font-weight: bold;
+}
 .shell {
   display: flex;
   flex-direction: column;
@@ -170,7 +184,7 @@
   white-space: nowrap;
 }
 .repo-popover-repo {
-  font-weight: 700;
+  font-weight: 400;
 }
 .repo-popover-account {
   font-size: 13px;
@@ -223,7 +237,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .usage-status {
   font-weight: 400;
@@ -472,14 +486,14 @@
 .settings-popover-body .settings-divider {
   margin: 12px 0 4px;
 }
-/* 決定模式四層：標題最大最粗，模式中粗，關卡中，子關卡小而淡、縮排。 */
+/* 決定模式四層：標題最大，子關卡小而淡、縮排。標題不用粗體。 */
 .settings-title {
   margin: 0;
   font-size: var(--mantine-font-size-md);
-  font-weight: 700;
+  font-weight: 400;
 }
 .settings-presets {
-  font-weight: 600;
+  font-weight: 400;
 }
 .settings-station-row {
   display: flex;
@@ -777,6 +791,7 @@
 .bell-head b {
   margin-right: auto;
   font-size: 17px;
+  font-weight: 400;
 }
 .bell-markall,
 .bell-close,
@@ -842,7 +857,7 @@
   padding: 8px 16px 0;
   color: var(--bell-dim);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .bell-row {
   box-sizing: border-box;
@@ -1278,6 +1293,13 @@ html {
 :root {
   /* 任務頁的決定模式視窗跟設定選單一樣寬，兩邊讀同一個值。 */
   --settings-popover-width: 400px;
+  /* Mantine 的 Title 吃這六個變數。Providers 不在執行時插 CSS 變數，theme.headings 到不了畫面，要在這裡蓋掉 700。 */
+  --mantine-h1-font-weight: 400;
+  --mantine-h2-font-weight: 400;
+  --mantine-h3-font-weight: 400;
+  --mantine-h4-font-weight: 400;
+  --mantine-h5-font-weight: 400;
+  --mantine-h6-font-weight: 400;
   --line-visited: #267a35;
   --line-current: #1971c2;
   --line-unvisited: #e9ecef;
@@ -1560,7 +1582,7 @@ html {
   min-width: 0;
   white-space: nowrap;
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.4;
 }
 .crumb-parent {
@@ -2352,7 +2374,7 @@ html {
 .info-title {
   margin: 0 0 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
 .info-rail {
@@ -3064,6 +3086,7 @@ html {
 .next-bar-info { flex: 1; min-width: 240px; overflow: hidden; font-size: 13px; line-height: 1.4; }
 .next-bar-info b,
 .next-bar-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-bar-info b { font-weight: 400; }
 .next-bar-info span { color: var(--mantine-color-dimmed); }
 /* 「決定下一筆」放在右側，不落在剛按的那顆按鈕的位置 */
 .next-bar-btns { display: flex; gap: 8px; align-items: center; margin-left: auto; }
@@ -3164,7 +3187,7 @@ html {
 [data-station-panel="implement"] [data-part="pull-body"],
 [data-station-panel="implement"] [data-part="pull-files"] { margin-top: 8px; }
 .rounds { display: grid; gap: 6px; }
-.round > summary { cursor: pointer; font-weight: 600; }
+.round > summary { cursor: pointer; font-weight: 400; }
 .handling-kind { font-weight: 700; }
 .waiting-card-parked,
 .waiting-card-auto {
@@ -3312,15 +3335,35 @@ button.status-pos {
   gap: 6px;
   font-size: 12px;
 }
+/* 待決定列表安靜一點（lighter-titles）：標題、問號、筆數同一行，小字灰色。只限這一欄，別處的 Heading 不變。 */
+.waiting-col .heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.waiting-col .heading-title {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+/* opacity 蓋回 1：.heading-sub 原本的透明度會讓筆數比標題淡。 */
+.waiting-col .heading-sub {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+  opacity: 1;
+}
+.waiting-card .age-badge {
+  font-weight: 400;
+}
 .waiting-box {
-  font-weight: 700;
+  font-weight: 400;
 }
 .waiting-title,
 .waiting-what {
   margin: 4px 0 0;
 }
 .waiting-title {
-  font-weight: 600;
+  font-weight: 400;
 }
 /* 標題在左、標籤在右。標題先被截，標籤不被擠掉。 */
 .title-row {
@@ -3443,12 +3486,13 @@ div.waiting-card-sent {
 }
 .band-name {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 .band-sub {
   font-size: 12px;
-  opacity: 0.75;
+  color: var(--mantine-color-dimmed);
   white-space: nowrap;
 }
 .map-grid {
@@ -3605,7 +3649,7 @@ div.waiting-card-sent {
 }
 .box-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 400;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -3613,6 +3657,7 @@ div.waiting-card-sent {
   margin-left: auto;
   min-width: 0;
   font-size: 12px;
+  color: var(--mantine-color-dimmed);
   overflow-wrap: anywhere;
 }
 .more {
@@ -3734,7 +3779,8 @@ div.waiting-card-sent {
 /* 編號是 Mantine 的 Code。灰底與左右留白由元件的 bg 與 px prop 去掉（inline），好讓 of #N 在 1440px 放得下。 */
 .mc-no {
   flex: none;
-  font-weight: 700;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 /* 子任務的「of #N」：小字、灰、細，沒有底色。可以縮，但不截斷：放不下由下面的容器查詢整個藏起。 */
 .of-parent {
@@ -3771,7 +3817,7 @@ div.waiting-card-sent {
   flex: none;
   margin-left: auto;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--age-text);
 }
 /* 在等的卡片：外層是 div（擋住者編號是連結，連結不能套連結），主體仍是整塊連結。虛線框與圖示、文字一起標示，不只靠顏色。 */
@@ -3849,7 +3895,7 @@ div.waiting-card-sent {
 .mc-merging {
   flex: none;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--mantine-color-blue-6);
   white-space: nowrap;
 }
@@ -3907,12 +3953,12 @@ div.waiting-card-sent {
 }
 .mc-source {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .mc-stage {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .mc-waiting-line {
@@ -4019,7 +4065,7 @@ div.waiting-card-sent {
   border-bottom: 1px solid var(--map-idle-border);
 }
 .sd-name {
-  font-weight: 700;
+  font-weight: 400;
 }
 .sd-count {
   flex: 1 1 auto;
@@ -4295,7 +4341,7 @@ svg.tabler-icon {
   border-width: 2px;
 }
 .container-name {
-  font-weight: 600;
+  font-weight: 400;
   word-break: break-all;
 }
 .container-meta {
@@ -4324,6 +4370,7 @@ svg.tabler-icon {
 .gate-alert-title {
   margin: 0;
   font-size: 1.05em;
+  font-weight: 700;
 }
 .gate-alert-sub {
   margin: 2px 0 8px;
@@ -4332,6 +4379,10 @@ svg.tabler-icon {
 }
 .gate-alert-row {
   margin-bottom: 8px;
+}
+/* 「容器失敗」「讀不到 Docker」「第 N 輪失敗」跟容器名稱共用樣式，是警示，照舊粗。 */
+.gate-alert-row .container-name {
+  font-weight: 700;
 }
 .log-view {
   margin-top: 8px;
@@ -4467,6 +4518,10 @@ svg.tabler-icon {
 .loading-screen h1 {
   margin: 6px 0 2px;
   font-size: 26px;
+}
+/* 「讀取失敗」「GitHub 額度用完」照舊粗。 */
+.loading-screen h1.is-alert {
+  font-weight: 700;
 }
 .loading-screen .repo {
   color: var(--load-dim);
@@ -4622,7 +4677,7 @@ svg.tabler-icon {
 .loading-screen .tip .w {
   padding-right: 36px;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .loading-screen .tip .d {
@@ -5034,6 +5089,7 @@ svg.tabler-icon {
 }
 .gate-tip-head b {
   font-size: 15px;
+  font-weight: 400;
 }
 .gate-tip-count {
   color: var(--bell-dim);
@@ -5056,6 +5112,9 @@ svg.tabler-icon {
   padding: 6px 16px 0;
   color: var(--bell-dim);
   font-size: 13px;
+}
+.gate-tip-sub b {
+  font-weight: 400;
 }
 .gate-tip-more {
   display: block;
@@ -5136,14 +5195,18 @@ svg.tabler-icon {
 }
 .wk-qlbl {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
 .wk-concl {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.35;
   margin: 2px 0 8px;
+}
+/* 整行紅的結論只有「讀取失敗」，是警示，照舊粗 */
+.wk-concl.wk-red {
+  font-weight: 700;
 }
 .wk-steps {
   list-style: none;
@@ -5186,7 +5249,7 @@ svg.tabler-icon {
 .wk-num {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 400;
 }
 .wk-j {
   font-weight: 700;
@@ -5513,7 +5576,7 @@ svg.tabler-icon {
   padding: 4px 6px;
   border-bottom: 1px solid var(--mantine-color-default-border);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   text-align: left;
   color: var(--mantine-color-dimmed);
 }
@@ -6528,7 +6591,7 @@ svg.tabler-icon {
   background: none;
   font: inherit;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 400;
   text-align: left;
   color: var(--mantine-color-text);
   cursor: pointer;

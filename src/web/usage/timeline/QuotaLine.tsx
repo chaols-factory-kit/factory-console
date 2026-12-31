@@ -49,7 +49,7 @@ export function QuotaLine({ tl, domain }: { tl: TimelineResponse; domain: Domain
   }
   return (
     <section aria-label="額度會不會用完" className="tl-card" id="timeline-quota">
-      <Text component="h3" fz={16} fw={600} m={0}>
+      <Text component="h3" fz={16} fw={400} m={0}>
         額度會不會用完
       </Text>
       <Text fz={13} c="dimmed">

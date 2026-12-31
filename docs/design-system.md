@@ -11,13 +11,19 @@
 
 | 角色 | Mantine 寫法 | 用在哪 |
 |---|---|---|
-| Primary Title | `fz="md" fw={600}`，主題文字色，`truncate` 加 Tooltip | 卡片標題 |
+| Primary Title | `fz="md" fw={400}`，主題文字色，`truncate` 加 Tooltip | 卡片標題 |
 | Primary Metric | `fz={24} fw={700}`，等寬數字；超標 `c="red.6"` | 主數字 |
 | Secondary Metric | `fz="sm" fw={500}`，等寬數字 | 次要數字 |
 | Secondary Text | `fz={13} c="dimmed"`；卡內 `lineClamp={2}`，底部 `truncate` | 說明 |
-| Field Label | `fz="xs" fw={500} c="dimmed"`，放數字上方 | 欄位名 |
+| Field Label | `fz="xs" fw={400} c="dimmed"`，放數字上方 | 欄位名 |
 | Code & Metadata | `Code` 元件，`fz="xs"` | 編號、commit、時間戳 |
 | Status Badge | `Badge variant="light"`，`leftSection` 放圓點 | 狀態 |
+
+## 粗細
+
+- 標題用 400。靠大小、顏色、留白分出主次。
+- 粗體只留給大數字、目前選中的那一個、按鈕、警示、等級與狀態標籤。
+- 不用 500、600：中文字型多半只有兩種粗細，600 會顯示成粗體。
 
 ## 排版規則
 

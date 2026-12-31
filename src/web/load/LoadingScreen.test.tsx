@@ -275,11 +275,11 @@ describe("LoadingScreen", () => {
     };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     const host = await show(initialLoad(0));
-    expect(host.querySelector(".tip b")?.textContent).toBe("站（station）");
+    expect(host.querySelector(".tip .w")?.textContent).toBe("站（station）");
     await act(async () => {
       vi.advanceTimersByTime(6000);
     });
-    expect(host.querySelector(".tip b")?.textContent).toBe("關卡（gate）");
+    expect(host.querySelector(".tip .w")?.textContent).toBe("關卡（gate）");
   });
 
   it("名詞提示的定義裡的粗體標記畫成 strong，不留星號", async () => {

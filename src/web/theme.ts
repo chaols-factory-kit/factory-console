@@ -9,6 +9,8 @@ export const theme = createTheme({
   primaryColor: "blue",
   defaultRadius: "sm",
   fontFamily: "system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', sans-serif",
+  // 畫面上生效的是 styles.css 裡的 --mantine-h*-font-weight（Providers 不在執行時插 CSS 變數）。兩邊一起改。
+  headings: { fontWeight: "400" },
   components: {
     Popover: Popover.extend({ defaultProps: noTransition }),
     Tooltip: Tooltip.extend({ defaultProps: noTransition }),

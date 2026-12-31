@@ -9,12 +9,12 @@ export function TotalCard({ total }: { total: WhereTotal }): ReactNode {
   if (total.cost_missing > 0) missing.push(`${total.cost_missing} 輪缺金額`);
   return (
     <Card withBorder padding="md" aria-label="總量" className="where-card">
-      <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+      <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
         總量
       </Text>
       <div className="where-trio">
         <div>
-          <Text fz="xs" fw={500} c="dimmed">
+          <Text fz="xs" fw={400} c="dimmed">
             輪數
           </Text>
           <Text fz={24} fw={700} className="tabular-nums">
@@ -22,7 +22,7 @@ export function TotalCard({ total }: { total: WhereTotal }): ReactNode {
           </Text>
         </div>
         <div>
-          <Text fz="xs" fw={500} c="dimmed">
+          <Text fz="xs" fw={400} c="dimmed">
             token
           </Text>
           <Text fz={24} fw={700} className="tabular-nums">
@@ -30,7 +30,7 @@ export function TotalCard({ total }: { total: WhereTotal }): ReactNode {
           </Text>
         </div>
         <div>
-          <Text fz="xs" fw={500} c="dimmed">
+          <Text fz="xs" fw={400} c="dimmed">
             換算金額
           </Text>
           <Text fz={24} fw={700} className="tabular-nums">

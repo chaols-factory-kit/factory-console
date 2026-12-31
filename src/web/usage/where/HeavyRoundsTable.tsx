@@ -17,7 +17,7 @@ export function HeavyRoundsTable({
 }): ReactNode {
   return (
     <Card withBorder padding="md" aria-label="特別重的幾輪" className="where-card">
-      <Text fz="xs" fw={500} c="dimmed" component="h3" m={0}>
+      <Text fz="xs" fw={400} c="dimmed" component="h3" m={0}>
         特別重的幾輪
       </Text>
       <Text fz={13} c="dimmed">

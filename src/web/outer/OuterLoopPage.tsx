@@ -64,6 +64,9 @@ function titleOf(view: OuterView): string {
   }
 }
 
+// 標題寫的是失敗或異常的那幾種，照舊粗。
+const ALERT_PHASES: readonly OuterView["phase"][] = ["different", "blocked", "failed"];
+
 // 過了多久。讀不出來是 null。
 function since(from: string | null, now: string): string | null {
   const ms = Date.parse(now) - Date.parse(from ?? "");
@@ -159,7 +162,7 @@ export function OuterLoopPage({ repo, now, mobile = false }: { repo: string; now
   return (
     <div className={styles.page} data-yield={(drawer?.current ?? null) === null ? undefined : true}>
       {mobile ? <Breadcrumb crumbs={MOBILE_CRUMBS} /> : null}
-      <h1 className={styles.title}>{view === null ? "外迴圈" : titleOf(view)}</h1>
+      <h1 className={view !== null && ALERT_PHASES.includes(view.phase) ? `${styles.title} ${styles.alertTitle}` : styles.title}>{view === null ? "外迴圈" : titleOf(view)}</h1>
       {failure === null ? null : <p role="alert">讀不到外迴圈：{failure}</p>}
       {view !== null ? (
         // 換了一次外迴圈，點過的那一站就不算了。
