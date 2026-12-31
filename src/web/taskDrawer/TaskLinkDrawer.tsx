@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import type { Task } from "../../shared/model.ts";
 import { positionHref, positionSegment } from "../../shared/run-position.ts";
 import { Icon } from "../icons/Icon.tsx";
-import { Close } from "../icons/index.ts";
+import { Close, External } from "../icons/index.ts";
 import type { RelationsState } from "../relations/useRelations.ts";
 import { useBackCloses } from "../overlayHistory.ts";
 import { PositionView } from "../task/position/PositionView.tsx";
@@ -25,7 +25,7 @@ interface DataProps {
   onReread?: () => void;
 }
 
-// 固定在右側、全高的抽屜，沒有遮罩，不鎖住底下那一頁。stack 空就整個不在 DOM 裡。
+// 固定在右側、頁首下面（手機版蓋滿）的抽屜，沒有遮罩，不鎖住底下那一頁。stack 空就整個不在 DOM 裡。
 export function TaskLinkDrawer(props: DataProps): ReactNode {
   const drawer = useTaskDrawer();
   if (drawer === null || drawer.current === null) return null;
@@ -51,6 +51,11 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
     const id = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(id);
   }, [shown]);
+  // 開著的記號：樣式照它把頁首升到抽屜上面。首頁站抽屜另一個記號，兩邊互不清掉。
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-side-drawer", "");
+    return () => document.documentElement.removeAttribute("data-side-drawer");
+  }, []);
   // Esc 只在抽屜開著時掛。
   const close = drawer?.close;
   // 看圖的視窗開著時按的 Esc 是給它的。它在 capture 階段就把自己關掉，之後查 DOM 可能查不到，
@@ -75,15 +80,11 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
   useBackCloses(true, () => close?.(), mobile);
   if (drawer === null) return null;
   const title = log !== null ? log.title : (data.tasks.find((t) => t.number === current)?.title ?? `#${current}`);
-  // 先換網址、再關：手機的返回鍵處理看到網址已換成別的紀錄就不退歷史。
-  const openFull = (): void => {
-    window.location.hash = log !== null ? log.href : at === null ? `${mobile ? "#/m/task/" : "#/task/"}${current}` : positionHref(current, at, mobile);
-    drawer.close();
-  };
+  const fullHref = log !== null ? log.href : at === null ? `${mobile ? "#/m/task/" : "#/task/"}${current}` : positionHref(current, at, mobile);
   return (
     <aside role="dialog" aria-label={`${log !== null ? "更新日誌" : "任務"} #${current}`} className={`${css.drawer}${mobile ? ` ${css.mobile}` : ""}${shown ? ` ${css.open}` : ""}`}>
       <div className={css.head}>
-        <UnstyledButton type="button" className={css.btn} disabled={!drawer.canBack} onClick={drawer.back}>
+        <UnstyledButton type="button" className={`${css.btn} ${css.back}`} disabled={!drawer.canBack} onClick={drawer.back}>
           上一筆
         </UnstyledButton>
         {log !== null ? <span className={css.kind}>更新日誌</span> : null}
@@ -91,11 +92,12 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
         <span className={css.title} title={title}>
           {title}
         </span>
-        <UnstyledButton type="button" className={css.btn} onClick={openFull}>
-          開整頁
-        </UnstyledButton>
-        <UnstyledButton type="button" className={css.btn} aria-label="關閉" onClick={drawer.close}>
-          <Icon of={Close} size={16} />
+        {/* 開新分頁：原本那一頁的網址與抽屜都不動。 */}
+        <a className={`${css.btn} ${css.tool}`} href={fullHref} target="_blank" rel="noopener" aria-label="在新分頁開啟" title="在新分頁開啟">
+          <Icon of={External} size={18} />
+        </a>
+        <UnstyledButton type="button" className={`${css.btn} ${css.tool}`} aria-label="關閉" onClick={drawer.close}>
+          <Icon of={Close} size={18} />
         </UnstyledButton>
       </div>
       <div className={css.anchor} data-part="drawer-anchor">

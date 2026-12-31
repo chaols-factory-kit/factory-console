@@ -1,0 +1,6 @@
+{
+  "name": "抽屜：四種任務",
+  "tasks": "all",
+  "how": "開 #/task/9965/body（手機開 #/m/task/9965 點「內文」），點四個連結",
+  "from": "specs/drawer-side-by-side/"
+}

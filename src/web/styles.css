@@ -1103,6 +1103,14 @@ th {
   top: 0;
   z-index: 100;
 }
+/* 抽屜開著時頁首升到 160：抽屜（150）從頁首下面開始，鈴鐺與選單打開後要蓋在它上面。仍低於視窗與光箱。
+   寬度小於 640 抽屜蓋滿、包含頁首，所以不升。手機選了「電腦版」也一樣。 */
+@media (min-width: 640px) {
+  :root[data-side-drawer] .top-wrap,
+  :root[data-station-drawer] .top-wrap {
+    z-index: 160;
+  }
+}
 /* 跳到某處（目錄、跳段按鈕、需求定位）一律停在頁首下面。--top-bar-h 是量到的頁首高度，電腦與手機都寫。 */
 html {
   scroll-padding-top: var(--top-bar-h, 0px);
@@ -4036,16 +4044,16 @@ div.waiting-card-sent {
   min-height: 44px;
   font-size: 14px;
 }
-/* 首頁右側的懸浮視窗：固定、全高、沒有遮罩。z-index 高於頂端那一條（100），低於說明視窗（200 以上的 Mantine Modal 另算）。 */
+/* 首頁右側的懸浮視窗：固定、從頁首下面開始、沒有遮罩。z-index 高於頂端那一條（100），低於說明視窗（200 以上的 Mantine Modal 另算）。 */
 .station-drawer {
   position: fixed;
-  top: 0;
+  top: var(--top-bar-h, 64px);
   right: 0;
   bottom: 0;
   z-index: 150;
   display: flex;
   flex-direction: column;
-  width: min(400px, 100vw);
+  width: min(480px, 100vw);
   min-width: 0;
   background: var(--mantine-color-body);
   border-left: 1px solid var(--map-idle-border);
@@ -5750,6 +5758,7 @@ svg.tabler-icon {
 /* 手機寬度（同 useIsMobile 的 640 像素）抽屜蓋滿畫面，沒有左邊框與陰影。滑入沿用上面的 200 毫秒。 */
 @media (max-width: 639.98px) {
   .station-drawer {
+    top: 0;
     width: 100vw;
     border-left: none;
     box-shadow: none;

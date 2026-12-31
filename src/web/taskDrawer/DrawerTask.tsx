@@ -102,7 +102,7 @@ export function DrawerTask({
   // 外迴圈任務不在抽屜裡畫任務內容與動作：只給一個去外迴圈頁的連結。
   if (task.outer !== undefined) {
     const href = outerHref(mobile);
-    // 跟「開整頁」一樣：先換網址、再關抽屜。
+    // 先換網址、再關抽屜：手機的返回鍵處理看到網址已換成別的紀錄就不退歷史。
     const toOuter = (e: MouseEvent<HTMLAnchorElement>): void => {
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();

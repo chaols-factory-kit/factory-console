@@ -103,6 +103,9 @@ const click = (el: Element, init: MouseEventInit = {}): Promise<void> =>
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init }));
   });
 const btn = (label: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => (b.textContent ?? "").trim() === label || b.getAttribute("aria-label") === label)!;
+const newTab = (): HTMLAnchorElement => document.querySelector<HTMLAnchorElement>('[role="dialog"] a[aria-label="在新分頁開啟"]')!;
+// 標頭由左到右的每一格：按鈕與連結認名稱，其他認字。
+const headCells = (): string[] => [...dialog()!.firstElementChild!.children].map((e) => e.getAttribute("aria-label") ?? (e.textContent ?? "").trim());
 
 describe("連結接線", () => {
   it("#2 點了開抽屜，沒有換網址", async () => {
@@ -179,15 +182,23 @@ describe("抽屜外殼", () => {
     expect(document.querySelector("aside")).toBeNull();
   });
 
-  it("標頭五樣都在：上一筆、編號、標題、開整頁、關閉", async () => {
+  it("標頭由左到右：上一筆、編號、標題、新分頁圖示、關閉；沒有「開整頁」", async () => {
     const host = await mount();
     await click(link(host, 2));
-    expect(btn("上一筆")).toBeDefined();
-    expect(dialog()?.textContent).toContain("#2");
-    expect(dialog()?.textContent).toContain("任務2");
-    expect(btn("開整頁")).toBeDefined();
-    expect(btn("關閉")).toBeDefined();
+    expect(headCells()).toEqual(["上一筆", "#2", "任務2", "在新分頁開啟", "關閉"]);
     expect(btn("上一筆").disabled).toBe(true);
+    expect(dialog()?.textContent).not.toContain("開整頁");
+  });
+
+  it("新分頁圖示是開新分頁的連結，只有圖示", async () => {
+    const host = await mount();
+    await click(link(host, 2));
+    const a = newTab();
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.getAttribute("rel")).toBe("noopener");
+    expect(a.getAttribute("title")).toBe("在新分頁開啟");
+    expect(a.textContent).toBe("");
+    expect(a.querySelector("svg")).not.toBeNull();
   });
 
   it("任務內容在自己的定位層裡：裡面 fixed 的資訊鈕與右欄不會蓋住標頭的關閉鈕", async () => {
@@ -208,6 +219,12 @@ describe("抽屜外殼", () => {
     const t = [...document.querySelectorAll<HTMLElement>('[role="dialog"] span')].find((s) => s.getAttribute("title") === LONG);
     expect(t).toBeDefined();
     expect(btn("關閉")).toBeDefined();
+  });
+
+  it("抽屜標題是一般粗細", () => {
+    const css = readFileSync(resolve(__dirname, "TaskLinkDrawer.module.css"), "utf8");
+    const rule = /\.title\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/font-weight:\s*400/);
   });
 
   it("在抽屜裡開第二筆後上一筆可按，按了回第一筆", async () => {
@@ -233,12 +250,14 @@ describe("抽屜外殼", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("開整頁：網址換成 #/task/N，抽屜關掉", async () => {
+  it("新分頁圖示連到 #/task/N；按了原本那一頁的網址不變，抽屜還開著", async () => {
     const host = await mount();
     await click(link(host, 2));
-    await click(btn("開整頁"));
-    expect(window.location.hash).toBe("#/task/2");
-    expect(dialog()).toBeNull();
+    const before = window.location.hash;
+    expect(newTab().getAttribute("href")).toBe("#/task/2");
+    await click(newTab());
+    expect(window.location.hash).toBe(before);
+    expect(dialog()?.getAttribute("aria-label")).toBe("任務 #2");
   });
 
   it("底下那一頁輸入框的字，開關抽屜之後還在", async () => {
@@ -334,14 +353,16 @@ describe("手機版", () => {
     expect(t.steps()).toBe(0);
   });
 
-  it("開整頁之後不多退一步", async () => {
+  it("新分頁圖示連到手機版整頁；按了不動歷史，抽屜還開著", async () => {
     const host = await mount();
     const back = vi.spyOn(window.history, "back");
+    const before = window.location.hash;
     await click(link(host, 2));
-    await click(btn("開整頁"));
+    expect(newTab().getAttribute("href")).toBe("#/m/task/2");
+    await click(newTab());
     await settle();
-    expect(window.location.hash).toBe("#/m/task/2");
-    expect(dialog()).toBeNull();
+    expect(window.location.hash).toBe(before);
+    expect(dialog()?.getAttribute("aria-label")).toBe("任務 #2");
     expect(back).not.toHaveBeenCalled();
   });
 });
@@ -445,8 +466,7 @@ describe("更新日誌那一種", () => {
     expect(head.textContent).toContain("#2");
     expect(head.textContent).toContain("頂端2");
     expect(btn("上一筆").disabled).toBe(true);
-    expect(btn("開整頁")).toBeDefined();
-    expect(btn("關閉")).toBeDefined();
+    expect(headCells()).toEqual(["上一筆", "更新日誌", "#2", "頂端2", "在新分頁開啟", "關閉"]);
     const page = dialog()!.querySelector(".update-log-detail")!;
     expect(page.querySelector("h1")!.textContent).toBe("更新2");
     expect(page.textContent).toContain("說明2");
@@ -458,13 +478,15 @@ describe("更新日誌那一種", () => {
     expect(page.classList.contains("ul-m")).toBe(true);
   });
 
-  it("開整頁：網址換成傳進去的那一個、抽屜關掉", async () => {
+  it("新分頁圖示連到傳進去的那一個網址；按了原本那一頁不動、抽屜還開著", async () => {
     stubLog([entry(2)]);
+    window.location.hash = "#/update-log";
     const host = await mountLog();
     await open(host);
-    await click(btn("開整頁"));
-    expect(window.location.hash).toBe("#/update-log/2?q=a");
-    expect(dialog()).toBeNull();
+    expect(newTab().getAttribute("href")).toBe("#/update-log/2?q=a");
+    await click(newTab());
+    expect(window.location.hash).toBe("#/update-log");
+    expect(dialog()?.getAttribute("aria-label")).toBe("更新日誌 #2");
   });
 
   it("清單裡沒有這一則寫「找不到 #N」", async () => {
