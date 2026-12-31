@@ -299,6 +299,13 @@ describe("useLoad：runLoad 轉送 seed-fail", () => {
     expect(await urlFor("?seed-fail=specs&seed-credential=ok")).toBe("/api/load?seed-fail=specs&seed-credential=ok");
   });
 
+  it("?seed-closed-relations：只放行 missing、fail，補讀的參數不帶到 /api/load", async () => {
+    expect(await urlFor("?seed-closed-relations=missing")).toBe("/api/load?seed-closed-relations=missing");
+    expect(await urlFor("?seed-closed-relations=fail")).toBe("/api/load?seed-closed-relations=fail");
+    expect(await urlFor("?seed-closed-relations=yes")).toBe("/api/load");
+    expect(await urlFor("?seed-relations-slow=5000")).toBe("/api/load");
+  });
+
   it("fail 事件的 key 是 relations：relations 狀態變成 failed", () => {
     const s = reduceLoad(initialLoad(0), { type: "fail", key: "relations", reason: "x" }, 1);
     expect(s.relations).toEqual({ phase: "failed", reason: "x" });

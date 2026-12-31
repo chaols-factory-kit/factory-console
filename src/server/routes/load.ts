@@ -71,6 +71,12 @@ export function seedQueueSlowMs(raw: string | undefined): number {
   return Math.min(Number(raw), SEED_QUEUE_SLOW_MAX);
 }
 
+// 預覽情境 seed-closed-relations：開站的關聯不帶已關任務，已完成頁要補讀。見 specs/list-loading/design.md 6.1。
+function withoutClosed(body: RelationsResponse, issues: IssueRef[]): RelationsResponse {
+  const closed = new Set(issues.filter((i) => i.state !== "open").map((i) => i.number));
+  return { ...body, relations: Object.fromEntries(Object.entries(body.relations).filter(([n]) => !closed.has(Number(n)))) };
+}
+
 type Timeline = Awaited<ReturnType<ReadSource["getTimeline"]>>;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -104,6 +110,8 @@ export function registerLoadRoutes(
     // 預覽情境 seed-credential=ok：預覽永遠沒有憑證，頭像的紅點蓋住其他點。只改畫面上的顯示，
     // 動作路由照舊問 server 手上有沒有憑證。只有 seed 模式才讀，github 模式連看都不看。
     const fakeCredential = opts.source === "seed" && c.req.query("seed-credential") === "ok";
+    // 預覽情境 seed-closed-relations。只有 seed 模式才讀，只認 missing、fail。
+    const cutClosed = opts.source === "seed" && ["missing", "fail"].includes(c.req.query("seed-closed-relations") ?? "");
     // 預覽情境 seed-queue-slow。只有 seed 模式才讀。
     const queueSlowMs = opts.source === "seed" ? seedQueueSlowMs(c.req.query("seed-queue-slow")) : 0;
     const enc = new TextEncoder();
@@ -400,7 +408,7 @@ export function registerLoadRoutes(
       const relationsDone = relationsP.then(
         (body) => {
           emit({ type: "done", key: "relations", total: issues.length });
-          emit({ type: "relations", body });
+          emit({ type: "relations", body: cutClosed ? withoutClosed(body, issues) : body });
         },
         (e: unknown) => emit({ type: "fail", key: "relations", reason: message(e) }),
       );

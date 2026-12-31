@@ -2,15 +2,15 @@
 
 版面與尺寸照 `docs/design/list-loading/`，效力是必須遵循。介面與規則見 `design.md` 第 6 節。改畫面的每一項，電腦版與手機版一起做。
 
-- [ ] 1. PreviewStates
+- [x] 1. PreviewStates
   - _Depends: none_
-- [ ] 1.1 預覽造讀取中與讀不到
+- [x] 1.1 預覽造讀取中與讀不到
   - 照 `design.md` 6.1 那張表加網址參數，只有 seed 模式讀
   - 前端把放行的值帶到 `/api/load`、`/api/relations?numbers=`、`/api/update-log`
   - 可觀察完成狀態：測試看得到——seed 模式帶 `seed-closed-relations=missing` 時開站的關聯沒有任何已關任務；帶 `fail` 時補讀回 502；`seed-update-log=fail` 回 502；github 模式帶同樣參數，回應跟沒帶一樣；沒帶參數時三條請求的網址跟現在一樣
   - _Requirements: 2.5, 5.2, 5.6_
   - _Boundary: PreviewStates_
-- [ ] 1.2 登記情境
+- [x] 1.2 登記情境
   - 在 `.factory/scenarios/` 登記情境：`3524-done-loading.json`（`已完成頁：讀取中與讀不到`）與 `3524-log-loading.json`（`更新日誌：讀取中與讀不到`），內容照 `design.md` 6.1
   - 可觀察完成狀態：兩個檔案各有 `name`、`how`、`from`、`tasks`，`name` 不跟已登記的重複，`how` 裡的每一個參數都是 1.1 做得到的
   - 驗證站證據：用情境「已完成頁：讀取中與讀不到」，電腦與手機各錄讀取中那一行與讀不到的原因。用情境「更新日誌：讀取中與讀不到」，錄讀得慢與讀不到
