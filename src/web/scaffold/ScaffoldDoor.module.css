@@ -16,6 +16,9 @@ a.offer.offer {
 .offer small {
   display: block;
 }
+.offer b {
+  font-weight: 400;
+}
 .offer small {
   color: var(--mantine-color-dimmed);
   font-size: 13px;

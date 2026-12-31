@@ -184,7 +184,7 @@ th {
   white-space: nowrap;
 }
 .repo-popover-repo {
-  font-weight: 700;
+  font-weight: 400;
 }
 .repo-popover-account {
   font-size: 13px;
@@ -237,7 +237,7 @@ th {
   justify-content: space-between;
   gap: 0.5rem;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .usage-status {
   font-weight: 400;
@@ -486,14 +486,14 @@ th {
 .settings-popover-body .settings-divider {
   margin: 12px 0 4px;
 }
-/* 決定模式四層：標題最大最粗，模式中粗，關卡中，子關卡小而淡、縮排。 */
+/* 決定模式四層：標題最大，子關卡小而淡、縮排。標題不用粗體。 */
 .settings-title {
   margin: 0;
   font-size: var(--mantine-font-size-md);
-  font-weight: 700;
+  font-weight: 400;
 }
 .settings-presets {
-  font-weight: 600;
+  font-weight: 400;
 }
 .settings-station-row {
   display: flex;
@@ -791,6 +791,7 @@ th {
 .bell-head b {
   margin-right: auto;
   font-size: 17px;
+  font-weight: 400;
 }
 .bell-markall,
 .bell-close,
@@ -856,7 +857,7 @@ th {
   padding: 8px 16px 0;
   color: var(--bell-dim);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .bell-row {
   box-sizing: border-box;
@@ -3080,6 +3081,7 @@ html {
 .next-bar-info { flex: 1; min-width: 240px; overflow: hidden; font-size: 13px; line-height: 1.4; }
 .next-bar-info b,
 .next-bar-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-bar-info b { font-weight: 400; }
 .next-bar-info span { color: var(--mantine-color-dimmed); }
 /* 「決定下一筆」放在右側，不落在剛按的那顆按鈕的位置 */
 .next-bar-btns { display: flex; gap: 8px; align-items: center; margin-left: auto; }
@@ -4058,7 +4060,7 @@ div.waiting-card-sent {
   border-bottom: 1px solid var(--map-idle-border);
 }
 .sd-name {
-  font-weight: 700;
+  font-weight: 400;
 }
 .sd-count {
   flex: 1 1 auto;
@@ -4334,7 +4336,7 @@ svg.tabler-icon {
   border-width: 2px;
 }
 .container-name {
-  font-weight: 600;
+  font-weight: 400;
   word-break: break-all;
 }
 .container-meta {
@@ -4508,6 +4510,10 @@ svg.tabler-icon {
   margin: 6px 0 2px;
   font-size: 26px;
 }
+/* 「讀取失敗」「GitHub 額度用完」照舊粗。 */
+.loading-screen h1.is-alert {
+  font-weight: 700;
+}
 .loading-screen .repo {
   color: var(--load-dim);
   font-size: 14px;
@@ -4662,7 +4668,7 @@ svg.tabler-icon {
 .loading-screen .tip .w {
   padding-right: 36px;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .loading-screen .tip .d {
@@ -5074,6 +5080,7 @@ svg.tabler-icon {
 }
 .gate-tip-head b {
   font-size: 15px;
+  font-weight: 400;
 }
 .gate-tip-count {
   color: var(--bell-dim);
@@ -5096,6 +5103,9 @@ svg.tabler-icon {
   padding: 6px 16px 0;
   color: var(--bell-dim);
   font-size: 13px;
+}
+.gate-tip-sub b {
+  font-weight: 400;
 }
 .gate-tip-more {
   display: block;

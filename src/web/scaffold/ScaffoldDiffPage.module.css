@@ -16,7 +16,11 @@
 .title {
   margin: 2px 0 4px;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 400;
+}
+/* 失敗與不能升級的標題照舊粗。跟 .title 一樣重，要寫在它後面。 */
+.alert {
+  font-weight: 700;
 }
 .sub {
   margin: 0 0 14px;
@@ -37,6 +41,7 @@
 }
 .emptyTitle {
   font-size: 18px;
+  font-weight: 400;
 }
 .empty .sub {
   margin-top: 4px;
@@ -69,7 +74,7 @@
 }
 .name {
   display: block;
-  font-weight: 500;
+  font-weight: 400;
 }
 .row[aria-expanded="true"] .name,
 .released .name {
