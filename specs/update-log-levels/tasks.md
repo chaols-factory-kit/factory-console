@@ -16,15 +16,16 @@
   - _Requirements: 1.2_
   - _Boundary: SeedData_
 
-- [ ] 2. LevelFilter
+- [x] 2. LevelFilter
   - _Depends: 1_
-- [ ] 2.1 「等級」篩選
+- [x] 2.1 「等級」篩選
   - `model.ts`：`Filter` 多 `levels`，`filterItems()`、`isFilterActive()`、`parseFilter()`、`filterString()` 跟著改，網址參數 `sev`
   - `UpdateLog.tsx`：「類型」與「證據」中間多「等級」下拉。展示版也有
   - 可觀察完成狀態：測試看得到勾兩級列出兩級的則、沒有等級的不列、跟搜尋與類型一起要全部符合、「清除全部」一起清、網址帶 `sev` 打開就勾好
   - 驗證站證據：情境「更新日誌：等級圖」。電腦版與手機寬 390：打開「等級」看到四個選項與數量；勾重大與留意，按鈕上寫出兩級、清單只剩這兩級；按「清除全部」回到原樣
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
   - _Boundary: LevelFilter_
+  - _偏離原計畫：驗證站證據寫手機寬 390「按鈕上寫出兩級」，實際是勾重大與留意時按鈕顯示「重大、…」（放不下，省略號）。原稿 `mock.html` 同寬度也是這樣，跟「類型」現有做法相同，照原稿做，不改共用的下拉樣式。點開下拉看得到勾了哪兩級_
 
 - [ ] 3. LevelChart
   - _Depends: 1_

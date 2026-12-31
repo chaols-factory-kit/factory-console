@@ -1,3 +1,4 @@
+import { SEVERITY_LEVELS, type SeverityLevel } from "../../shared/severity.ts";
 import type { EvidenceRef, UpdateLogItem, UpdateLogKind, UpdateLogTier } from "../../shared/update-log.ts";
 
 // 更新日誌頁的純邏輯：分日、篩選、搜尋。手機（第 3 塊）用同一份。
@@ -123,19 +124,22 @@ export function queryString(query: Query): string {
 export type EvidenceFilter = "image" | "video" | "none";
 export interface Filter {
   kinds: UpdateLogTier[];
+  levels: SeverityLevel[];
   evidence: EvidenceFilter[];
   q: string;
 }
-export const EMPTY_FILTER: Filter = { kinds: [], evidence: [], q: "" };
+export const EMPTY_FILTER: Filter = { kinds: [], levels: [], evidence: [], q: "" };
 
 export const KINDS: UpdateLogTier[] = TIERS;
+// 「等級」下拉由高到低：重大、重要、留意、一般。
+export const LEVEL_FILTERS: SeverityLevel[] = [...SEVERITY_LEVELS].reverse();
 export const EVIDENCE_FILTERS: { key: EvidenceFilter; label: string }[] = [
   { key: "image", label: "有截圖" },
   { key: "video", label: "有錄影" },
   { key: "none", label: "沒有證據" },
 ];
 
-export const isFilterActive = (f: Filter): boolean => f.kinds.length > 0 || f.evidence.length > 0 || f.q.trim() !== "";
+export const isFilterActive = (f: Filter): boolean => f.kinds.length > 0 || f.levels.length > 0 || f.evidence.length > 0 || f.q.trim() !== "";
 
 // 一則落在哪幾個證據類別。沒有證據是 none。
 export function evidenceKinds(item: UpdateLogItem): EvidenceFilter[] {
@@ -146,11 +150,13 @@ export function evidenceKinds(item: UpdateLogItem): EvidenceFilter[] {
   return out;
 }
 
-// 類型、證據各自多選（同一組內任一符合，兩組之間都要符合），再加搜尋。保留輸入的順序。
+// 類型、等級、證據各自多選（同一組內任一符合，組與組之間都要符合），再加搜尋。保留輸入的順序。
+// 有勾等級時，沒有等級的不列。
 export function filterItems(items: UpdateLogItem[], f: Filter): UpdateLogItem[] {
   return items.filter(
     (i) =>
       (f.kinds.length === 0 || f.kinds.includes(tierOf(i))) &&
+      (f.levels.length === 0 || (i.severity !== null && f.levels.includes(i.severity))) &&
       (f.evidence.length === 0 || evidenceKinds(i).some((e) => f.evidence.includes(e))) &&
       matchesText(i, f.q),
   );
@@ -230,13 +236,15 @@ export function parseFilter(hash: string): Filter {
   const p = new URLSearchParams(hash.slice(i + 1));
   // 只認三層。舊的 feature、bug、copy 與其他值丟掉。
   const kinds = split(p.get("kind")).filter((k): k is UpdateLogTier => (KINDS as string[]).includes(k));
+  const levels = split(p.get("sev")).filter((l): l is SeverityLevel => (LEVEL_FILTERS as string[]).includes(l));
   const evidence = split(p.get("ev")).filter((e): e is EvidenceFilter => e === "image" || e === "video" || e === "none");
-  return { kinds, evidence, q: p.get("q") ?? "" };
+  return { kinds, levels, evidence, q: p.get("q") ?? "" };
 }
 
 export function filterString(f: Filter): string {
   const p = new URLSearchParams();
   if (f.kinds.length > 0) p.set("kind", f.kinds.join(","));
+  if (f.levels.length > 0) p.set("sev", f.levels.join(","));
   if (f.evidence.length > 0) p.set("ev", f.evidence.join(","));
   if (f.q !== "") p.set("q", f.q);
   const s = p.toString();

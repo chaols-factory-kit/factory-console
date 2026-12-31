@@ -1,5 +1,6 @@
 import { UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { SEVERITY, type SeverityLevel } from "../../shared/severity.ts";
 import type { UpdateLogItem, UpdateLogTier } from "../../shared/update-log.ts";
 import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
 import { SearchBox } from "../lists/SearchBox.tsx";
@@ -20,6 +21,7 @@ import {
   EMPTY_FILTER,
   EVIDENCE_FILTERS,
   KINDS,
+  LEVEL_FILTERS,
   TIER_LABEL,
   dayGroups,
   dayLabel,
@@ -356,15 +358,23 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   }
 
   const countKind = (k: UpdateLogTier): number => all.filter((i) => tierOf(i) === k).length;
+  const countLevel = (l: SeverityLevel): number => all.filter((i) => i.severity === l).length;
   const countEv = (e: EvidenceFilter): number =>
     all.filter((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video")))).length;
   const menus: FilterMenu[] = [
     { key: "kind", name: "類型", options: KINDS.map((k) => ({ key: k, label: TIER_LABEL[k], count: countKind(k) })), selected: filter.kinds },
+    { key: "severity", name: "等級", options: LEVEL_FILTERS.map((l) => ({ key: l, label: SEVERITY[l].name, count: countLevel(l) })), selected: filter.levels },
     ...(SHOWCASE ? [] : [{ key: "evidence", name: "證據", options: EVIDENCE_FILTERS.map((e) => ({ ...e, count: countEv(e.key) })), selected: filter.evidence }]),
   ];
   const onToggleOption = (menu: string, option: string): void => {
     if (menu === "kind") setFilter({ ...filter, kinds: toggled(filter.kinds, option as UpdateLogTier) });
+    else if (menu === "severity") setFilter({ ...filter, levels: toggled(filter.levels, option as SeverityLevel) });
     else setFilter({ ...filter, evidence: toggled(filter.evidence, option as EvidenceFilter) });
+  };
+  const onClearMenu = (menu: string): void => {
+    if (menu === "kind") setFilter({ ...filter, kinds: [] });
+    else if (menu === "severity") setFilter({ ...filter, levels: [] });
+    else setFilter({ ...filter, evidence: [] });
   };
   // 下面那一組換頁另外捲回清單開頭。
   const turnFromBottom = (w: number): void => {
@@ -381,7 +391,7 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
         menus={menus}
         active={filtering}
         onToggle={onToggleOption}
-        onClear={(menu) => setFilter(menu === "kind" ? { ...filter, kinds: [] } : { ...filter, evidence: [] })}
+        onClear={onClearMenu}
         onClearAll={() => setFilter(EMPTY_FILTER)}
       />
       <TimeBar

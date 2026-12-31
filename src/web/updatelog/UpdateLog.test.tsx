@@ -478,6 +478,73 @@ describe("篩選與搜尋", () => {
     expect(issues(host)).toEqual(["1", "2"]);
   });
 
+  const rated = [
+    item(1, { severity: "major", shipped_at: at(12, 16, 10) }),
+    item(2, { severity: "notice", kind: "bug", shipped_at: at(12, 16, 9) }),
+    item(3, { severity: "normal", shipped_at: at(12, 16, 8) }),
+    item(4, { severity: null, shipped_at: at(12, 16, 7) }),
+  ];
+  const menuNames = (host: HTMLElement): (string | null)[] => [...host.querySelectorAll("button[aria-haspopup]")].map((b) => b.textContent);
+
+  it.each([
+    ["電腦版", false],
+    ["手機版", true],
+  ])("「等級」在類型與證據中間，四個選項帶數量（%s）", async (_, mobile) => {
+    stubApi(rated);
+    const host = await mountHost(<UpdateLog mobile={mobile} />);
+    expect(menuNames(host)).toEqual(["類型", "等級", "證據"]);
+    await click(filterButton(host, "等級"));
+    expect(options(host, "等級")).toEqual(["重大1", "重要0", "留意1", "一般1"]);
+  });
+
+  it("勾兩級：列出符合任一級的、沒有等級的不列、按鈕寫出兩級、網址帶 sev", async () => {
+    stubApi(rated);
+    const host = await mountHost(<UpdateLog />);
+    await click(filterButton(host, "等級"));
+    await click(boxes(host, "等級")[2]);
+    await click(boxes(host, "等級")[0]);
+    expect(issues(host)).toEqual(["1", "2"]);
+    expect(filterButton(host, "等級")!.textContent).toBe("等級重大、留意");
+    expect(window.location.hash).toBe("#/update-log?sev=notice%2Cmajor");
+    // 數量是全部資料裡的，不隨勾選變
+    expect(options(host, "等級")).toEqual(["重大1", "重要0", "留意1", "一般1"]);
+    await click(byText(popup(host, "等級"), "button", "清除"));
+    expect(issues(host)).toEqual(["1", "2", "3", "4"]);
+    expect(window.location.hash).toBe("#/update-log");
+  });
+
+  it("等級跟類型、搜尋一起要全部符合；「清除全部」一起清", async () => {
+    stubApi(rated);
+    const host = await mountHost(<UpdateLog />);
+    await click(filterButton(host, "等級"));
+    await click(boxes(host, "等級")[0]);
+    await click(boxes(host, "等級")[2]);
+    await click(filterButton(host, "類型"));
+    await click(boxes(host, "類型")[2]);
+    expect(issues(host)).toEqual(["2"]);
+    await typeInto(search(host), "標題1");
+    expect(issues(host)).toEqual([]);
+    await click(byText(host, "button", "清除全部"));
+    expect(filterButton(host, "等級")!.textContent).toBe("等級");
+    expect(filterButton(host, "類型")!.textContent).toBe("類型");
+    expect(search(host).value).toBe("");
+    expect(issues(host)).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("網址帶 sev 打開就勾好；網址沒帶參數時記住上一次勾的", async () => {
+    window.history.replaceState(null, "", "#/update-log?sev=major,notice");
+    stubApi(rated);
+    const first = await mount(<UpdateLog />);
+    expect(issues(first.host)).toEqual(["1", "2"]);
+    await click(filterButton(first.host, "等級"));
+    expect([...boxes(first.host, "等級")].map((b) => b.checked)).toEqual([true, false, true, false]);
+    await act(async () => first.root.unmount());
+    window.history.replaceState(null, "", "#/update-log");
+    const host = await mountHost(<UpdateLog />);
+    expect(issues(host)).toEqual(["1", "2"]);
+    expect(filterButton(host, "等級")!.textContent).toBe("等級重大、留意");
+  });
+
   it("由上到下是搜尋、篩選、時段、換頁、清單；搜尋框寫「搜尋標題、說明、編號」", async () => {
     stubApi(list);
     const host = await mountHost(<UpdateLog />);

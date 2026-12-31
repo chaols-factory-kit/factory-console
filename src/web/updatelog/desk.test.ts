@@ -5,6 +5,7 @@ import {
   dayGroups,
   deskHref,
   filterItems,
+  isFilterActive,
   parseFilter,
   pickThumbs,
   filterString,
@@ -48,7 +49,26 @@ describe("filterItems", () => {
     expect(filterItems(items, { ...EMPTY_FILTER, evidence: ["video", "none"] }).map((i) => i.issue)).toEqual([2, 3, 4]);
   });
   it("類型與證據同時：兩邊都要符合", () => {
-    expect(filterItems(items, { kinds: ["fixed"], evidence: ["image"], q: "" }).map((i) => i.issue)).toEqual([4]);
+    expect(filterItems(items, { ...EMPTY_FILTER, kinds: ["fixed"], evidence: ["image"] }).map((i) => i.issue)).toEqual([4]);
+  });
+  const rated = [
+    item(21, "2026-12-16T05:00:00Z", { severity: "major", title: "橫幅甲" }),
+    item(22, "2026-12-16T04:00:00Z", { severity: "notice", kind: "bug", title: "橫幅乙" }),
+    item(23, "2026-12-16T03:00:00Z", { severity: "normal" }),
+    item(24, "2026-12-16T02:00:00Z", { severity: null, title: "橫幅丙" }),
+  ];
+  it("等級多選：任一符合；沒有等級的不列；沒勾就不篩", () => {
+    expect(filterItems(rated, { ...EMPTY_FILTER, levels: ["major", "notice"] }).map((i) => i.issue)).toEqual([21, 22]);
+    expect(filterItems(rated, { ...EMPTY_FILTER, levels: ["major", "important", "notice", "normal"] }).map((i) => i.issue)).toEqual([21, 22, 23]);
+    expect(filterItems(rated, EMPTY_FILTER)).toHaveLength(4);
+  });
+  it("等級跟類型、搜尋同時：全部要符合", () => {
+    expect(filterItems(rated, { ...EMPTY_FILTER, levels: ["major", "notice"], kinds: ["fixed"] }).map((i) => i.issue)).toEqual([22]);
+    expect(filterItems(rated, { ...EMPTY_FILTER, levels: ["major", "normal"], q: "橫幅" }).map((i) => i.issue)).toEqual([21]);
+  });
+  it("只勾等級也算有條件", () => {
+    expect(isFilterActive({ ...EMPTY_FILTER, levels: ["major"] })).toBe(true);
+    expect(isFilterActive(EMPTY_FILTER)).toBe(false);
   });
   it("搜尋比對標題、說明、任務編號（可帶 #）", () => {
     const xs = [item(10, "2026-12-16T05:00:00Z", { title: "橫幅" }), item(11, "2026-12-16T04:00:00Z", { summary: "含橫幅" }), item(12, "2026-12-16T03:00:00Z")];
@@ -57,7 +77,7 @@ describe("filterItems", () => {
     expect(filterItems(xs, { ...EMPTY_FILTER, q: "12" }).map((i) => i.issue)).toEqual([12]);
   });
   it("清除：回到空條件就是全部", () => {
-    const f = { kinds: ["fixed" as const], evidence: [], q: "x" };
+    const f = { ...EMPTY_FILTER, kinds: ["fixed" as const], q: "x" };
     expect(filterItems(items, f).length).toBeLessThan(4);
     expect(filterItems(items, EMPTY_FILTER)).toHaveLength(4);
   });
@@ -194,20 +214,24 @@ describe("pickThumbs", () => {
 
 describe("篩選網址", () => {
   it("多選與搜尋進網址，讀回來一樣", () => {
-    const f = { kinds: ["added" as const, "fixed" as const], evidence: ["image" as const, "none" as const], q: "字" };
+    const f = { kinds: ["added" as const, "fixed" as const], levels: ["major" as const, "notice" as const], evidence: ["image" as const, "none" as const], q: "字" };
     const s = filterString(f);
-    expect(s).toBe("?kind=added%2Cfixed&ev=image%2Cnone&q=%E5%AD%97");
+    expect(s).toBe("?kind=added%2Cfixed&sev=major%2Cnotice&ev=image%2Cnone&q=%E5%AD%97");
     expect(parseFilter(`#/update-log${s}`)).toEqual(f);
+  });
+  it("sev 認不得的值丟掉", () => {
+    expect(parseFilter("#/update-log?sev=major,huge,,normal").levels).toEqual(["major", "normal"]);
+    expect(parseFilter("#/update-log?sev=huge")).toEqual(EMPTY_FILTER);
   });
   it("沒有條件是空字串；壞的值丟掉", () => {
     expect(filterString(EMPTY_FILTER)).toBe("");
-    expect(parseFilter("#/update-log?kind=x,fixed&ev=y")).toEqual({ kinds: ["fixed"], evidence: [], q: "" });
+    expect(parseFilter("#/update-log?kind=x,fixed&ev=y")).toEqual({ ...EMPTY_FILTER, kinds: ["fixed"] });
     expect(parseFilter("#/update-log")).toEqual(EMPTY_FILTER);
   });
   it("舊網址的 feature、bug、copy 丟掉，不報錯", () => {
     expect(parseFilter("#/update-log?kind=feature")).toEqual(EMPTY_FILTER);
-    expect(parseFilter("#/update-log?kind=bug,copy&q=a")).toEqual({ kinds: [], evidence: [], q: "a" });
-    expect(parseFilter("#/update-log?kind=feature,improved")).toEqual({ kinds: ["improved"], evidence: [], q: "" });
+    expect(parseFilter("#/update-log?kind=bug,copy&q=a")).toEqual({ ...EMPTY_FILTER, q: "a" });
+    expect(parseFilter("#/update-log?kind=feature,improved")).toEqual({ ...EMPTY_FILTER, kinds: ["improved"] });
   });
   it("連結帶著目前的條件", () => {
     expect(deskHref(5, { ...EMPTY_FILTER, kinds: ["fixed"] })).toBe("#/update-log/5?kind=fixed");
