@@ -1,0 +1,44 @@
+/* 更新日誌的占位塊。版面照 docs/design/list-loading/mock.html；外框、格線用讀完之後的樣式。
+   .skel 是行內元素，放進 flex 的格子裡，高度才不會跟著字的基線長。 */
+
+/* 不能按，滑過不變色 */
+.row {
+  pointer-events: none;
+}
+.kind,
+.fixed {
+  display: flex;
+  flex: none;
+}
+/* 高度跟標題鈕一樣（updatelog.css 的 .ul-t） */
+.title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+}
+.title > :global(.skel) {
+  flex: none;
+}
+:global(.ul-m) .title {
+  min-height: 44px;
+}
+.action {
+  display: flex;
+  justify-content: flex-end;
+}
+/* 日期列：高度跟一行字一樣 */
+.day {
+  display: flex;
+  align-items: center;
+  height: calc(1lh + 16px);
+}
+/* 等級圖一列：高度跟格子一樣（LevelChart.module.css） */
+.bar {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+:global([data-mobile]) .bar {
+  height: 44px;
+}

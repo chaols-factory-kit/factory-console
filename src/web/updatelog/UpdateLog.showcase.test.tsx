@@ -78,6 +78,14 @@ describe("展示版的更新日誌", () => {
     expect([...menus].map((m) => m.textContent)).toEqual(["類型", "等級"]);
   });
 
+  it.each([false, true])("讀取中的占位塊沒有證據篩選、縮圖、按鈕（mobile=%s）", async (mobile) => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const host = await mountHost(<UpdateLog mobile={mobile} />);
+    expect([...host.querySelectorAll("button[aria-haspopup]")].map((m) => m.textContent)).toEqual(["類型", "等級"]);
+    const row = host.querySelector('[data-loading="update-log"] .ul-row')!;
+    expect([...row.querySelectorAll<HTMLElement>(".skel")].map((s) => s.style.width)).toEqual(["46px", mobile ? "85%" : "46%"]);
+  });
+
   it("有同一張等級圖", async () => {
     stubApi();
     const host = await mountHost(<UpdateLog />);

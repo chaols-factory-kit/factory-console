@@ -6,11 +6,9 @@ import { FilterBar, type FilterMenu } from "../lists/FilterBar.tsx";
 import { SearchBox } from "../lists/SearchBox.tsx";
 import { inInterval, intervalOf, presetPhrase, toMinute, type TimeSelection } from "../lists/time.ts";
 import { RangeText, TimeBar } from "../lists/TimeBar.tsx";
+import { useLate } from "../lists/useLate.ts";
 import { WeekPager } from "../lists/WeekPager.tsx";
 import { weekPages } from "../lists/weeks.ts";
-import { LoadingScreen } from "../load/LoadingScreen.tsx";
-import { UPDATE_LOG_LOAD_KEYS } from "../load/pageNeeds.ts";
-import { initialLoad, type LoadState } from "../load/useLoad.ts";
 import { useReadyWhen } from "../ready/ReadyRegistry.tsx";
 import { SeverityBadge } from "../severity/SeverityBadge.tsx";
 import { SHOWCASE } from "../showcase/flag.ts";
@@ -41,6 +39,7 @@ import {
   type Query,
 } from "./model.ts";
 import { Thumbs } from "./Thumbs.tsx";
+import { UpdateLogSkeleton } from "./UpdateLogSkeleton.tsx";
 import { type Feed, useUpdateLogFeed } from "./useUpdateLogFeed.ts";
 import { onHashChange, onViewLeft, viewState, watchingList } from "./viewState.ts";
 
@@ -69,6 +68,9 @@ function toggled<T>(list: T[], v: T): T[] {
 }
 
 const shippedAt = (item: UpdateLogItem): number => Date.parse(item.shipped_at);
+
+// 時段超過這麼長才按週換頁，跟 weekPages() 同一個 7 天。讀取中只知道時段，用它決定要不要留換頁的位置。
+const PAGER_SPAN = 7 * 86_400_000;
 
 // 最早一則的上線時間。「全部」從那天的 0:00 起算。
 function earliestOf(items: UpdateLogItem[]): number | null {
@@ -213,15 +215,6 @@ function Status({ feed }: { feed: Feed }): ReactNode {
   );
 }
 
-// 讀取畫面：跟首頁同一套進度條與關鍵詞說明。列的是 /api/update-log 背後讀的那幾項。
-function Loading(): ReactNode {
-  const state = useMemo<LoadState>(() => {
-    const s = initialLoad(performance.now());
-    return { ...s, lines: s.lines.map((l) => (UPDATE_LOG_LOAD_KEYS.includes(l.key) ? { ...l, state: "run", runAt: s.startedAt } : l)) };
-  }, []);
-  return <LoadingScreen state={state} only={UPDATE_LOG_LOAD_KEYS} />;
-}
-
 // 手機把清單放在分頁窗格裡，窗格自己捲。桌面沒有窗格，捲的是視窗。
 function scrollPane(): HTMLElement | null {
   return document.querySelector(".update-log")?.closest<HTMLElement>(".m-pane") ?? null;
@@ -330,6 +323,10 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
     if (watching && week === null && pagerWeek !== null && feed.settled) setWeek(pagerWeek);
   }, [watching, week, pagerWeek, feed.settled, setWeek]);
 
+  // 清單或「現在」還沒到。圖卡與清單畫占位塊，讀超過 0.3 秒才看得到。
+  const ready = all !== null && interval !== null && levels !== null && nowMs !== null ? { all, interval, levels, nowMs } : null;
+  const late = useLate(ready === null && feed.error === null);
+
   const toggleExpanded = (issue: number): void => {
     setExpanded((s) => {
       const n = new Set(s);
@@ -358,19 +355,20 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
       </div>
     );
   }
-  if (all === null || interval === null || levels === null || nowMs === null) {
-    return (
-      <div className={rootClass}>
-        {heading}
-        <Loading />
-      </div>
-    );
-  }
 
-  const countKind = (k: UpdateLogTier): number => all.filter((i) => tierOf(i) === k).length;
-  const countLevel = (l: SeverityLevel): number => all.filter((i) => i.severity === l).length;
-  const countEv = (e: EvidenceFilter): number =>
-    all.filter((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video")))).length;
+  // 讀取中拿不到「現在」就用瀏覽器時鐘到分鐘，只給時段列用。
+  const barNow = nowMs ?? Date.parse(toMinute(new Date().toISOString()));
+  const barInterval = interval ?? intervalOf(time, barNow, null);
+  // 「全部」的起點要讀完才知道。
+  const unknownFrom = ready === null && time.preset === "all" && time.custom === null && time.zoom === null;
+  const phrase = (time.zoom ?? time.custom) === null ? presetPhrase(time.preset) : <RangeText interval={barInterval} />;
+
+  // 筆數要讀完才知道：讀取中是 null，不寫。
+  const count = (match: (i: UpdateLogItem) => boolean): number | null => (ready === null ? null : ready.all.filter(match).length);
+  const countKind = (k: UpdateLogTier): number | null => count((i) => tierOf(i) === k);
+  const countLevel = (l: SeverityLevel): number | null => count((i) => i.severity === l);
+  const countEv = (e: EvidenceFilter): number | null =>
+    count((i) => (e === "none" ? i.evidence.length === 0 : i.evidence.some((x) => x.kind === (e === "image" ? "image" : "video"))));
   const menus: FilterMenu[] = [
     { key: "kind", name: "類型", options: KINDS.map((k) => ({ key: k, label: TIER_LABEL[k], count: countKind(k) })), selected: filter.kinds },
     { key: "severity", name: "等級", options: LEVEL_FILTERS.map((l) => ({ key: l, label: SEVERITY[l].name, count: countLevel(l) })), selected: filter.levels },
@@ -388,10 +386,11 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
   };
   // 點等級圖的一格：「等級」只勾那一級，時段縮到那一格。圖上只有一格就不換時段。
   const pick = (level: SeverityLevel, cell: LevelCell, last: boolean): void => {
-    const zoomable = levels.cells.length > 1;
+    if (ready === null) return;
+    const zoomable = ready.levels.cells.length > 1;
     if (zoomable && time.zoom === null) viewState.beforeZoom = filter.levels;
     setFilter({ ...filter, levels: [level] });
-    if (zoomable) setTime({ ...time, zoom: { from: cell.from, to: interval.live && last ? null : cell.to } });
+    if (zoomable) setTime({ ...time, zoom: { from: cell.from, to: ready.interval.live && last ? null : cell.to } });
   };
   const back = time.zoom === null ? null : `回到${time.custom === null ? presetPhrase(time.preset) : "自訂的時段"}`;
   const goBack = (): void => {
@@ -416,58 +415,59 @@ export function UpdateLog({ mobile = false, now = "" }: { mobile?: boolean; now?
         onClear={onClearMenu}
         onClearAll={() => setFilter(EMPTY_FILTER)}
       />
+      {/* 上面這幾個在讀取中與讀完之後位置一樣，讀完時不重掛：打的字與開著的下拉都還在 */}
       <TimeBar
         selection={time}
-        interval={interval}
-        now={nowMs}
+        interval={barInterval}
+        now={barNow}
+        unknownFrom={unknownFrom ? (late ? true : "blank") : false}
         onPreset={(preset) => setTime({ preset, custom: null, zoom: null })}
         onCustom={(custom) => setTime({ ...time, custom, zoom: null })}
       />
-      {all.length === 0 ? null : (
-        <LevelChart
-          data={levels}
-          phrase={(time.zoom ?? time.custom) === null ? presetPhrase(time.preset) : <RangeText interval={interval} />}
-          mobile={mobile}
-          onPick={pick}
-          back={back}
-          onBack={goBack}
-        />
-      )}
-      <div ref={listStart}>
-        {page.pager === null ? null : <WeekPager pager={page.pager} unit="則" onPick={setWeek} />}
-        {all.length === 0 ? (
-          <p className="ul-empty">還沒有更新</p>
-        ) : days.length === 0 ? (
-          <div className="ul-empty">
-            <p>這段時間沒有符合的更新</p>
-            {hits.length === 0 ? null : (
-              <UnstyledButton type="button" className="ul-all" onClick={() => setTime({ preset: "all", custom: null, zoom: null })}>
-                全部時間有 {hits.length} 則，看全部
-              </UnstyledButton>
+      {ready === null ? (
+        <UpdateLogSkeleton late={late} phrase={phrase} pager={unknownFrom || barInterval.to - barInterval.from > PAGER_SPAN} mobile={mobile} />
+      ) : (
+        <>
+          {ready.all.length === 0 ? null : (
+            <LevelChart data={ready.levels} phrase={phrase} mobile={mobile} onPick={pick} back={back} onBack={goBack} />
+          )}
+          <div ref={listStart}>
+            {page.pager === null ? null : <WeekPager pager={page.pager} unit="則" onPick={setWeek} />}
+            {ready.all.length === 0 ? (
+              <p className="ul-empty">還沒有更新</p>
+            ) : days.length === 0 ? (
+              <div className="ul-empty">
+                <p>這段時間沒有符合的更新</p>
+                {hits.length === 0 ? null : (
+                  <UnstyledButton type="button" className="ul-all" onClick={() => setTime({ preset: "all", custom: null, zoom: null })}>
+                    全部時間有 {hits.length} 則，看全部
+                  </UnstyledButton>
+                )}
+              </div>
+            ) : (
+              <div className="ul-card">
+                {days.map((g) => (
+                  <Day
+                    key={g.day}
+                    group={g}
+                    filter={filter}
+                    open={minorOpen.has(g.day)}
+                    onFold={() => toggleMinor(g.day)}
+                    expanded={(n) => expanded.has(n)}
+                    onToggle={toggleExpanded}
+                    onOpen={(item, index, from) => setBox({ item, index, from })}
+                    mobile={mobile}
+                  />
+                ))}
+              </div>
             )}
           </div>
-        ) : (
-          <div className="ul-card">
-            {days.map((g) => (
-              <Day
-                key={g.day}
-                group={g}
-                filter={filter}
-                open={minorOpen.has(g.day)}
-                onFold={() => toggleMinor(g.day)}
-                expanded={(n) => expanded.has(n)}
-                onToggle={toggleExpanded}
-                onOpen={(item, index, from) => setBox({ item, index, from })}
-                mobile={mobile}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-      {page.pager === null ? null : (
-        <div className="ul-below">
-          <WeekPager pager={page.pager} unit="則" onPick={turnFromBottom} />
-        </div>
+          {page.pager === null ? null : (
+            <div className="ul-below">
+              <WeekPager pager={page.pager} unit="則" onPick={turnFromBottom} />
+            </div>
+          )}
+        </>
       )}
       {SHOWCASE || box === null ? null : <Lightbox items={box.item.evidence} start={box.index} title={box.item.title} from={box.from} onClose={() => setBox(null)} />}
     </div>

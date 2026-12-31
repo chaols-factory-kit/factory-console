@@ -657,8 +657,8 @@ describe("現在", () => {
     expect(range(host)).toBe("12/16 8:00 到 現在");
     vi.stubGlobal("fetch", vi.fn(async () => json({ items: list, built_at: null, refreshing: false, refresh_error: null })));
     const none = await mountHost(<UpdateLog />);
-    expect(none.querySelector(".loading-screen")).not.toBeNull();
-    expect(none.querySelector(".ul-row")).toBeNull();
+    expect(none.querySelector('[data-loading="update-log"]')).not.toBeNull();
+    expect(none.querySelector(".ul-row[data-issue]")).toBeNull();
   });
 });
 
@@ -876,14 +876,13 @@ describe("燈箱", () => {
 });
 
 describe("讀取畫面與失敗", () => {
-  it("讀取中用首頁同一套進度條與關鍵詞說明", async () => {
+  it("讀取中畫占位塊，不畫有進度條的讀取畫面", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     const host = await mountHost(<UpdateLog />);
-    expect(host.querySelector(".loading-screen .progress")).not.toBeNull();
-    // 列的是 /api/update-log 背後讀的三項
-    expect([...host.querySelectorAll(".loading-screen .now .nm, .loading-screen [data-key]")].length).toBeGreaterThan(0);
-    expect(host.textContent).toContain("正在讀取工廠");
-    expect(host.querySelector(".ul-row")).toBeNull();
+    expect(host.querySelector('[data-loading="update-log"]')).not.toBeNull();
+    expect(host.querySelector(".loading-screen")).toBeNull();
+    expect(host.textContent).not.toContain("正在讀取工廠");
+    expect(host.querySelector(".ul-row[data-issue]")).toBeNull();
   });
 
   it("讀取失敗用 role=alert 帶原因，不是空清單", async () => {
