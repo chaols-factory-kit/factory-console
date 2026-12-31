@@ -1057,6 +1057,151 @@ describe("已完成頁：開著自己更新", () => {
   });
 });
 
+// ---- 用開站讀到的關聯 ----
+
+// 開站的關聯由測試給；hold 為真時開站串流先不送關聯，呼叫 release 才送。
+async function mountReuse(hash: string, opts: { held: Task[]; hold?: boolean; numbersFail?: boolean }) {
+  const urls: string[] = [];
+  const open = SAMPLE.filter((t) => t.state === "open");
+  const head: LoadEvent[] = [
+    { type: "ready", info, tasks: SAMPLE },
+    { type: "done", key: "specs", total: null },
+    { type: "done", key: "traces", total: null },
+  ];
+  const tail: LoadEvent[] = [
+    { type: "done", key: "relations", total: null },
+    { type: "relations", body: { status: "ok", relations: relationsFor(opts.held) } },
+  ];
+  const lines = (events: LoadEvent[]): Uint8Array => new TextEncoder().encode(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
+  let release: () => void = () => {};
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(lines(head));
+      release = () => {
+        controller.enqueue(lines(tail));
+        controller.close();
+      };
+    },
+  });
+  if (opts.hold !== true) release();
+  vi.stubGlobal("fetch", async (input: unknown) => {
+    const url = new URL(String(input), "http://x");
+    urls.push(`${url.pathname}${url.search}`);
+    const json = (body: unknown): Response => new Response(JSON.stringify(body));
+    if (url.pathname === "/api/load") return new Response(stream);
+    if (url.pathname === "/api/poll") return json({ now: NOW, tasks: open, gone: [], gaps: [] });
+    if (url.pathname === "/api/relations") {
+      const asked = url.searchParams.get("numbers");
+      if (asked !== null && opts.numbersFail === true) return new Response("補讀壞了", { status: 502 });
+      const numbers = asked?.split(",").map(Number) ?? open.map((t) => t.number);
+      return json({ status: "ok", relations: Object.fromEntries(numbers.map((n) => [n, rel(PARENTS[n] ?? null)])) });
+    }
+    if (url.pathname === "/api/update-log") return json({ items: LOG, built_at: NOW, refreshing: false, refresh_error: null });
+    return new Response("{}", { status: 404 });
+  });
+  window.location.hash = hash;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createTestRoot(host);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  const advance = async (ms: number): Promise<void> => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+  await act(async () => {
+    root.render(
+      <Providers forceColorScheme="light">
+        <App />
+      </Providers>,
+    );
+  });
+  await advance(20);
+  await advance(20);
+  const page = (): Element => host.querySelector(".m-pane[data-pane='current']") ?? host.querySelector("main")!;
+  const asked = (): string[] => urls.filter((u) => u.startsWith("/api/relations?numbers="));
+  const go = async (to: string): Promise<void> => {
+    await act(async () => {
+      window.location.hash = to;
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await advance(20);
+    await advance(20);
+  };
+  const send = async (): Promise<void> => {
+    release();
+    await advance(20);
+    await advance(20);
+  };
+  return { host, page, advance, asked, go, send };
+}
+
+describe("已完成頁：不重讀開站讀過的關聯", () => {
+  const layouts = [
+    ["電腦版", false, "#/done"],
+    ["手機版", true, "#/m/done"],
+  ] as const;
+
+  it.each(layouts)("%s：開站帶回全部，幾輪輪詢後也沒有補讀", async (_name, mobile, here) => {
+    phone = mobile;
+    const app = await mountReuse(here, { held: SAMPLE });
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+    for (let i = 0; i < 3; i++) await app.advance(10_000);
+    expect(app.asked()).toEqual([]);
+  });
+
+  it.each(layouts)("%s：缺兩筆只讀那兩個一次", async (_name, mobile, here) => {
+    phone = mobile;
+    const app = await mountReuse(here, { held: SAMPLE.filter((t) => t.number !== 11 && t.number !== 20) });
+    for (let i = 0; i < 3; i++) await app.advance(10_000);
+    expect(app.asked()).toEqual(["/api/relations?numbers=11,20"]);
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+  });
+
+  it.each(layouts)("%s：開站關聯還在讀時不發請求，到了直接畫內容", async (_name, mobile, here) => {
+    phone = mobile;
+    const app = await mountReuse(here, { held: SAMPLE, hold: true });
+    await app.advance(10_000);
+    expect(app.asked()).toEqual([]);
+    // 電腦版這時是開站讀取畫面，手機版是已完成頁的讀取中；兩邊都沒有數字。
+    expect(one(app.page(), "count-main")).toBeNull();
+    expect(app.page().textContent).toContain(mobile ? "讀取中" : "正在讀取工廠");
+    await app.send();
+    await app.advance(10_000);
+    expect(app.asked()).toEqual([]);
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+  });
+
+  it("手機離開再回來，補讀過的不重讀", async () => {
+    phone = true;
+    const app = await mountReuse("#/m/done", { held: SAMPLE.filter((t) => t.number !== 20) });
+    await app.go("#/m/more");
+    await app.go("#/m/done");
+    expect(app.asked()).toEqual(["/api/relations?numbers=20"]);
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+  });
+
+  it("手機在產線頁，隔壁的已完成頁手上齊了就不是讀取中", async () => {
+    phone = true;
+    const app = await mountReuse("#/m/line", { held: SAMPLE });
+    const next = app.host.querySelector(".m-pane[data-pane='next']")!;
+    expect(counts(next)).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+    expect(app.asked()).toEqual([]);
+  });
+
+  it("任務頁照舊讀線上那一筆", async () => {
+    const app = await mountReuse("#/done", { held: SAMPLE });
+    await app.go("#/task/20");
+    expect(app.asked()).toEqual(["/api/relations?numbers=20&fresh=1"]);
+  });
+
+  it("補讀失敗：寫出原因", async () => {
+    const app = await mountReuse("#/done", { held: SAMPLE.filter((t) => t.number !== 20), numbersFail: true });
+    expect(app.page().textContent).toContain("讀不到任務的關聯，分不出主任務與子任務");
+    expect(app.page().textContent).toContain("補讀壞了");
+  });
+});
+
 describe("已完成頁：在 App 裡", () => {
   it.each([
     ["電腦版", false, "#/done", "#/update-log"],

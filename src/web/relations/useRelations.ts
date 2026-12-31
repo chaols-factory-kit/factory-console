@@ -231,7 +231,8 @@ export function useRelationsFollowPoll(
       if (activeRef.current) attemptRef.current();
     });
   }, [baseFailed, active, timer]);
-  const held = latest ?? base;
+  // 輪詢可能比開站的關聯先回來，那一份只有開著的任務：開站的到了墊在底下，已關任務的才不會不見。
+  const held = useMemo(() => (latest === null ? base : mergeRelations(base, latest)), [base, latest]);
   const state: RelationsState = refreshFailed && held.phase === "loaded" ? { ...held, refreshFailed: true } : held;
   const failed = state.phase === "failed" || refreshFailed;
   return { state, failed };
@@ -240,22 +241,39 @@ export function useRelationsFollowPoll(
 // 一個 /api/relations?numbers= 請求最多收幾個編號，與 server 一致。
 export const NUMBERS_BATCH = 200;
 
+// 手上沒有，或狀態不是 ok 的編號。
+export function unheld(base: RelationsState, numbers: number[]): number[] {
+  const held: Record<number, Relations> = base.phase === "loaded" ? base.relations : {};
+  return numbers.filter((n) => held[n]?.status !== "ok");
+}
+
 // 頁面打開時讀已關任務的關係。key 變成非 null 時讀一次，編號每 200 個一批、依序發。
 // key 沒換、編號多了（重讀帶回剛關掉的）就補讀沒試過的；試過沒成功的照舊走退避。
 // 成功的換進手上那幾筆；blocks 保留手上原本的，因為 numbers 路徑算不出完整的 blocks。
 // 失敗：手上沒有的那幾筆是讀不到（接重試），手上有的留著。讀取中手上沒有就照舊是 loading。
 // settled：這一頁要讀的已經讀完（成功或失敗都算）。key 是 null 或編號是空的就是真；key 換了回到假。
+// reuseHeld：手上（開站讀到的）是 ok 的不讀，只讀缺的。openPending：開站的關聯還在讀，先不讀也還沒讀完。
+// 見 specs/list-loading/design.md 6.3。
 export function useClosedRelations(
   base: RelationsState,
   numbers: number[],
   key: string | null,
   opts: RereadOpts,
+  reuseHeld = false,
+  openPending = false,
 ): { state: RelationsState; failed: boolean; settled: boolean } {
   const [fetched, setFetched] = useState<Record<number, Relations>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
-  const numbersRef = useRef(numbers);
-  numbersRef.current = numbers;
+  const waiting = reuseHeld && (openPending || base.phase === "loading");
+  // 這一次要讀的編號。沒有憑證時讀了也沒有。
+  const wanted = !reuseHeld
+    ? numbers
+    : waiting || (base.phase === "loaded" && base.status !== "ok")
+      ? []
+      : unheld(base, numbers).filter((n) => fetched[n]?.status !== "ok");
+  const numbersRef = useRef(wanted);
+  numbersRef.current = wanted;
   const keyRef = useRef(key);
   keyRef.current = key;
   const visible = usePageVisible();
@@ -370,8 +388,8 @@ export function useClosedRelations(
     pending.current = false;
     retryDue.current = false;
     timer.clear();
-    if (key === null || numbersRef.current.length === 0) return;
     setFailure(null);
+    if (key === null || numbersRef.current.length === 0) return;
     if (!activeRef.current) {
       pending.current = true;
       return;
@@ -379,7 +397,7 @@ export function useClosedRelations(
     void runRef.current();
   }, [key, timer]);
   // 編號多了。寫在換 key 的 effect 後面：換 key 那一次已經在讀，這裡不重複。
-  const signature = numbers.join(",");
+  const signature = wanted.join(",");
   useEffect(() => {
     if (keyRef.current === null || untried().length === 0) return;
     if (!activeRef.current) {
@@ -412,13 +430,19 @@ export function useClosedRelations(
     const relations: Record<number, Relations> = { ...held };
     for (const n of asked) {
       const got = fetched[n];
-      if (got !== undefined) relations[n] = { ...got, blocks: held[n]?.blocks ?? [] };
+      // reuseHeld：別處讀到的「讀不到」不蓋掉手上 ok 的那一筆。
+      if (got !== undefined && !(reuseHeld && got.status !== "ok" && held[n]?.status === "ok")) relations[n] = { ...got, blocks: held[n]?.blocks ?? [] };
       else if (held[n] === undefined) relations[n] = empty("unreadable", failure ?? undefined);
     }
     state = { phase: "loaded", status: "ok", relations };
   }
   const failed = failure !== null && numbers.some((n) => fetched[n] === undefined && heldRelations[n] === undefined);
-  const settled = key === null || numbers.length === 0 || settledKey === key;
+  // reuseHeld 而且沒有要讀的：也算讀完。記下來，之後多出編號是背景補讀，畫面留著內容。
+  const idle = reuseHeld && !waiting && wanted.length === 0;
+  useEffect(() => {
+    if (idle && key !== null) setSettledKey(key);
+  }, [idle, key]);
+  const settled = key === null || numbers.length === 0 || settledKey === key || idle;
   return { state, failed, settled };
 }
 

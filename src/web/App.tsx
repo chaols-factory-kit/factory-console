@@ -39,7 +39,7 @@ import { useLoad, type LoadState } from "./load/useLoad.ts";
 import { ReadyRegistry, ReadyWhen, useIsReady, useReadyWhen } from "./ready/ReadyRegistry.tsx";
 import { parseRoute, routeForViewport, type Route } from "./route.ts";
 import { parentGateOf } from "./task/parentGate.ts";
-import { relationOf, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
+import { relationOf, unheld, useClosedRelations, useRelationsFollowPoll, type RelationsState } from "./relations/useRelations.ts";
 import { SubtaskProvider } from "./relations/SubtaskContext.tsx";
 import { RelationsNoticeContext } from "./relations/RelationsNoticeContext.ts";
 import { computeRelationsNotice } from "./relations/routeUsesRelations.ts";
@@ -319,9 +319,15 @@ function AppBody({ recordOpen }: { recordOpen: RecordOpen | undefined }): ReactN
   const taskNumber = rawRoute.page === "task" || rawRoute.page === "m-task" ? rawRoute.number : null;
   const openedWithIt = taskNumber !== null && (ready?.tasks.some((t) => t.number === taskNumber) ?? false);
   const closed = closedToRead(rawRoute, openedWithIt ? (ready?.tasks ?? null) : baseTasks, isMobile && pageReady);
-  const { state: relations, failed: closedFailed, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts);
-  // 已完成頁要的關聯讀完了沒。掛在隔壁窗格、還沒開始讀的時候算讀取中，不寫成 0 筆。
-  const doneSettled = closedSettled && (closed.key === "done" || !(baseTasks?.some((t) => t.state === "closed") ?? false));
+  // 已完成頁用開站讀到的關聯，只補讀缺的。開站的還沒到就等：這時手上只有輪詢或單筆讀到的那幾筆。
+  const openPending = load.relations.phase === "loading";
+  const { state: relations, failed: closedFailed, settled: closedSettled } = useClosedRelations(polledRelations, closed.numbers, closed.key, rereadOpts, closed.key === "done", openPending);
+  // 已完成頁要的關聯讀完了沒。掛在隔壁窗格時看手上的齊了沒：不齊算讀取中，不寫成 0 筆。
+  const closedNumbers = closedToRead({ page: "m-done" }, baseTasks).numbers;
+  const doneSettled =
+    closed.key === "done"
+      ? closedSettled
+      : closedNumbers.length === 0 || (!openPending && polledRelations.phase === "loaded" && unheld(polledRelations, closedNumbers).length === 0);
   // 手機的分頁窗格不卸載：離開已完成頁就換一次，條件與展開回到預設。
   const [doneVisit, setDoneVisit] = useState(0);
   const onMobileDone = rawRoute.page === "m-done";
