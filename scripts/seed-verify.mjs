@@ -2143,6 +2143,49 @@ const updateLogOrderCases = [];
   }
 }
 
+// update-log-levels 1.1（specs/update-log-levels design 6.1）：等級圖要的初始資料。
+// 清單跟 GET /api/update-log 同一個組裝函式算；「現在」照 seed/now.txt，「天」的邊界用 UTC。
+const levelChartCases = [];
+if (nowOk) {
+  const NEED = (name) => `update-log-levels 的初始資料沒有「${name}」這一種`;
+  const MANY_IN_A_DAY = 5; // 一格超過 4 則，說明才寫「還有 N 則」
+  const LONG_TITLE = 60;
+  try {
+    const [{ createSeedSource }, { composeUpdateLog }, { SEVERITY, SEVERITY_LEVELS }] = await Promise.all([
+      import("../src/server/source/seed.ts"),
+      import("../src/server/update-log/update-log.ts"),
+      import("../src/shared/severity.ts"),
+    ]);
+    const source = createSeedSource(seed);
+    const items = composeUpdateLog(await source.listTasks(), await source.listPulls(), await source.listSpecFiles());
+    const HOUR_MS = 3600 * 1000;
+    const within = (ms) => items.filter((it) => {
+      const at = Date.parse(it.shipped_at);
+      return at >= now - ms && at <= now;
+    });
+    const rated = items.filter((it) => it.severity !== null);
+    const perDayLevel = new Map();
+    for (const it of rated) {
+      const key = `${new Date(it.shipped_at).toISOString().slice(0, 10)}|${it.severity}`;
+      perDayLevel.set(key, (perDayLevel.get(key) ?? 0) + 1);
+    }
+    const lastMonth = within(30 * 24 * HOUR_MS);
+    const cases = [
+      ...[...SEVERITY_LEVELS].reverse().map((l) => [`最近 30 天有${SEVERITY[l].name}的一則`, lastMonth.some((it) => it.severity === l)]),
+      ["沒有等級的一則", items.some((it) => it.severity === null)],
+      ["同一天同一個等級至少 5 則", [...perDayLevel.values()].some((n) => n >= MANY_IN_A_DAY)],
+      ["最近 24 小時裡兩個等級各一則", new Set(within(24 * HOUR_MS).map((it) => it.severity).filter((l) => l !== null)).size >= 2],
+      ["很長標題而有等級的一則", rated.some((it) => Array.from(it.title).length >= LONG_TITLE)],
+    ];
+    for (const [name, ok] of cases) {
+      need(ok, NEED(name));
+      if (ok) levelChartCases.push(name);
+    }
+  } catch (e) {
+    need(false, `算不出 seed/ 的更新日誌：${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 // run-record 3.1（specs/run-record design 6.3）：一輪的合成紀錄五種情況各至少一輪。
 // 檔名沿用 seed/run-logs/index.json 的鍵；憑證與 /home/ 樣式由上面走遍 seed/ 的那一段檢查。
 const runRecordCases = [];
@@ -2667,6 +2710,8 @@ if (problems.length === 0) {
   report.push("seed 涵蓋 design 第 9 節列的每一種情況。");
   report.push(`更新日誌的排序與標籤 ${updateLogOrderCases.length} 種各至少一個：`);
   for (const line of updateLogOrderCases) report.push(`  ✓ ${line}`);
+  report.push(`等級圖的初始資料 ${levelChartCases.length} 種各至少一個：`);
+  for (const line of levelChartCases) report.push(`  ✓ ${line}`);
   report.push(`一輪的合成紀錄 ${runRecordCases.length} 種各至少一輪。`);
   report.push(`執行紀錄的極端情況 ${taskRunRecordCases.length} 種各至少一筆。`);
   report.push("關卡上的任務五種各至少一筆：容器失敗、讀不到 Docker、最後一輪失敗而沒有容器、容器失敗加最後一輪失敗、三種都不成立。");

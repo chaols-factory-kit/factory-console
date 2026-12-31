@@ -1,0 +1,19 @@
+{
+  "number": 9505,
+  "title": "範例：更新日誌 S6",
+  "body": "合成資料。update-log-levels：同一天 5 則留意之一。",
+  "state": "closed",
+  "labels": [
+    "fac-kind-feature",
+    "fac-sev-notice"
+  ],
+  "created_at": "2026-11-22T09:00:00Z",
+  "closed_at": "2026-11-25T05:00:00Z",
+  "timeline": [
+    {
+      "type": "closed",
+      "at": "2026-11-25T05:00:00Z",
+      "actor": "seed-owner"
+    }
+  ]
+}

@@ -78,6 +78,8 @@ const cleanup = (dir) => rmSync(dir, { recursive: true, force: true });
 
 // done-page 補的今天關掉的任務。
 const DONE_PAGE = Array.from({ length: 7 }, (_, k) => 9400 + k);
+// update-log-levels 補的已上線任務（9500 到 9507），三十天內關掉。
+const LEVEL_CHART = Array.from({ length: 8 }, (_, k) => 9500 + k);
 
 async function withSeed(fn) {
   const dir = copySeed();
@@ -175,7 +177,8 @@ describe("seed-verify", () => {
         // #9980–#9984（right-column-2）也是三十天內關掉的獨立任務，一起拿掉。
         // #9986（task-history-readable）同樣。
         // #9400–#9406 是 done-page 補的今天關掉的任務，一起拿掉。
-        d.issues = d.issues.filter((i) => ![522, 9350, 9980, 9981, 9982, 9983, 9984, 9986, ...DONE_PAGE].includes(i.number));
+        // #9500–#9507（update-log-levels）同樣。
+        d.issues = d.issues.filter((i) => ![522, 9350, 9980, 9981, 9982, 9983, 9984, 9986, ...DONE_PAGE, ...LEVEL_CHART].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -325,8 +328,8 @@ describe("seed-verify", () => {
     withSeed(async (dir) => {
       edit(dir, ISSUES,(d) => {
         // #9983（right-column-2）關在更後面的一週，留著的話又空出一週，一起拿掉。
-        // #9986（task-history-readable）同樣。#9400、#9404（done-page）也是。
-        d.issues = d.issues.filter((i) => ![9030, 9400, 9404, 9983, 9986].includes(i.number));
+        // #9986（task-history-readable）同樣。#9400、#9404（done-page）也是。#9500–#9507（update-log-levels）同樣。
+        d.issues = d.issues.filter((i) => ![9030, 9400, 9404, 9983, 9986, ...LEVEL_CHART].includes(i.number));
         return d;
       });
       const r = await run(dir);
@@ -343,8 +346,9 @@ describe("seed-verify", () => {
     ["三層齊而順序不同的一天", "一天有新增、改進、修正而寫入順序與顯示順序不同", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9040) })],
     // #9404（done-page）跟 #9400 同一天、沒有 tier，一起拿掉。
     ["新舊混合的一天", "一天新舊混合", (d) => ({ ...d, issues: d.issues.filter((i) => i.number !== 9044 && i.number !== 9046 && i.number !== 9404) })],
-    ["重大", "「重大」", relabel([9043], () => ["fac-kind-feature", "fac-sev-normal"])],
-    ["重要", "「重要」", relabel([9041], () => ["fac-kind-feature", "fac-sev-normal"])],
+    // #9500、#9501（update-log-levels）也是重大與重要，一起換掉。
+    ["重大", "「重大」", relabel([9043, 9500], () => ["fac-kind-feature", "fac-sev-normal"])],
+    ["重要", "「重要」", relabel([9041, 9501], () => ["fac-kind-feature", "fac-sev-normal"])],
     ["等級由子任務帶來", "等級由子任務帶來的一則", relabel([9042], () => ["fac-kind-feature", "fac-sev-major"])],
     ["沒有規格的功能", "沒有規格的功能", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9050, 9983, 9986]), (l) => l.map((x) => (x === "fac-kind-feature" ? "fac-kind-bug" : x)))],
     ["沒有規格的修錯", "沒有規格的修錯", relabel(Array.from({ length: 12 }, (_, k) => 9002 + k).concat([9013, 9014, 9020, 9022, 9051, 9404]),(l) => l.map((x) => (x === "fac-kind-bug" ? "fac-kind-feature" : x)))],
@@ -374,6 +378,36 @@ describe("seed-verify", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("一天沒有任何一則有 tier");
     }));
+
+  // update-log-levels 1.1（specs/update-log-levels design 6.1）：等級圖的初始資料，拿掉任何一項要失敗並指出。
+  const without = (...numbers) => (dir) => edit(dir, ISSUES, (d) => ({ ...d, issues: d.issues.filter((i) => !numbers.includes(i.number)) }));
+  const levelCases = [
+    ["重大那一則", without(9500), "最近 30 天有重大的一則"],
+    ["重要那一則", without(9501), "最近 30 天有重要的一則"],
+    ["留意的每一則", without(9502, 9503, 9504, 9505, 9506, 9983, 9986), "最近 30 天有留意的一則"],
+    ["一般那一則", without(9507), "最近 30 天有一般的一則"],
+    ["同一天 5 則裡的一則", without(9502), "同一天同一個等級至少 5 則"],
+    ["最近 24 小時的其中一個等級", without(9501), "最近 24 小時裡兩個等級各一則"],
+    ["很長的標題", (dir) => edit(dir, "specs/ulog-s7/update.json", (u) => ({ ...u, title: "範例：短標題" })), "很長標題而有等級的一則"],
+    [
+      "沒有等級的每一則",
+      (dir) =>
+        edit(dir, ISSUES, (d) => {
+          for (const i of d.issues) if (i.state === "closed" && !i.labels.some((l) => l.startsWith("fac-sev-"))) i.labels = [...i.labels, "fac-sev-normal"];
+          return d;
+        }),
+      "沒有等級的一則",
+    ],
+  ];
+  for (const [name, mutate, message] of levelCases) {
+    it(`等級圖：拿掉${name}就失敗並指出`, () =>
+      withSeed(async (dir) => {
+        mutate(dir);
+        const r = await run(dir);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`update-log-levels 的初始資料沒有「${message}」這一種`);
+      }));
+  }
 
   it("證據檔超過 50 KB 就失敗並指出", () =>
     withSeed(async (dir) => {
