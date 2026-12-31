@@ -76,6 +76,20 @@ describe("樣式", () => {
     expect(raised).toBeLessThan(200);
   });
 
+  // 手機選了「電腦版」，外殼是電腦版而寬度仍小於 640：蓋不蓋滿只看寬度（requirements 4.1）。
+  it("寬度小於 640 時頁首不升到抽屜上面", () => {
+    const wide = /@media \(min-width: 640px\)\s*\{\s*:root\[data-side-drawer\] \.top-wrap,\s*:root\[data-station-drawer\] \.top-wrap\s*\{[^}]*\}\s*\}/;
+    expect(styles).toMatch(wide);
+    expect(styles.replace(wide, "")).not.toMatch(/data-(side|station)-drawer/);
+  });
+
+  it("寬度小於 640 時任務抽屜照寬度蓋滿，不看是哪一種外殼", () => {
+    const narrow = /@media \(max-width: 639\.98px\)\s*\{\s*\.drawer\s*\{([^}]*)\}/.exec(drawerCss)?.[1] ?? "";
+    expect(narrow).toMatch(/(^|[;\s])top:\s*0;/);
+    expect(narrow).toMatch(/(^|[;\s])width:\s*100vw;/);
+    expect(narrow).toMatch(/border-left:\s*none/);
+  });
+
   it("站抽屜寬 480；寬度小於 640 照舊蓋滿；任務抽屜的寬度沒改", () => {
     expect(rule(styles, ".station-drawer")).toMatch(/(^|[;\s])width:\s*min\(480px, 100vw\);/);
     expect(styles).toMatch(/@media \(max-width: 639\.98px\)\s*\{\s*\.station-drawer\s*\{[^}]*width:\s*100vw/);

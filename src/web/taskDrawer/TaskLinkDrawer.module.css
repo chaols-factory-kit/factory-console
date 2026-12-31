@@ -1,5 +1,5 @@
 /* 任務連結抽屜：固定在右側、從頁首下面開始、沒有遮罩。z-index 高於頂端那一條（100），低於說明視窗（200）。
-   開著時頁首升到 160（styles.css），鈴鐺與選單才蓋得過抽屜。 */
+   寬 640 以上開著時頁首升到 160（styles.css），鈴鐺與選單才蓋得過抽屜。 */
 .drawer {
   position: fixed;
   top: var(--top-bar-h, 64px);
@@ -23,6 +23,14 @@
 }
 .open {
   transform: translateX(0);
+}
+/* 手機選了「電腦版」時外殼是電腦版、沒有 .mobile，寬度小於 640 照樣蓋滿（同 useIsMobile 的 640 像素）。 */
+@media (max-width: 639.98px) {
+  .drawer {
+    top: 0;
+    width: 100vw;
+    border-left: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .drawer {

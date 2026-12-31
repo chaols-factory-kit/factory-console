@@ -1103,10 +1103,13 @@ th {
   top: 0;
   z-index: 100;
 }
-/* 抽屜開著時頁首升到 160：抽屜（150）從頁首下面開始，鈴鐺與選單打開後要蓋在它上面。仍低於視窗與光箱。 */
-:root[data-side-drawer] .top-wrap,
-:root[data-station-drawer] .top-wrap {
-  z-index: 160;
+/* 抽屜開著時頁首升到 160：抽屜（150）從頁首下面開始，鈴鐺與選單打開後要蓋在它上面。仍低於視窗與光箱。
+   寬度小於 640 抽屜蓋滿、包含頁首，所以不升。手機選了「電腦版」也一樣。 */
+@media (min-width: 640px) {
+  :root[data-side-drawer] .top-wrap,
+  :root[data-station-drawer] .top-wrap {
+    z-index: 160;
+  }
 }
 /* 跳到某處（目錄、跳段按鈕、需求定位）一律停在頁首下面。--top-bar-h 是量到的頁首高度，電腦與手機都寫。 */
 html {
