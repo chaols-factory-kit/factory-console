@@ -1,0 +1,22 @@
+{
+  "feature_name": "drawer-side-by-side",
+  "issue": 3518,
+  "language": "zh-TW",
+  "created_at": "2026-12-31T00:00:00Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "updated_at": "2026-12-31T01:15:09Z"
+}
