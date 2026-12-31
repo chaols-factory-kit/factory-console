@@ -6,10 +6,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Providers } from "../Providers.tsx";
 import { cleanupTestRoots, createTestRoot } from "../testRoots.ts";
 import { FilterBar, type FilterMenu } from "./FilterBar.tsx";
+import classes from "./lists.module.css";
 import { PagerSkel } from "./PagerSkel.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { TimeBar } from "./TimeBar.tsx";
 import { intervalOf, type TimeSelection } from "./time.ts";
+import { useLate } from "./useLate.ts";
 import { WeekPager } from "./WeekPager.tsx";
 import type { Pager } from "./weeks.ts";
 
@@ -38,6 +40,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanupTestRoots();
+  vi.useRealTimers();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
 });
@@ -219,7 +222,7 @@ describe("WeekPager", () => {
 const select = (o: Partial<TimeSelection> = {}): TimeSelection => ({ preset: "24h", custom: null, zoom: null, ...o });
 const YESTERDAY = { from: at("2026-03-17T00:00:00Z"), to: at("2026-03-18T00:00:00Z") };
 
-async function timeBar(selection: TimeSelection = select(), unknownFrom?: boolean) {
+async function timeBar(selection: TimeSelection = select(), unknownFrom?: boolean | "blank") {
   const onPreset = vi.fn();
   const onCustom = vi.fn();
   const host = await mount(
@@ -400,6 +403,39 @@ describe("TimeBar 的起點還不知道", () => {
     const { range } = await timeBar(all);
     expect(range().querySelector(".skel")).toBeNull();
     expect(range().getAttribute("aria-label")).not.toContain("讀取中");
+  });
+
+  it("先留白：看不到占位塊，讀屏器照唸「讀取中」，自訂的開始欄照樣是空的", async () => {
+    const { range, fields } = await timeBar(all, "blank");
+    expect(range().querySelector(".skel")!.closest(`.${classes.blank}`)).not.toBeNull();
+    expect(range().textContent!.trim()).toBe("現在");
+    expect(range().getAttribute("aria-label")).toBe("自訂時段，現在是 讀取中 到 現在");
+    await click(range());
+    expect(fields().map((f) => f.value)).toEqual(["", "2026-03-18T12:34"]);
+  });
+
+  it("0.3 秒前看不到占位塊，之後看得到；兩種樣子一樣寬", async () => {
+    vi.useFakeTimers();
+    function Waiting(): ReactNode {
+      const late = useLate(true);
+      return <TimeBar selection={all} interval={intervalOf(all, NOW, null)} now={NOW} unknownFrom={late ? true : "blank"} onPreset={() => {}} onCustom={() => {}} />;
+    }
+    const host = await mount(<Waiting />);
+    const skel = (): HTMLElement => host.querySelector<HTMLElement>("button[aria-expanded] .skel")!;
+    const hidden = (): boolean => skel().closest(`.${classes.blank}`) !== null;
+    const pass = async (time: number): Promise<void> => {
+      await act(async () => vi.advanceTimersByTime(time));
+    };
+    const before = skel();
+    const size = [before.style.width, before.style.height];
+    expect(hidden()).toBe(true);
+    await pass(299);
+    expect(hidden()).toBe(true);
+    await pass(1);
+    expect(hidden()).toBe(false);
+    // 同一塊占位塊，尺寸沒變：換過去時後面的字不會動
+    expect(skel()).toBe(before);
+    expect([skel().style.width, skel().style.height]).toEqual(size);
   });
 });
 

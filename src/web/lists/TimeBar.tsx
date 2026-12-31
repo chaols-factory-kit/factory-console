@@ -19,12 +19,23 @@ const PRESETS: [Preset, string][] = [
   ["all", "全部"],
 ];
 
+// 起點還不知道。"blank"：讀取中還沒滿 0.3 秒，占位塊的位置留著但看不到；true：畫占位塊。
+type UnknownFrom = boolean | "blank";
+
 // 起訖的字，中間是箭頭。已完成頁圖上方的「…完成」也用它。起點還不知道時那一端是占位塊。
-export function RangeText({ interval, unknownFrom }: { interval: Interval; unknownFrom?: boolean }): ReactNode {
+export function RangeText({ interval, unknownFrom }: { interval: Interval; unknownFrom?: UnknownFrom }): ReactNode {
   const { from, to } = rangeText(interval);
   return (
     <>
-      {unknownFrom ? <Skel w={70} h="1em" /> : from} <span className={classes.arrow}><Icon of={GoTo} size={14} label="到" /></span> {to}
+      {unknownFrom ? (
+        // 兩種樣子是同一個元素，只差看不看得到，換過去時後面的字不會動
+        <span className={unknownFrom === "blank" ? classes.blank : undefined}>
+          <Skel w={70} h="1em" />
+        </span>
+      ) : (
+        from
+      )}{" "}
+      <span className={classes.arrow}><Icon of={GoTo} size={14} label="到" /></span> {to}
     </>
   );
 }
@@ -48,8 +59,8 @@ interface Props {
   selection: TimeSelection;
   interval: Interval;
   now: number;
-  // 「全部」的起點要讀完才知道
-  unknownFrom?: boolean;
+  // 「全部」的起點要讀完才知道。占位塊要等滿 0.3 秒，之前給 "blank"
+  unknownFrom?: UnknownFrom;
   // 各頁清掉 custom 與 zoom
   onPreset: (preset: Preset) => void;
   // 各頁清掉 zoom
