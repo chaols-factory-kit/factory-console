@@ -18,9 +18,12 @@ const WEEK = 7 * 86_400_000;
 
 const weekOf = (ms: number): number => dayAt(ms, -((new Date(ms).getDay() + 6) % 7));
 
+// 超過 7 天的時段才分週。讀取中要不要留換頁的位置也看它。
+export const isLong = (interval: Interval): boolean => interval.to - interval.from > WEEK;
+
 // rows 已經照時段篩過、由新到舊。week 是記住的那一週週一，null 是最新一週。
 export function weekPages<T>(rows: T[], at: (row: T) => number, interval: Interval, week: number | null): { rows: T[]; pager: Pager | null } {
-  if (interval.to - interval.from <= WEEK) return { rows, pager: null };
+  if (!isLong(interval)) return { rows, pager: null };
   // 有資料的週，由新到舊。整週沒有的不在裡面。
   const weeks = [...new Set(rows.map((r) => weekOf(at(r))))].sort((a, b) => b - a);
   if (weeks.length < 2) return { rows, pager: null };

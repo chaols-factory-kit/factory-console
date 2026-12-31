@@ -612,6 +612,11 @@ describe("已完成頁：窄畫面的可點範圍", () => {
     expect(styleOf(markup).minHeight).toBe("44px");
   });
 
+  // 讀完之後標題是 44px 高的連結，占位的那一格要一樣高。
+  it("讀取中那幾筆的標題也佔 44px 高", () => {
+    expect(styleOf('<div class="skelRow"><div class="title" data-probe></div></div>').minHeight).toBe("44px");
+  });
+
   // 左右 -4px 的外距讓外層少 8px，不寫不換行的話字會被擠成兩行。
   it("PR 與「更新日誌」的字不換行", () => {
     expect(styleOf('<span class="cell"><a data-probe href="#">更新日誌</a></span>').whiteSpace).toBe("nowrap");
@@ -934,7 +939,8 @@ async function mountApp(hash: string) {
 async function mountLive(hash: string) {
   const urls: string[] = [];
   const open = SAMPLE.filter((t) => t.state === "open");
-  const feed: { open: Task[]; gone: Task[]; gaps: { key: string; reason: string }[] } = { open, gone: [], gaps: [] };
+  // hang：補讀已關任務的關聯一直沒有回來
+  const feed: { open: Task[]; gone: Task[]; gaps: { key: string; reason: string }[]; hang: boolean } = { open, gone: [], gaps: [], hang: false };
   const later = task(50, { title: "離開期間做完的", closed_at: "2026-03-18T12:33:00Z" });
   const laterKid = task(51, { title: "late 子任務 1：開了又關", closed_at: "2026-03-18T12:33:00Z" });
   const parents: Record<number, number> = { ...PARENTS, 51: 50 };
@@ -954,6 +960,7 @@ async function mountLive(hash: string) {
       return json({ now: NOW, tasks: feed.open, gone: feed.gone.map((t) => ({ number: t.number, result: "closed", task: t })), gaps: feed.gaps });
     }
     if (url.pathname === "/api/relations") {
+      if (feed.hang && url.searchParams.has("numbers")) return new Promise<Response>(() => {});
       const numbers = url.searchParams.get("numbers")?.split(",").map(Number) ?? open.map((t) => t.number);
       return json({ status: "ok", relations: Object.fromEntries(numbers.map((n) => [n, rel(parents[n] ?? null)])) });
     }
@@ -1020,6 +1027,18 @@ describe("已完成頁：開著自己更新", () => {
     expect(app.asked("/api/relations?numbers=")).toHaveLength(2);
     expect(app.asked("/api/relations?numbers=")[1]).toBe("/api/relations?numbers=50,51");
     expect(app.asked("/api/update-log")).toHaveLength(2);
+  });
+
+  it("已經有內容時，背景補讀超過 0.3 秒也不回到占位塊", async () => {
+    const app = await mountLive("#/done");
+    app.feed.hang = true;
+    app.feed.gone = [app.later, app.laterKid];
+    await app.advance(10_000);
+    await app.advance(1_000);
+    expect(app.asked("/api/relations?numbers=")[1]).toBe("/api/relations?numbers=50,51");
+    expect(app.page().querySelector('[data-part="skeleton"]')).toBeNull();
+    expect(counts(app.page())).toEqual(["主任務 2 筆", "子任務 2 筆"]);
+    expect(numbers(app.page())).toEqual([20, 10]);
   });
 
   it("手機版一樣自己更新", async () => {

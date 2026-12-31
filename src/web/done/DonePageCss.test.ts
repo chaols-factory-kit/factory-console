@@ -14,6 +14,7 @@ const sheets = ["src/web/mobile/mobile.css", "src/web/done/DonePage.module.css"]
 const PAGE = `<div class="m-shell"><section class="page">
   <div class="top"><button class="control back2">回到最近 24 小時</button></div>
   <div class="two"><button class="count">主任務 <b>3</b> 筆</button></div>
+  <div class="skelPlot"></div>
   <div class="list">
     <div class="row">
       <span class="arrowCell"><button class="arrow"></button></span>
@@ -63,6 +64,18 @@ describe("已完成頁的樣式", () => {
 
   it("清單字 15px", () => {
     expect(styleOf(".row").fontSize).toBe("15px");
+  });
+
+  // 占位塊是行內的空方塊，照基線放會比旁邊的字高出一截。
+  // .skel 是全域的 class：樣式檔裡不寫 :global 會被改名，規則套不到。
+  it("讀取中的筆數占位塊跟字對齊中線", () => {
+    const css = readFileSync(join(process.cwd(), "src/web/done/DonePage.module.css"), "utf8");
+    expect(css).toMatch(/\.count b :global\(\.skel\) \{\s*vertical-align: middle;/);
+  });
+
+  // DoneChart.module.css 的 .root 上面空 12px，圖高 132：讀完時清單開始的位置不動。
+  it("讀取中的圖跟讀完的圖一樣高", () => {
+    expect([styleOf(".skelPlot").height, styleOf(".skelPlot").marginTop]).toEqual(["132px", "12px"]);
   });
 
   it("舊的條件列與「再列」的樣式拿掉了", () => {

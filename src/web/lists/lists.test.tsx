@@ -518,6 +518,12 @@ describe("lists.module.css", () => {
     expect(declared(".pager .block", "height", true)).toBe("44px");
   });
 
+  // 占位塊是行內的空方塊，照基線放會比旁邊的「現在」高。
+  // .skel 是全域的 class：樣式檔裡不寫 :global 會被改名，規則套不到。
+  it("起點的占位塊往下放，跟旁邊的字對齊", () => {
+    expect(read(CSS_PATH)).toMatch(/\.rangeButton :global\(\.skel\) \{\s*vertical-align: -0\.125em;/);
+  });
+
   it("先留白：位置留著，畫面沒有東西", () => {
     expect(declared(".blank", "visibility", false)).toBe("hidden");
     expect(declared(".blank", "display", false)).toBe("");
