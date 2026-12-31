@@ -1,0 +1,23 @@
+{
+  "feature_name": "outer-log-unified",
+  "issue": 3559,
+  "language": "zh-TW",
+  "created_at": "2026-12-31T14:08:19Z",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": false
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "hold": "原稿有 2 處要廠主答",
+  "updated_at": "2026-12-31T14:14:26Z"
+}
