@@ -8,6 +8,7 @@ import {
   mergeRelations,
   relationOf,
   relationsUrl,
+  unheld,
   useClosedRelations,
   useRelationsFollowPoll,
   type RelationsState,
@@ -326,6 +327,19 @@ describe("useRelationsFollowPoll：自己重讀", () => {
     }
   });
 
+  it("輪詢比開站的關聯先回來：開站的到了，輪詢沒帶的那幾筆留著", async () => {
+    const f = stubFetch();
+    const out: { state?: RelationsState } = {};
+    function Late({ base }: { base: RelationsState }): ReactNode {
+      out.state = useRelationsFollowPoll(base, "t1", OPTS).state;
+      return null;
+    }
+    const render = await mount(<Late base={{ phase: "loading" }} />);
+    await f.ok({ 1: rel({ parent: 9 }) });
+    await render(<Late base={loaded({ 1: rel(), 2: rel() })} />);
+    expect(out.state).toEqual(loaded({ 1: rel({ parent: 9 }), 2: rel() }));
+  });
+
   it("卸載清計時器：失敗後卸載，再久也不發請求", async () => {
     vi.useFakeTimers();
     try {
@@ -564,6 +578,126 @@ describe("useClosedRelations：頁面打開時讀", () => {
       await f.ok({ 7: rel() });
       document.body.innerHTML = "";
     }
+  });
+
+  describe("reuseHeld：用開站讀到的", () => {
+    const loading: RelationsState = { phase: "loading" };
+    type Out = { state?: RelationsState; failed?: boolean; settled?: boolean };
+    function Reuse({ base, numbers, pageKey, out }: { base: RelationsState; numbers: number[]; pageKey: string | null; out: Out }): ReactNode {
+      const r = useClosedRelations(base, numbers, pageKey, CLOSED_OPTS, true);
+      out.state = r.state;
+      out.failed = r.failed;
+      out.settled = r.settled;
+      return null;
+    }
+    const of = (out: Out, n: number): ReturnType<typeof relationOf> => relationOf(out.state!, n);
+
+    it("unheld：手上沒有、或狀態不是 ok 的編號；還沒讀到就是全部", () => {
+      const held = loaded({ 1: rel(), 2: rel({ status: "unreadable" }) });
+      expect(unheld(held, [1, 2, 3])).toEqual([2, 3]);
+      expect(unheld(loading, [1, 2])).toEqual([1, 2]);
+      expect(unheld({ phase: "failed", reason: "x" }, [1])).toEqual([1]);
+    });
+
+    it("開站的關聯還在讀：不發請求、還沒讀完；讀到而且都有：不發請求、讀完", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      const render = await mount(<Reuse base={loading} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual([]);
+      expect(out.settled).toBe(false);
+      expect(out.state).toEqual(loading);
+      const held = loaded({ 5: rel(), 6: rel({ parent: 5 }) });
+      await render(<Reuse base={held} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual([]);
+      expect(out.settled).toBe(true);
+      expect(out.state).toBe(held);
+    });
+
+    it("缺兩筆（含上次沒讀到的）：只讀那兩個一次，讀到前還沒讀完", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      const held = loaded({ 5: rel(), 6: rel({ status: "unreadable" }) });
+      await mount(<Reuse base={held} numbers={[5, 6, 7]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual(["/api/relations?numbers=6,7"]);
+      expect(out.settled).toBe(false);
+      await f.ok({ 6: rel({ parent: 5 }), 7: rel() });
+      expect(out.settled).toBe(true);
+      expect(out.state).toEqual(loaded({ 5: rel(), 6: rel({ parent: 5 }), 7: rel() }));
+      expect(f.urls.length).toBe(1);
+    });
+
+    it("讀完之後多出編號：背景補讀，一直算讀完", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      const held = loaded({ 5: rel() });
+      const render = await mount(<Reuse base={held} numbers={[5]} pageKey="done" out={out} />);
+      await render(<Reuse base={held} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual(["/api/relations?numbers=6"]);
+      expect(out.settled).toBe(true);
+      expect(of(out, 6)).toEqual({ status: "loading" });
+      await f.ok({ 6: rel() });
+      expect(of(out, 6)).toMatchObject({ status: "ok" });
+    });
+
+    it("多出來的那一筆手上已經有：不讀", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      const render = await mount(<Reuse base={loaded({ 5: rel() })} numbers={[5]} pageKey="done" out={out} />);
+      await render(<Reuse base={loaded({ 5: rel(), 6: rel() })} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual([]);
+    });
+
+    it("離開再回來：讀到的不重讀，上次沒讀到的再讀", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      const held = loaded({ 5: rel() });
+      const render = await mount(<Reuse base={held} numbers={[5, 6, 7]} pageKey="done" out={out} />);
+      await f.ok({ 6: rel(), 7: rel({ status: "unreadable" }) });
+      await render(<Reuse base={held} numbers={[]} pageKey={null} out={out} />);
+      await render(<Reuse base={held} numbers={[5, 6, 7]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual(["/api/relations?numbers=6,7", "/api/relations?numbers=7"]);
+      await f.ok({ 7: rel() });
+      expect(of(out, 7)).toMatchObject({ status: "ok" });
+    });
+
+    it("別處讀到的那一筆是讀不到、手上的是 ok：用手上的", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      const held = loaded({ 5: rel({ parent: 2 }) });
+      // 先在別的頁（那時手上沒有）讀到一筆讀不到的。
+      const render = await mount(<Reuse base={loaded({})} numbers={[5]} pageKey="task:5" out={out} />);
+      await f.ok({ 5: rel({ status: "unreadable" }) });
+      await render(<Reuse base={held} numbers={[5]} pageKey="done" out={out} />);
+      expect(of(out, 5)).toMatchObject({ status: "ok", parent: 2 });
+      expect(f.urls.length).toBe(1);
+    });
+
+    it("開站整份讀失敗：全部都讀", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      await mount(<Reuse base={{ phase: "failed", reason: "x" }} numbers={[5, 6]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual(["/api/relations?numbers=5,6"]);
+      await f.ok({ 5: rel(), 6: rel() });
+      expect(out.settled).toBe(true);
+    });
+
+    it("沒有憑證：不發請求、讀完", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      await mount(<Reuse base={{ phase: "loaded", status: "no-credential", relations: {} }} numbers={[5]} pageKey="done" out={out} />);
+      expect(f.urls).toEqual([]);
+      expect(out.settled).toBe(true);
+    });
+
+    it("補讀失敗：缺的那一筆寫原因，讀完", async () => {
+      const f = stubFetch();
+      const out: Out = {};
+      await mount(<Reuse base={loaded({ 5: rel() })} numbers={[5, 6]} pageKey="done" out={out} />);
+      await f.fail();
+      expect(of(out, 6)).toMatchObject({ status: "unreadable" });
+      expect(out.failed).toBe(true);
+      expect(out.settled).toBe(true);
+    });
   });
 
   it("鍵是 null：不發請求", async () => {
