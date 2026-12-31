@@ -8,6 +8,7 @@ import { deriveSeverity } from "../../shared/severity.ts";
 import { SHIP_TEXT } from "../../shared/ship.ts";
 import { readGlossary } from "../glossary/glossary.ts";
 import { deriveLine, deriveTaskDecisions, stateChain, taskLabelEvents } from "../line/derive.ts";
+import { markReadFailure } from "../monitor-log/read-failure.ts";
 import { findDispatchStopped } from "../line/stopped.ts";
 import { derivePlace } from "../line/place.ts";
 import { shipOf } from "../line/ship.ts";
@@ -442,6 +443,7 @@ export function registerReadRoutes(
       const seeded = seedCacheNumber(source, c.req.query("seed-cache"));
       return c.json({ tasks: tasks.map((t) => (t.number === seeded ? { ...t, cached_at: SEED_CACHE_AT } : t)) });
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -482,6 +484,7 @@ export function registerReadRoutes(
     try {
       issues = await reader.listOpenTasks();
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
     // 輪詢只讀開著的：清單外（已關）的參照照樣算「有」，畫面端合併手上已關的那幾筆。
@@ -500,6 +503,7 @@ export function registerReadRoutes(
       const task = toTask(issue, await reader.getTimeline(number), pulls, specs, lineFor(line, source, c.req.query("seed-fail")), line.traces(), queue);
       return c.json(number === seedCacheNumber(source, c.req.query("seed-cache")) ? { ...task, cached_at: SEED_CACHE_AT } : task);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -549,6 +553,7 @@ export function registerReadRoutes(
       );
       return c.json({ pulls: results } satisfies PullDetailResponse);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -560,6 +565,7 @@ export function registerReadRoutes(
     try {
       return c.json({ specs: await listSpecs(sim.reader) });
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -594,6 +600,7 @@ export function registerReadRoutes(
       }
       return c.json(snap);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -607,6 +614,7 @@ export function registerReadRoutes(
       const feature = await readSpec(sim.reader, c.req.param("feature"));
       return feature ? c.json(feature) : c.text("找不到", 404);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -624,6 +632,7 @@ export function registerReadRoutes(
       );
       return c.json({ plans, origin: `http://127.0.0.1:${annotatePort}` } satisfies PlansResponse);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -655,8 +664,9 @@ export function registerReadRoutes(
           "X-Content-Type-Options": "nosniff",
         },
       });
-    } catch {
+    } catch (e) {
       // 不帶原始錯誤：它可能含本機路徑。
+      markReadFailure(c, e);
       return c.text("讀取失敗", 502, { "Cache-Control": "no-store" });
     }
   });
@@ -672,8 +682,9 @@ export function registerReadRoutes(
       if (r.kind === "missing") return c.text("尚未合併，看不到", 404, { "Cache-Control": "no-store" });
       const entries = r.entries.filter((e) => !/[/\\%\0]|\.\./.test(e.name));
       return c.json({ entries } satisfies DesignDirResponse, 200, { "Cache-Control": "no-store" });
-    } catch {
+    } catch (e) {
       // 不帶原始錯誤：它可能含本機路徑。
+      markReadFailure(c, e);
       return c.text("讀取失敗", 502, { "Cache-Control": "no-store" });
     }
   });
@@ -692,6 +703,7 @@ export function registerReadRoutes(
       if (diff === undefined) return c.text("找不到", 404);
       return c.text(diff);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });
@@ -704,8 +716,9 @@ export function registerReadRoutes(
     try {
       const n = Number(c.req.param("number"));
       return c.json(toEvidenceIndex(await reader.listEvidence(n, commit), commit));
-    } catch {
+    } catch (e) {
       // 訊息不帶原始錯誤：它可能含本機路徑（Requirement 2.4）。
+      markReadFailure(c, e);
       return c.text("讀取失敗：證據檔列表讀不到", 502);
     }
   });
@@ -725,6 +738,7 @@ export function registerReadRoutes(
       if (type.startsWith("video/")) return videoResponse(blob.data, type, c.req.header("Range"));
       return new Response(blob.data as BodyInit, { headers: { "Content-Type": type } });
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${e instanceof Error ? e.message : String(e)}`, 502);
     }
   });

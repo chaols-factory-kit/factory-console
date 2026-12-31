@@ -9,6 +9,7 @@ import {
   type NotificationPage,
 } from "../../shared/notify.ts";
 import type { Source } from "../config.ts";
+import { markReadFailure } from "../monitor-log/read-failure.ts";
 import type { NotifyCache, NotifySnapshot } from "../notify/cache.ts";
 import { createNotifyContext } from "../notify/context.ts";
 import { deriveNotifications } from "../notify/derive.ts";
@@ -109,6 +110,7 @@ export function registerNotificationRoutes(
       c.header("Cache-Control", "no-store");
       return c.json(body);
     } catch (e) {
+      markReadFailure(c, e);
       return c.text(`讀取失敗：${scrub(e instanceof Error ? e.message : String(e))}`, 502);
     }
   });

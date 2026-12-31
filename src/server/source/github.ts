@@ -237,10 +237,11 @@ export function createGithubSource({ octokit, owner, repo, localPath, mergedStor
     }
     lastRate = parseRate(res.headers) ?? lastRate;
     const body = res.data as Json;
+    // 多帶的屬性給日誌分類用（monitor-log/read-failure.ts），錯誤原文不變。
     if (Array.isArray(body?.errors) && body.errors.length > 0) {
-      throw new Error(String(body.errors[0]?.message ?? "GraphQL 回了錯誤"));
+      throw Object.assign(new Error(String(body.errors[0]?.message ?? "GraphQL 回了錯誤")), { response: { headers: res.headers } });
     }
-    if (!body?.data) throw new Error("GraphQL 沒有回 data");
+    if (!body?.data) throw Object.assign(new Error("GraphQL 沒有回 data"), { incomplete: true });
     return body.data as Json;
   }
 

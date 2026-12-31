@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { monitorLog } from "./middleware.ts";
+import { markReadFailure } from "./read-failure.ts";
 import { checkLine, type MonitorLogLine, type RequestLogLine } from "./record.ts";
 import type { MonitorLogWriter } from "./writer.ts";
 
@@ -96,6 +97,35 @@ describe("monitorLog 中介層", () => {
     expect(res.status).toBe(403);
     expect(lines).toHaveLength(1);
     expect(lines[0]!.status).toBe(403);
+  });
+
+  it.each([
+    ["回 502 而且路由留了種類：kind 寫種類", 502, "連不上或逾時"],
+    ["回 200 時不寫路由留的種類", 200, ""],
+    ["回 500 時不寫路由留的種類", 500, ""],
+  ] as const)("%s", async (_name, status, kind) => {
+    const lines: MonitorLogLine[] = [];
+    const app = new Hono();
+    app.use("*", monitorLog({ write: (l) => void lines.push(l) }));
+    app.get("/x", (c) => {
+      markReadFailure(c, new DOMException("逾時", "TimeoutError"));
+      return c.text("x", status);
+    });
+    await app.request("/x");
+    expect(lines[0]).toMatchObject({ status, kind });
+  });
+
+  it("有沒被接住的例外時，照舊寫類別名稱，不寫路由留的種類", async () => {
+    const lines: MonitorLogLine[] = [];
+    const app = new Hono();
+    app.use("*", monitorLog({ write: (l) => void lines.push(l) }));
+    app.onError((_e, c) => c.text("x", 502));
+    app.get("/x", (c) => {
+      markReadFailure(c, new Error("x"));
+      throw new TypeError("y");
+    });
+    await app.request("/x");
+    expect(lines[0]).toMatchObject({ status: 502, kind: "TypeError" });
   });
 
   it("writer 丟出時不改變回應", async () => {

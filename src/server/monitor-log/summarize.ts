@@ -1,4 +1,5 @@
 import { readTextCached } from "../local/fs-cache.ts";
+import { isReadFailureKind, type ReadFailureKind } from "./read-failure.ts";
 import { checkLine, isTimingLine, type RequestLogLine, type TimingLogLine } from "./record.ts";
 
 export interface Summary {
@@ -62,6 +63,8 @@ export function errorsReport(s: Summary, w: Window) {
   const by_kind: Record<string, number> = {};
   const by_route: Record<string, number> = {};
   const by_status: Record<string, number> = {};
+  // 路由自己接住的讀取失敗：路徑樣板、種類、筆數。不算例外。
+  const read_failures: Record<string, Partial<Record<ReadFailureKind, number>>> = {};
   let server_errors = 0;
   let exceptions = 0;
   const groups = new Map<number, { count: number; by_route: Record<string, number> }>();
@@ -84,7 +87,9 @@ export function errorsReport(s: Summary, w: Window) {
       if (first === null || t < first) first = t;
       if (last === null || t > last) last = t;
     }
-    if (l.kind !== "") {
+    if (isReadFailureKind(l.kind)) {
+      if (l.status >= 500 && l.status <= 599) bump((read_failures[l.path] ??= {}), l.kind);
+    } else if (l.kind !== "") {
       exceptions += 1;
       bump(by_kind, l.kind);
     }
@@ -99,6 +104,7 @@ export function errorsReport(s: Summary, w: Window) {
     by_kind,
     by_route,
     by_status,
+    read_failures,
     by_time: [...groups.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([start, g]) => ({ start: new Date(start).toISOString(), count: g.count, by_route: g.by_route })),
