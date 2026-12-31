@@ -91,6 +91,27 @@ describe("樣式", () => {
     expect(title).toMatch(/white-space:\s*nowrap/);
     expect(title).toMatch(/text-overflow:\s*ellipsis/);
   });
+
+  // 最上面那一列照畫面稿（docs/design/drawer-side-by-side/mock.html 的 .dh 與 .ib）：字小一級、內距小，手機的標題才看得到。
+  it("最上面那一列的字級、間距、按鈕大小照畫面稿；編號不用等寬字", () => {
+    const head = rule(drawerCss, ".head");
+    expect(head).toMatch(/gap:\s*8px;/);
+    expect(head).toMatch(/padding:\s*6px 8px 6px 12px;/);
+    expect(head).toMatch(/font-size:\s*15px;/);
+    expect(rule(drawerCss, ".btn")).toMatch(/padding:\s*0;/);
+    for (const name of [".back", ".kind"]) {
+      const body = rule(drawerCss, name);
+      expect(body).toMatch(/font-size:\s*14px;/);
+      expect(body).toMatch(/color:\s*var\(--mantine-color-dimmed\);/);
+    }
+    expect(drawerCss).not.toMatch(/monospace/);
+    const tool = rule(drawerCss, ".tool");
+    expect(tool).toMatch(/(^|[;\s])width:\s*36px;/);
+    expect(tool).toMatch(/(^|[;\s])height:\s*36px;/);
+    const touch = rule(drawerCss, ".mobile .tool");
+    expect(touch).toMatch(/(^|[;\s])width:\s*44px;/);
+    expect(touch).toMatch(/(^|[;\s])height:\s*44px;/);
+  });
 });
 
 const NOW = "2026-01-01T12:00:00Z";
@@ -172,6 +193,16 @@ describe("根元素的記號與一次只開一個", () => {
     expect(station()).toBeNull();
     expect(side()?.getAttribute("aria-label")).toBe("任務 #2");
     expect(marks()).toEqual({ side: true, station: false });
+  });
+
+  it("最上面那一列：「上一筆」是小的灰字，兩顆圖示 18px", async () => {
+    await mount();
+    await openTask(1);
+    const back = [...side()!.querySelectorAll("button")].find((b) => b.textContent === "上一筆")!;
+    // 樣式模組在測試裡的類別名帶原名。
+    expect(back.className).toMatch(/back/);
+    const icons = [...side()!.querySelectorAll('[aria-label="在新分頁開啟"] svg, [aria-label="關閉"] svg')];
+    expect(icons.map((i) => i.getAttribute("width"))).toEqual(["18", "18"]);
   });
 
   it("站抽屜沒有新分頁按鈕，點外面照舊關", async () => {

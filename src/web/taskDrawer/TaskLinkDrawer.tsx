@@ -84,7 +84,7 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
   return (
     <aside role="dialog" aria-label={`${log !== null ? "更新日誌" : "任務"} #${current}`} className={`${css.drawer}${mobile ? ` ${css.mobile}` : ""}${shown ? ` ${css.open}` : ""}`}>
       <div className={css.head}>
-        <UnstyledButton type="button" className={css.btn} disabled={!drawer.canBack} onClick={drawer.back}>
+        <UnstyledButton type="button" className={`${css.btn} ${css.back}`} disabled={!drawer.canBack} onClick={drawer.back}>
           上一筆
         </UnstyledButton>
         {log !== null ? <span className={css.kind}>更新日誌</span> : null}
@@ -94,10 +94,10 @@ function Shell({ current, ...data }: DataProps & { current: number }): ReactNode
         </span>
         {/* 開新分頁：原本那一頁的網址與抽屜都不動。 */}
         <a className={`${css.btn} ${css.tool}`} href={fullHref} target="_blank" rel="noopener" aria-label="在新分頁開啟" title="在新分頁開啟">
-          <Icon of={External} size={16} />
+          <Icon of={External} size={18} />
         </a>
         <UnstyledButton type="button" className={`${css.btn} ${css.tool}`} aria-label="關閉" onClick={drawer.close}>
-          <Icon of={Close} size={16} />
+          <Icon of={Close} size={18} />
         </UnstyledButton>
       </div>
       <div className={css.anchor} data-part="drawer-anchor">

@@ -29,42 +29,56 @@
     transition: none;
   }
 }
-/* 標題 min-width: 0、flex: 1，其餘 flex: none：關閉鈕才擠不出畫面。 */
+/* 最上面那一列的字級、間距、按鈕大小照畫面稿（docs/design/drawer-side-by-side/mock.html）：大一點，手機的標題就被擠掉。
+   標題 min-width: 0、flex: 1，其餘 flex: none：關閉鈕才擠不出畫面。 */
 .head {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: none;
-  padding: 8px 12px;
+  padding: 6px 8px 6px 12px;
+  font-size: 15px;
   border-bottom: 1px solid var(--mantine-color-default-border, #dee2e6);
 }
 .btn {
   flex: none;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 0;
+  border-radius: 8px;
 }
 .btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+/* 「上一筆」。 */
+.back {
+  font-size: 14px;
+  color: var(--mantine-color-dimmed);
 }
 /* 只有圖示的兩顆：新分頁（連結）與關閉。手機版各 44px 見方。 */
 .tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 36px;
+  height: 36px;
   color: inherit;
 }
+.tool:hover {
+  background: var(--mantine-color-default-hover);
+}
 .mobile .tool {
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
 }
 .kind {
   flex: none;
+  font-size: 14px;
   color: var(--mantine-color-dimmed);
 }
 .no {
   flex: none;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .title {
   flex: 1;
