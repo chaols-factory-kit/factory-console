@@ -5,7 +5,7 @@ import { SeverityUnrated } from "../icons/index.ts";
 
 // 等級標示：只有名字，等級靠名字與外框分辨。
 // level 是 null（沒標籤或互相矛盾）寫「還沒分級」，與「一般」的文字、外框都不同。
-const CLASS = { major: "s3", important: "s2", notice: "s1", normal: "s0" } as const;
+export const SEVERITY_CLASS = { major: "s3", important: "s2", notice: "s1", normal: "s0" } as const;
 
 export function SeverityBadge({ severity }: { severity: SeverityView }): ReactNode {
   const level = severity.level;
@@ -17,7 +17,7 @@ export function SeverityBadge({ severity }: { severity: SeverityView }): ReactNo
     );
   }
   return (
-    <span className={`sev ${CLASS[level]}`} data-severity={level}>
+    <span className={`sev ${SEVERITY_CLASS[level]}`} data-severity={level}>
       {SEVERITY[level].name}
     </span>
   );

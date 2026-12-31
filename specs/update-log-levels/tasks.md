@@ -26,14 +26,15 @@
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
   - _Boundary: LevelFilter_
 
-- [ ] 3. LevelChart
+- [x] 3. LevelChart
   - _Depends: 1_
-- [ ] 3.1 分格與統計
+- [x] 3.1 分格與統計
   - 新增 `levelChart.ts`：`buildLevelChart()`，照 design 6.3「分格與統計」
   - 可觀察完成狀態：測試看得到電腦版不超過 32 格、手機版不超過 10 格；24 小時在電腦版是一小時一格；30 天是一天一格；超過 7 天一格的上限時用 7 的整數倍；時段起點附近的則不漏；四列總數加起來等於有等級的則數
   - _Requirements: 1.6, 1.8, 1.11, 1.12, 1.13, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.10_
   - _Boundary: LevelChart_
-- [ ] 3.2 畫圖
+- [x] 3.2 畫圖
+  - _偏離原計畫：design 6.3 的元件有 `interval` 這個 prop，畫圖用不到（時段的名字由頁面組好傳進來），沒有放。有則數的格多帶 `role="img"`，`aria-label` 才讀得到。`SeverityBadge.tsx` 的等級類別對照改成匯出，兩邊共用一份_
   - 新增 `LevelChart.tsx` 與 `LevelChart.module.css`，在 `UpdateLog.tsx` 的時段列下面、換頁上面畫。吃 `inRange`
   - 照原稿 `docs/design/update-log-levels/`（先讀 `README.md`）。負責原稿的這幾條驗收條件：1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11、2.5、3.5、3.7、3.8、3.9、8.1、8.3
   - 這一塊的格子還不能點。有則數的格先帶 `aria-label`

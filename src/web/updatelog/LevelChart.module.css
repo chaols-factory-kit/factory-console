@@ -1,0 +1,83 @@
+/* 更新日誌的等級圖。版面照 docs/design/update-log-levels/mock.html。
+   格子的底色與字色由 styles.css 的 sev 類別給，這一份只管大小、字級、圓角，不寫顏色值。 */
+.chart {
+  margin-bottom: 20px;
+  padding: 14px 20px 12px;
+  border: 1px solid var(--ul-line);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.head {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: 8px;
+  color: var(--ul-dim);
+  font-size: 15px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 96px repeat(var(--cells), minmax(0, 1fr));
+  gap: 2px;
+}
+.name {
+  align-self: center;
+  padding-right: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.name small {
+  margin-left: 6px;
+  color: var(--ul-dim);
+  font-size: 13px;
+}
+/* 三個 class：蓋得過 .sev 的內距與字級，以及 .update-log button 的重設 */
+.chart .grid .cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.chart .grid .cell:global(.s0) {
+  font-weight: 400;
+}
+/* 空格只畫一條底線 */
+.empty {
+  height: 30px;
+  box-shadow: inset 0 -1px var(--ul-line);
+}
+.axis {
+  box-sizing: border-box;
+  height: 20px;
+  padding-top: 3px;
+  overflow: visible;
+  color: var(--ul-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+/* 手機：名字欄窄、總數在名字下面、格子高 */
+.chart[data-mobile] {
+  padding: 10px 12px;
+}
+.chart[data-mobile] .grid {
+  grid-template-columns: 52px repeat(var(--cells), minmax(0, 1fr));
+}
+.chart[data-mobile] .name {
+  padding-right: 4px;
+}
+.chart[data-mobile] .name small {
+  display: block;
+  margin: 0;
+  line-height: 1.1;
+}
+.chart[data-mobile] .grid .cell,
+.chart[data-mobile] .grid .empty {
+  height: 44px;
+}
